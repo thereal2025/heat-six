@@ -134,7 +134,7 @@ body.padmode .play::after{content:"  (A)"}
 .screen{overflow-y:auto;overscroll-behavior:contain;align-items:flex-start!important}
 .screen>.card{margin-top:auto;margin-bottom:auto}
 #start .title{font-size:clamp(56px,min(13vw,17vh),150px)}
-#start .keys{display:none}#start.showkeys .keys{display:grid}
+#start .keys,#pause .keys{display:none}#start.showkeys .keys,#pause.showkeys .keys{display:grid}
 /* screen edges: --sx / --sy pull the HUD, menus, map and phone in from the sides (Display → Adjust screen edges) */
 :root{--sx:0px;--sy:0px}
 .hud{inset:var(--sy) var(--sx)!important}
@@ -294,7 +294,7 @@ body.padmode .play::after{content:"  (A)"}
   <div class="card">
     <h1 class="title" style="font-size:clamp(60px,10vw,110px)">Paused</h1>
     <p class="who">Take a breath. The cops will wait. (They won't.) Press <kbd class="pad pad-A">A</kbd> or <kbd class="pad">Menu</kbd> on your controller to jump back in.</p>
-    <button class="play" id="resume">Back to it</button><button class="play alt" id="savebtn">Save game</button><button class="play alt" id="loadbtn">Load game</button><button class="play alt" id="mapbtn">Map</button><button class="play alt" id="dispbtn">Display</button><button class="play alt" id="devbtn">Dev menu</button><button class="play alt" id="newbtn">New game</button>
+    <button class="play" id="resume">Back to it</button><button class="play alt" id="savebtn">Save game</button><button class="play alt" id="loadbtn">Load game</button><button class="play alt" id="mapbtn">Map</button><button class="play alt" id="dispbtn">Display</button><button class="play alt" id="ctrlbtn2">Controls</button><button class="play alt" id="devbtn">Dev menu</button><button class="play alt" id="newbtn">New game</button>
     <p class="fine">Pick with the <kbd class="pad">D-pad</kbd> or arrow keys, then <kbd class="pad pad-A">A</kbd> or <kbd style="font-size:11px">Enter</kbd> · Map: <kbd class="pad pad-Y">Y</kbd> or <kbd style="font-size:11px">M</kbd> · Dev menu: <kbd class="pad pad-X">X</kbd> or <kbd style="font-size:11px">`</kbd></p>
   </div>
 </div>
@@ -6409,7 +6409,7 @@ renderer.domElement.addEventListener('pointermove',e=>{ if(!dragging) return; if
 // one switch for pausing all sound (pause screen, map, dev menu); soundTick un-holds it if play resumes by any other path
 let audioHeld=false;
 function holdAudio(on){ audioHeld=!!on; if(AC){ on?AC.suspend():AC.resume(); } if(window.HSAudio) try{ on?HSAudio.suspend():HSAudio.resume(); }catch(e){} }
-function setPause(on){ state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on){ closePhone(); SCR.pause=0; scrHL('pause'); } newDisarm(); }
+function setPause(on){ state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on){ closePhone(); $('pause').classList.remove('showkeys'); $('ctrlbtn2').textContent='Controls'; $('pause').scrollTop=0; SCR.pause=0; scrHL('pause'); } newDisarm(); }
 // ---- New game: wipe the story save and start again from the title screen and the opening scene ----
 // The pause-screen button asks once to be sure (press View or click twice). Money and guns are never saved, so a reload resets them;
 // settings, dev-menu switches and stunt jumps found are kept.
@@ -6554,10 +6554,14 @@ function fsOn(){ return !!(document.fullscreenElement||document.webkitFullscreen
 function fsToggle(){ try{
     if(fsOn()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); return ''; }
     const el=document.documentElement, f=el.requestFullscreen||el.webkitRequestFullscreen; if(!f) return 'This browser has no fullscreen button. Press F11 instead.';
-    const pr=f.call(el); if(pr&&pr.catch) pr.catch(()=>dpMsg(FSNO,true));
+    const pr=f.call(el); if(pr&&pr.then) pr.then(()=>{ if(state==='disp') dpMsg(escLockable()?'Fullscreen on. To leave it, hold Esc for 2 seconds. A quick tap only closes menus.':'Fullscreen on. Esc leaves it in this browser (Chrome and Edge let you hold Esc instead).'); },()=>dpMsg(FSNO,true));
     setTimeout(()=>{ if(!fsOn()&&state==='disp') dpMsg(FSNO,true); },1500); // some embedded browsers just ignore the request
     return ''; }catch(e){ return FSNO; } }
-document.addEventListener('fullscreenchange',()=>{ if(state==='disp') dpRender(); });
+// In fullscreen, Chrome and Edge can "lock" the Esc key: a tap goes to the game (closing menus, pausing), and leaving
+// fullscreen takes holding Esc down (the browser shows its own "Press and hold Esc" notice). Other browsers ignore this.
+const escLockable=()=>!!(navigator.keyboard&&navigator.keyboard.lock);
+function escLock(on){ if(!escLockable()) return; try{ if(on){ const p=navigator.keyboard.lock(['Escape']); if(p&&p.catch) p.catch(()=>{}); } else navigator.keyboard.unlock(); }catch(e){} }
+document.addEventListener('fullscreenchange',()=>{ escLock(fsOn()); if(state==='disp') dpRender(); });
 const DPI=[
   {t:'Fullscreen',v:()=>fsOn()?'On':'Off',f(){ return fsToggle(); }},
   {t:'Adjust screen edges',v:()=>(+SETT.sx||+SETT.sy)?(+SETT.sx||0)+'% · '+(+SETT.sy||0)+'%':'Full',f(){ openCal(); return null; }},
@@ -6646,6 +6650,10 @@ $('acAlt').addEventListener('click',async()=>{ const C=HSC(); if(ACT.busy||!C) r
 $('acctbtn').addEventListener('click',()=>openAcct('start'));
 $('ctrlbtn').addEventListener('click',()=>{ const on=$('start').classList.toggle('showkeys'); $('ctrlbtn').textContent=on?'Hide controls':'Controls';
   if(on){ const k=$('start').querySelector('.keys'); if(k&&k.scrollIntoView) k.scrollIntoView({block:'start',behavior:'smooth'}); } else $('ctrlbtn').scrollIntoView({block:'nearest'}); });
+// the pause screen gets its own copy of the controls list, behind its own Controls button
+$('pause').querySelector('.card').appendChild($('start').querySelector('.keys').cloneNode(true));
+$('ctrlbtn2').addEventListener('click',()=>{ const on=$('pause').classList.toggle('showkeys'); $('ctrlbtn2').textContent=on?'Hide controls':'Controls';
+  if(on){ const k=$('pause').querySelector('.keys'); if(k&&k.scrollIntoView) k.scrollIntoView({block:'start',behavior:'smooth'}); } else $('ctrlbtn2').scrollIntoView({block:'nearest'}); });
 $('acctm').addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns('acctm').indexOf(b); if(i>=0&&i!==SCR.acctm){ SCR.acctm=i; scrHL('acctm'); } });
 function acPad(edge){ if(edge(12)||edge(14)) scrNav('acctm',-1); else if(edge(13)||edge(15)) scrNav('acctm',1); else if(edge(0)) scrPick('acctm'); else if(edge(1)) acClose(); }
 if(HSC()) HSCloud.check().then(u=>{ acTitle(); if(u) cloudSync(true).catch(()=>{}); }); // still signed in from last time: bring the saves up to date
