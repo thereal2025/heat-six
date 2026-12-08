@@ -7243,6 +7243,7 @@ function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
     else { NRACE.forEach((r,i)=>L.push(['Race: '+r.nm,()=>netStartJob('race',i)])); NDM.forEach((a,i)=>L.push(['Deathmatch: '+a.nm,()=>netStartJob('dm',i)])); }
     L.push(['Back',()=>{ NET.view='main'; netRender(); }]); return L; }
   L.push([NET.from==='start'?'Play':'Back to the game',netPlay]);
+  if(ONL.on&&ONL.act){ const A=ONL.act; L.push(['Call off: '+A.nm,()=>{ actAbort('Called off.'); netRender(); }]); }
   const I=heistInv(); if(I) L.push([`Join ${netName(I.from)}'s crew: ${I.nm}`,()=>netGame(heistJoin)]);
   L.push(['Heists',()=>netGame(heistMenu)]);
   L.push(['Car exports',()=>netGame(()=>openMenu({title:'Car exports',sub:'Dockside Exports at the Port Lands. They spot a car, you steal that one and bring it in. Clean ones pay more.',build:exMenu}))]);
@@ -7788,7 +7789,7 @@ function bizMenu(B,remote){ const S=bizS(B);
       L.push({label:`Supplies: ${Math.floor(st.sup)}%`,sub:need<1?'Full':`Buy the rest delivered`,right:need<1?'✓':money(cost),dis:need<1,why:'Supplies are full.',fn:()=>{ if(pay(cost)){ st.sup=100; opSoon(); $('menuS').textContent='Supplies delivered. Production is running.'; } }});
       L.push({label:'Steal supplies',sub:'Free. +50% supplies, if you can take them from the crew guarding them',right:'›',dis:busy||st.sup>=95,why:busy?'Finish what you\'re doing first.':'Supplies are nearly full.',fn:()=>{ supplyStart(B); return false; }}); }
     const here=!remote&&S&&inShop(S,P.x,P.z,1);
-    L.push({label:`Safe: ${money(Math.floor(st.till))}`,sub:here?'Takings from the front of the shop':'Come to the office in person to collect it',right:here&&st.till>=1?'Collect':'',dis:!here||st.till<1,why:here?'The safe is empty.':'Collect it in person.',fn:()=>{ const n=Math.floor(st.till); st.till-=n; onlPay(n,'',Math.min(400,Math.round(n/50))); $('menuS').textContent='+'+money(n); }});
+    L.push({label:`Safe: ${money(Math.floor(st.till))}`,sub:here?(B.club?'Takings from the door and the bar':'Takings from the front of the shop'):'Come to the office in person to collect it',right:here&&st.till>=1?'Collect':'',dis:!here||st.till<1,why:here?'The safe is empty.':'Collect it in person.',fn:()=>{ const n=Math.floor(st.till); st.till-=n; onlPay(n,'',Math.min(400,Math.round(n/50))); $('menuS').textContent='+'+money(n); }});
     L.push({head:true,label:'Upgrades'});
     for(const u of ups){ const lv=st[u]|0, U=BUP[u], c=lv<3?bizUpCost(B,lv):0;
       L.push({label:`${U.nm} ${'●'.repeat(lv)}${'○'.repeat(3-lv)}`,sub:U.d,right:lv>=3?'Max':money(c),dis:lv>=3,why:'Fully upgraded.',fn:()=>{ if(pay(c)){ st[u]=lv+1; onlRP(150,'Upgrade'); opSave(true); $('menuS').textContent=U.nm+' upgraded.'; } }}); }
@@ -7874,24 +7875,30 @@ function promoStart(B,kind){ const S=bizS(B), st=bizSt(B); if(!S||!st) return;
 
 // where you buy it: the shop door, or (the club, where the bouncer has the door) a For Sale board out front
 const bizBuyAt=(B,S)=>B.club?(S.sale||(S.sale=toW(S,-S.W/2+1,-2.5))):[S.fx,S.fz];
+// the nightclub's For Sale board out front (the bouncer has the door): shown online until you own the place
+{ const C=BIZ.find(B=>B.club), S=C&&bizS(C); if(S){ const p=bizBuyAt(C,S), g=new THREE.Group();
+  const post=new THREE.Mesh(new THREE.BoxGeometry(.12,1.5,.12),lam('#2b2b2b')); post.position.y=.75; g.add(post);
+  const bd=new THREE.Mesh(new THREE.BoxGeometry(1.4,.9,.06),new THREE.MeshBasicMaterial({map:canvasTex(256,164,x=>{ x.fillStyle='#c8102e'; x.fillRect(0,0,256,164); x.strokeStyle='#fff'; x.lineWidth=6; x.strokeRect(8,8,240,148);
+    x.fillStyle='#fff'; x.textAlign='center'; x.font='bold 46px Archivo, Arial, sans-serif'; x.fillText('FOR SALE',128,70); x.font='bold 26px Archivo, Arial, sans-serif'; x.fillText(C.nm,128,108); x.fillText(money(C.price),128,140); })}));
+  bd.position.y=1.85; g.add(bd); g.position.set(p[0],0,p[1]); g.rotation.y=S.h; g.visible=false; scene.add(g); S.saleG=g; } }
 function bizLocks(){ const O=ONL.op; for(const B of BIZ){ const S=bizS(B); if(S) S.mine=!!(ONL.on&&O&&O.biz[B.id]); } }
 mod({
   update(dt){ if(!ONL.on) return; bizTick(dt); bizLocks();
-    const C=BIZ.find(B=>B.club), S=C&&bizS(C); if(S&&S.mine&&hyp(S.fx-playerPos().x,S.fz-playerPos().z)<60) S.paid=true; },
+    const C=BIZ.find(B=>B.club), S=C&&bizS(C); if(S&&S.mine&&hyp(S.fx-playerPos().x,S.fz-playerPos().z)<60) S.paid=true; if(S&&S.saleG) S.saleG.visible=!S.mine; },
   use(){ if(!ONL.on||P.mode!=='foot'||P.zone) return false;
     for(const B of BIZ){ const S=bizS(B); if(!S) continue; const bp=bizBuyAt(B,S);
-      if(!S.mine&&hyp(bp[0]-P.x,bp[1]-P.z)<(B.club?2:3.2)){ bizBuyMenu(B); return true; }
+      if(!S.mine&&hyp(bp[0]-P.x,bp[1]-P.z)<(B.club?2.6:3.2)){ bizBuyMenu(B); return true; }
       if(S.mine&&S.off&&hyp(S.off[0]-P.x,S.off[1]-P.z)<1.8){ bizMenu(B,false); return true; } }
     return false; },
   hint(){ if(!ONL.on||P.mode!=='foot'||P.zone) return null;
     for(const B of BIZ){ const S=bizS(B); if(!S) continue;
-      const bp=bizBuyAt(B,S); if(!S.mine&&hyp(bp[0]-P.x,bp[1]-P.z)<(B.club?2:3.2)) return btnK('use')+` ${B.nm} · for sale · ${money(B.price)}${onlRank()<B.r?' (rank '+B.r+')':''}`;
+      const bp=bizBuyAt(B,S); if(!S.mine&&hyp(bp[0]-P.x,bp[1]-P.z)<(B.club?2.6:3.2)) return btnK('use')+` ${B.nm} · for sale · ${money(B.price)}${onlRank()<B.r?' (rank '+B.r+')':''}`;
       if(S.mine&&S.off&&hyp(S.off[0]-P.x,S.off[1]-P.z)<1.8) return btnK('use')+' back office · '+B.nm; }
     return null; }
 });
 function bizMinimap(ctx,k,rot){ const pp=playerPos(); for(const B of BIZ){ const S=bizS(B); if(!S||Math.abs(S.fx-pp.x)>160||Math.abs(S.fz-pp.z)>160) continue;
   if(B.club&&!S.mine) continue; mapIcon(ctx,S.fx,S.fz,S.mine?'#18a999':'#7c818c',S.mine?({laundry:'L',carwash:'W',print:'P',club:'♪'})[B.id]:'$',S.mine?8:6,rot,k); } }
-function bizBigmap(c,k){ for(const B of BIZ){ const S=bizS(B); if(!S) continue; mapIcon(c,S.fx,S.fz,S.mine?'#18a999':'#7c818c',S.mine?({laundry:'L',carwash:'W',print:'P',club:'♪'})[B.id]:'$',k>1.6?10:8,0,k); } }
+function bizBigmap(c,k){ for(const B of BIZ){ const S=bizS(B); if(!S) continue; const bp=S.mine?[S.fx,S.fz]:bizBuyAt(B,S); mapIcon(c,bp[0],bp[1],S.mine?'#18a999':'#7c818c',S.mine?({laundry:'L',carwash:'W',print:'P',club:'♪'})[B.id]:'$',k>1.6?10:8,0,k); } }
 
 // ---- car exports: Dockside Exports at the Port Lands wants three cars at a time (standard, mid-range, top range).
 // They spot a car (parked 220-900 m from the docks): steal that one and get it to the docks in one piece.
@@ -8294,7 +8301,7 @@ function heistMenu(){ if(!ONL.on) return;
       H.preps.forEach((p,i)=>{ const done=!!s.p[p.id]; L.push({label:'Prep: '+p.nm,sub:p.d,right:done?'✓ Done':'Start',dis:done||busy,why:done?'Done. On to the next one.':'Finish what you\'re doing first.',fn:()=>{ heistBegin(H,i); return false; }}); });
       const ready=H.preps.every(p=>s.p[p.id]);
       L.push({label:H.preps.length?'Finale: '+H.nm:'Start: '+H.nm,sub:ready?H.desc:'Do the preps first',right:ready?'Start':'Locked',dis:!ready||busy,why:busy?'Finish what you\'re doing first.':'Do the preps first.',fn:()=>{ heistBegin(H,null,true); return false; }}); }
-    if(ONL.act&&ONL.act.kind==='heist') L.push({head:true,label:'Right now'},{label:'Call off: '+ONL.act.nm,sub:'You lose this attempt',right:'›',fn:()=>{ actAbort('Called off.'); return false; }});
+    if(ONL.act&&ONL.act.kind==='heist') L.unshift({head:true,label:'Right now'},{label:'Call off: '+ONL.act.nm,sub:'You lose this attempt',right:'›',fn:()=>{ actAbort('Called off.'); return false; }});
     return L; }}); }
 
 // ---- the crew's messages ----
