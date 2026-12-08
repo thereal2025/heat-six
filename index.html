@@ -130,6 +130,11 @@ body.padmode .play::after{content:"  (A)"}
 .acin:focus{outline:none;border-color:var(--gold)}.acin[hidden]{display:none}
 #acCode{letter-spacing:.35em;width:min(240px,70vw)}
 #acctm .play:disabled{opacity:.55;cursor:default}
+/* full-screen cards: centred when they fit, scrollable from the top when they don't (so nothing is cut off on short windows) */
+.screen{overflow-y:auto;overscroll-behavior:contain;align-items:flex-start!important}
+.screen>.card{margin-top:auto;margin-bottom:auto}
+#start .title{font-size:clamp(56px,min(13vw,17vh),150px)}
+#start .keys{display:none}#start.showkeys .keys{display:grid}
 /* screen edges: --sx / --sy pull the HUD, menus, map and phone in from the sides (Display → Adjust screen edges) */
 :root{--sx:0px;--sy:0px}
 .hud{inset:var(--sy) var(--sx)!important}
@@ -238,6 +243,9 @@ body.padmode .play::after{content:"  (A)"}
     <p class="tag">Toronto. One duffel bag. Zero good options.</p>
     <p class="who">You're <b>Dev Okafor</b>, 29. You drive rideshare out of Scarborough and owe money to everyone. Tonight a passenger left a bag of cash in your back seat and never came back for it.</p>
     <p class="padst" id="padst">Got an Xbox controller? Plug it in and press any button.</p>
+    <button class="play" id="play" disabled>Loading the city…</button><button class="play alt" id="newgame" hidden>New game</button><button class="play alt" id="loadgame" hidden>Load game</button><button class="play alt" id="dispbtn1">Display</button><button class="play alt" id="acctbtn">Sign in</button><button class="play alt" id="ctrlbtn">Controls</button>
+    <p class="fine" id="contInfo" hidden></p>
+    <p class="fine" id="acctInfo">Sign in with your email to keep your saves online and play on any computer.</p>
     <div class="keys">
       <div class="grp wide">
         <h3>Controller</h3>
@@ -278,9 +286,6 @@ body.padmode .play::after{content:"  (A)"}
         <div><kbd>`</kbd> dev menu (money, guns, god mode)</div>
       </div>
     </div>
-    <button class="play" id="play" disabled>Loading the city…</button><button class="play alt" id="newgame" hidden>New game</button><button class="play alt" id="loadgame" hidden>Load game</button><button class="play alt" id="dispbtn1">Display</button><button class="play alt" id="acctbtn">Sign in</button>
-    <p class="fine" id="contInfo" hidden></p>
-    <p class="fine" id="acctInfo">Sign in with your email to keep your saves online and play on any computer.</p>
     <p class="fine"><kbd style="font-size:11px">P</kbd> pause · <kbd style="font-size:11px">N</kbd> mute · keyboard or Xbox controller. Follow the gold line on the map: the GPS takes the fastest legal route. A fan-made concept: every brand and business in this city is a parody.</p>
   </div>
 </div>
@@ -6330,6 +6335,7 @@ function readPad(){
   PAD.lt=trig(6); PAD.rt=trig(7); PAD.a=B(0).pressed; PAD.rb=B(5).pressed; PAD.lb=B(4).pressed;
   const now=gp.buttons.map(x=>x.pressed), edge=i=>now[i]&&!PAD.prev[i];
   if(now.some(Boolean)||PAD.lx||PAD.ly||PAD.rx||PAD.ry) setInput('pad');
+  { const sc=$(({start:'start',pause:'pause',saves:'savem',disp:'dispm',acct:'acctm'})[state]||'_'); if(sc&&PAD.ry) sc.scrollTop+=PAD.ry*18; } // right stick scrolls a full-screen card
   if(state==='start'||state==='pause'){ scrStick(state,PAD.ly); // d-pad / stick picks a button, A presses it
     if(edge(12)||edge(14)) scrNav(state,-1); else if(edge(13)||edge(15)) scrNav(state,1); else if(edge(0)) scrPick(state);
     else if(edge(9)) actPause(); else if(state==='pause'&&edge(1)) setPause(false);
@@ -6481,7 +6487,8 @@ function saveBlock(){ // why you can't save right now ('' when you can)
 // ---- the title screen and the pause screen: d-pad / arrow keys move between buttons, A / Enter presses one ----
 const SCR={start:0,pause:0,navT:0};
 function scrBtns(id){ return [...$(id).querySelectorAll('button.play')].filter(b=>!b.hidden&&!b.disabled); }
-function scrHL(id){ const B=scrBtns(id); if(!B.length) return; SCR[id]=clamp(SCR[id],0,B.length-1); B.forEach((b,i)=>b.classList.toggle('sel',i===SCR[id])); }
+function scrHL(id){ const B=scrBtns(id); if(!B.length) return; SCR[id]=clamp(SCR[id],0,B.length-1); B.forEach((b,i)=>b.classList.toggle('sel',i===SCR[id]));
+  const b=B[SCR[id]]; if(b&&b.scrollIntoView&&!$(id).hidden) b.scrollIntoView({block:'nearest'}); } // short windows: keep the picked button on screen
 function scrNav(id,d){ const B=scrBtns(id); if(!B.length) return; SCR[id]=(SCR[id]+d+B.length)%B.length; scrHL(id); blip(700,.03,'sine',.05); }
 function scrPick(id){ const B=scrBtns(id), b=B[SCR[id]]||B[0]; if(b) b.click(); }
 function scrStick(id,ly){ SCR.navT-=1/60; if(Math.abs(ly)>.55){ if(SCR.navT<=0){ scrNav(id,ly>0?1:-1); SCR.navT=.22; } } else SCR.navT=0; }
@@ -6637,6 +6644,8 @@ $('acAlt').addEventListener('click',async()=>{ const C=HSC(); if(ACT.busy||!C) r
   if(ACT.step==='in'){ ACT.busy=true; acRender(); await C.signOut(); ACT.busy=false; ACT.step='email'; acRender(); acTitle(); acMsg('Signed out. Your saves are still on this computer too.'); }
   else { ACT.step='email'; acMsg(''); acRender(); setTimeout(()=>$('acEmail').focus(),50); } });
 $('acctbtn').addEventListener('click',()=>openAcct('start'));
+$('ctrlbtn').addEventListener('click',()=>{ const on=$('start').classList.toggle('showkeys'); $('ctrlbtn').textContent=on?'Hide controls':'Controls';
+  if(on){ const k=$('start').querySelector('.keys'); if(k&&k.scrollIntoView) k.scrollIntoView({block:'start',behavior:'smooth'}); } else $('ctrlbtn').scrollIntoView({block:'nearest'}); });
 $('acctm').addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns('acctm').indexOf(b); if(i>=0&&i!==SCR.acctm){ SCR.acctm=i; scrHL('acctm'); } });
 function acPad(edge){ if(edge(12)||edge(14)) scrNav('acctm',-1); else if(edge(13)||edge(15)) scrNav('acctm',1); else if(edge(0)) scrPick('acctm'); else if(edge(1)) acClose(); }
 if(HSC()) HSCloud.check().then(u=>{ acTitle(); if(u) cloudSync(true).catch(()=>{}); }); // still signed in from last time: bring the saves up to date
