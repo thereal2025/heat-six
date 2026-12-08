@@ -14,9 +14,9 @@
  *   HSAudio.setMuted(b)   HSAudio.suspend()   HSAudio.resume()
  *   HSAudio.setUnderwater(b)   HSAudio.setInterior(v 0..1)
  *   -- one-shots (pos {x,z} or null, vol optional 0..1) --
- *   HSAudio.gun(kind, pos, vol)         pistol smg shotgun rifle sniper launcher cop dry reload
+ *   HSAudio.gun(kind, pos, vol)         pistol smg shotgun rifle sniper launcher cop dry reload revolver lmg dmr rpg swing
  *   HSAudio.explosion(pos, size)        size 0.5..2
- *   HSAudio.impact(kind, pos, vol)      thud crash glass metal concrete ricochet punch body tire splash bigsplash
+ *   HSAudio.impact(kind, pos, vol)      thud crash glass metal concrete ricochet punch body tire splash bigsplash stick
  *   HSAudio.footstep(surface, pos)      concrete grass wood metal water
  *   HSAudio.swim()
  *   HSAudio.door(kind, pos)             car_open car_close locked shop_bell garage locker
@@ -32,7 +32,7 @@
  *                                       channel:'radio'|'ui'|'world'} -> handle {cancel(), done}
  *   -- loops (each returns a handle; a dummy handle with the same methods when not ready) --
  *   HSAudio.engine(kind) -> {set({speed, rpm, throttle, pos, load}), stop()}
- *                                       car sports bike bus truck boat jetski heli plane jet
+ *                                       car sports muscle super bike bus truck boat jetski heli plane jet
  *   HSAudio.siren(kind)  -> {set({on, pos}), stop()}          police ambulance fire
  *   HSAudio.skid()       -> {set({amount, pos}), stop()}
  *   HSAudio.ambience({city, night, rain, wind, water, crowd, birds, height})   all 0..1, smoothed
@@ -528,7 +528,9 @@
     pistol: { range: 380, echo: 0.5, g: 0.62 }, cop: { range: 380, echo: 0.5, g: 0.66 },
     smg: { range: 330, echo: 0.3, g: 0.5 }, rifle: { range: 520, echo: 0.55, g: 0.62 },
     shotgun: { range: 450, echo: 0.7, g: 0.7 }, sniper: { range: 1100, echo: 1.0, g: 0.75 },
-    launcher: { range: 420, echo: 0.5, g: 0.66 }, dry: { range: 25, echo: 0, g: 0.5 }, reload: { range: 25, echo: 0, g: 0.5 }
+    launcher: { range: 420, echo: 0.5, g: 0.66 }, dry: { range: 25, echo: 0, g: 0.5 }, reload: { range: 25, echo: 0, g: 0.5 },
+    revolver: { range: 460, echo: 0.65, g: 0.7 }, lmg: { range: 480, echo: 0.5, g: 0.6 }, dmr: { range: 800, echo: 0.85, g: 0.7 },
+    rpg: { range: 520, echo: 0.6, g: 0.72 }, swing: { range: 30, echo: 0, g: 0.45 }
   };
   HS.gun = safe(function (kind, pos, vl) {
     var s = GUNS[kind] || GUNS.pistol; kind = GUNS[kind] ? kind : 'pistol';
@@ -587,6 +589,35 @@
         hiss(v, { t: t, d: 0.28, g: 0.6, buf: 'pink', ft: 'lowpass', ff: 650 });
         hiss(v, { t: t + 0.02, a: 0.08, d: 0.7, g: 0.35, ft: 'bandpass', ff: 450, ff1: 2300, fsw: 0.6, fq: 1.3 });
         break;
+      case 'revolver':       // a big, round boom, then the hammer cocks
+        hiss(v, { t: t, d: 0.018, g: 0.9, ft: 'highpass', ff: 2100 * r });
+        hiss(v, { t: t, d: 0.16, g: 0.95, ft: 'bandpass', ff: 1300 * r, ff1: 420, fq: 0.8 });
+        hiss(v, { t: t, a: 0.002, d: 0.42, g: 0.4, buf: 'pink', ft: 'lowpass', ff: 900 });
+        tone(v, { t: t, f: 120 * r, f1: 38, glide: 0.14, d: 0.22, g: 1.1, sh: 2.4 });
+        if (!far) clack(v, t + 0.32, 1800 * r, 0.16);
+        break;
+      case 'lmg':            // heavier and lower than the rifle, short enough to chain
+        hiss(v, { t: t, d: 0.014, g: 0.85, ft: 'highpass', ff: 1700 * r });
+        hiss(v, { t: t, d: 0.09, g: 0.8, ft: 'bandpass', ff: 1050 * r, ff1: 420, fq: 0.8 });
+        hiss(v, { t: t, a: 0.002, d: 0.2, g: 0.3, buf: 'pink', ft: 'lowpass', ff: 1100 });
+        tone(v, { t: t, f: 118 * r, f1: 40, glide: 0.08, d: 0.1, g: 0.95, sh: 3 });
+        break;
+      case 'dmr':            // a sharp crack with a shorter tail than the sniper
+        hiss(v, { t: t, d: 0.035, g: 1.1, ft: 'highpass', ff: 1500 * r });
+        hiss(v, { t: t, d: 0.012, g: 0.55, ft: 'bandpass', ff: 4600, fq: 1.1 });
+        hiss(v, { t: t, d: 0.4, g: 0.9, ft: 'lowpass', ff: 4000 * r, ff1: 300, fq: 0.55 });
+        tone(v, { t: t, f: 110 * r, f1: 34, glide: 0.2, d: 0.32, g: 1.05, sh: 4 });
+        hiss(v, { t: t + 0.3 * rnd(0.9, 1.1), a: 0.04, d: 0.6, g: 0.22, buf: 'pink', ft: 'lowpass', ff: 480, ff1: 200 });
+        break;
+      case 'rpg':            // the launch thump, then the motor roaring away
+        hiss(v, { t: t, d: 0.02, g: 0.6, ft: 'highpass', ff: 1600 });
+        tone(v, { t: t, f: 62 * r, f1: 28, glide: 0.3, d: 0.4, g: 1.1, sh: 2.5 });
+        hiss(v, { t: t, a: 0.003, d: 0.35, g: 0.7, buf: 'pink', ft: 'lowpass', ff: 900 });
+        hiss(v, { t: t + 0.01, a: 0.04, d: 1.1, g: 0.55, ft: 'bandpass', ff: 2600 * r, ff1: 500, fsw: 1.0, fq: 1.1 });
+        break;
+      case 'swing':          // a hockey stick cutting the air
+        hiss(v, { t: t, a: 0.06, d: 0.14, g: 0.5, ft: 'bandpass', ff: 600 * r, ff1: 1900, fsw: 0.14, fq: 1.4 });
+        break;
       case 'dry':
         tone(v, { t: t, type: 'square', f: 1400 * r, d: 0.01, g: 0.12, ft: 'bandpass', ff: 2500, fq: 2 });
         hiss(v, { t: t, d: 0.014, g: 0.3, ft: 'bandpass', ff: 3200 * r, fq: 2 });
@@ -639,7 +670,7 @@
   }
   var IMP = {
     thud: [60, 0], crash: [320, 0.35], glass: [160, 0.25], metal: [120, 0.1], concrete: [100, 0.08], ricochet: [160, 0.12],
-    punch: [30, 0], body: [40, 0], tire: [250, 0.4], splash: [90, 0.05], bigsplash: [220, 0.2]
+    punch: [30, 0], body: [40, 0], tire: [250, 0.4], splash: [90, 0.05], bigsplash: [220, 0.2], stick: [45, 0]
   };
   HS.impact = safe(function (kind, pos, vl) {
     var sp0 = IMP[kind]; if (!sp0) { kind = 'thud'; sp0 = IMP.thud; }
@@ -691,6 +722,12 @@
         tone(v, { t: t, f: 130 * r, f1: 50, d: 0.09, g: 0.9 });
         hiss(v, { t: t, d: 0.06, g: 0.6, buf: 'pink', ft: 'lowpass', ff: 1500 });
         hiss(v, { t: t, d: 0.012, g: 0.35, ft: 'highpass', ff: 2500 });
+        break;
+      case 'stick':          // a hockey stick connecting: a hollow wooden crack
+        hiss(v, { t: t, d: 0.03, g: 0.8, ft: 'bandpass', ff: 1900 * r, fq: 1.3 });
+        tone(v, { t: t, type: 'triangle', f: 520 * r, f1: 300, d: 0.07, g: 0.45 });
+        tone(v, { t: t, f: 140 * r, f1: 60, d: 0.1, g: 0.7 });
+        hiss(v, { t: t, d: 0.07, g: 0.4, buf: 'pink', ft: 'lowpass', ff: 1400 });
         break;
       case 'body':
         tone(v, { t: t, f: 75 * r, f1: 38, d: 0.2, g: 0.9 });
@@ -1250,6 +1287,8 @@
     car:    { lo: 26, hi: 185, gears: [9, 17, 26, 36, 48], w1: 'sawtooth', w2: 'square', lp0: 280, lp1: 2400, q: 2.5, nz: 0.08, nf: 900, sh: 1.6, g: 0.4, range: 170 },
     sports: { lo: 34, hi: 265, gears: [11, 21, 32, 44, 57, 72], w1: 'sawtooth', w2: 'sawtooth', lp0: 420, lp1: 4600, q: 3.5, nz: 0.1, nf: 1600, sh: 3, g: 0.42, range: 230, lope: 0.3, pops: true },
     bike:   { lo: 32, hi: 320, gears: [8, 15, 23, 32, 42, 54], w1: 'square', w2: 'square', lp0: 600, lp1: 5200, q: 4, nz: 0.1, nf: 2600, sh: 2.5, g: 0.34, range: 210, lope: 0.45, pops: true },
+    muscle: { lo: 22, hi: 200, gears: [10, 20, 31, 43, 56], w1: 'sawtooth', w2: 'sawtooth', lp0: 240, lp1: 2700, q: 3, nz: 0.1, nf: 1100, sh: 3.5, g: 0.48, range: 260, lope: 0.6, pops: true },
+    super:  { lo: 40, hi: 330, gears: [12, 24, 36, 49, 63, 80], w1: 'sawtooth', w2: 'square', lp0: 480, lp1: 5600, q: 4, nz: 0.09, nf: 1900, sh: 3, g: 0.44, range: 260, lope: 0.15, pops: true },
     bus:    { lo: 15, hi: 60, gears: [6, 11, 17, 24], w1: 'sawtooth', w2: 'square', lp0: 170, lp1: 850, q: 1.4, nz: 0.14, nf: 1500, diesel: 0.5, turbo: 0.022, sh: 2, g: 0.5, range: 190 },
     truck:  { lo: 14, hi: 56, gears: [6, 11, 17, 24, 32], w1: 'sawtooth', w2: 'sawtooth', lp0: 160, lp1: 900, q: 1.6, nz: 0.16, nf: 1300, diesel: 0.6, turbo: 0.03, sh: 2.4, g: 0.55, range: 230 },
     boat:   { lo: 38, hi: 160, vmax: 22, w1: 'square', w2: 'sawtooth', lp0: 380, lp1: 2300, q: 2, nz: 0.06, nf: 1100, water: 0.5, sh: 1.8, g: 0.4, range: 320 },

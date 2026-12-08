@@ -8,7 +8,7 @@
   'use strict';
   const ENDPOINT='https://tor.cloud.appwrite.io/v1', PROJECT='6b18720000356c88dec6';
   const SDK='https://cdn.jsdelivr.net/npm/appwrite@30.0.0/dist/iife/sdk.js';
-  const KEY='hs1', SLOTS=11; // prefs key the saves live under, and how many slots (0 = autosave, 1-10)
+  const KEY='hs1', OKEY='hs1o', SLOTS=11; // prefs key the saves live under, and how many slots (0 = autosave, 1-10)
   let A=null, acc=null, me=null, tokenId=null, sentTo='';
 
   const ready=new Promise(res=>{
@@ -52,6 +52,11 @@
     async sync(local){ if(!await ready) throw offline(); if(!me) throw offline();
       const {prefs,list}=await readCloud(), merged=merge(list,local);
       if(JSON.stringify(merged)!==JSON.stringify(list)){ const p=Object.assign({},prefs); p[KEY]=JSON.stringify(merged); await acc.updatePrefs({prefs:p}); }
-      return merged; }
+      return merged; },
+    // the online character (kept apart from the story saves): whichever copy is newer, this computer's or the account's, wins
+    async syncOnline(local){ if(!await ready) throw offline(); if(!me) throw offline();
+      const p=await acc.getPrefs(); let cur=null; try{ cur=p&&p[OKEY]?JSON.parse(p[OKEY]):null; }catch(e){}
+      if(local&&(!cur||(+local.t||0)>(+cur.t||0))){ const q=Object.assign({},p||{}); q[OKEY]=JSON.stringify(local); await acc.updatePrefs({prefs:q}); return local; }
+      return cur||local; }
   };
 })();
