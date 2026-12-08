@@ -123,6 +123,30 @@ body.padmode .play::after{content:"  (A)"}
 .dv b.on{color:var(--cash)}.dv b.no{color:rgba(246,239,226,.5)}
 .dv.sel{background:rgba(255,194,61,.17);border-left-color:var(--gold)}
 .dv.off{opacity:.4}
+.play.sel{outline:3px solid var(--gold);outline-offset:4px}
+.dv small{display:block;margin-top:3px;font:600 12px/1.3 Archivo,sans-serif;color:rgba(246,239,226,.62)}
+#svMsg,#dpMsg,#acMsg{min-height:1.3em;font-size:14px}#svMsg.svbad,#dpMsg.svbad,#acMsg.svbad{color:#ff8a7a}
+.acin{display:block;width:min(380px,80vw);margin-top:16px;padding:12px 14px;border:2px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(0,0,0,.4);color:var(--paper);font:700 20px/1.2 Archivo,sans-serif}
+.acin:focus{outline:none;border-color:var(--gold)}.acin[hidden]{display:none}
+#acCode{letter-spacing:.35em;width:min(240px,70vw)}
+#acctm .play:disabled{opacity:.55;cursor:default}
+/* screen edges: --sx / --sy pull the HUD, menus, map and phone in from the sides (Display → Adjust screen edges) */
+:root{--sx:0px;--sy:0px}
+.hud{inset:var(--sy) var(--sx)!important}
+.screen{padding:calc(clamp(18px,4vw,56px) + var(--sy)) calc(clamp(18px,4vw,56px) + var(--sx))!important}
+#menu{left:calc(clamp(14px,3vw,40px) + var(--sx))!important;top:calc(clamp(14px,8vh,90px) + var(--sy))!important}
+#sub{bottom:calc(14vh + var(--sy))!important}
+#skip{right:calc(22px + var(--sx))!important;bottom:calc(3.6vh + var(--sy))!important}
+#bigmap{inset:var(--sy) var(--sx)!important}
+#hsp-root,#hsp-card{right:calc(24px + var(--sx))!important;bottom:calc(24px + var(--sy))!important}
+#safem{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(8,9,12,.55)}
+#safem[hidden]{display:none}
+#safem .sfr{position:absolute;inset:var(--sy) var(--sx);border:2px dashed rgba(255,194,61,.7);pointer-events:none}
+#safem .sfr i{position:absolute;width:38px;height:38px;border:7px solid var(--gold)}
+#safem .c1{left:-4px;top:-4px;border-right:0!important;border-bottom:0!important}#safem .c2{right:-4px;top:-4px;border-left:0!important;border-bottom:0!important}
+#safem .c3{left:-4px;bottom:-4px;border-right:0!important;border-top:0!important}#safem .c4{right:-4px;bottom:-4px;border-left:0!important;border-top:0!important}
+#safem .sft{position:relative;max-width:min(580px,80vw);text-align:center;font-weight:700;line-height:1.5;background:rgba(21,22,26,.94);padding:18px 22px;border-radius:12px}
+#safem .sft button{margin:10px 4px 0;min-width:44px;padding:7px 12px;border:0;border-radius:8px;background:#3a3d44;color:var(--paper);font:700 15px/1 Archivo,sans-serif;cursor:pointer}
 .devmsg{min-height:1.4em;margin:12px 0 0;font-weight:800;color:var(--gold)}
 @media (max-width:700px){
   #gps{width:220px}
@@ -254,7 +278,9 @@ body.padmode .play::after{content:"  (A)"}
         <div><kbd>`</kbd> dev menu (money, guns, god mode)</div>
       </div>
     </div>
-    <button class="play" id="play" disabled>Loading the city…</button>
+    <button class="play" id="play" disabled>Loading the city…</button><button class="play alt" id="newgame" hidden>New game</button><button class="play alt" id="loadgame" hidden>Load game</button><button class="play alt" id="dispbtn1">Display</button><button class="play alt" id="acctbtn">Sign in</button>
+    <p class="fine" id="contInfo" hidden></p>
+    <p class="fine" id="acctInfo">Sign in with your email to keep your saves online and play on any computer.</p>
     <p class="fine"><kbd style="font-size:11px">P</kbd> pause · <kbd style="font-size:11px">N</kbd> mute · keyboard or Xbox controller. Follow the gold line on the map: the GPS takes the fastest legal route. A fan-made concept: every brand and business in this city is a parody.</p>
   </div>
 </div>
@@ -263,10 +289,40 @@ body.padmode .play::after{content:"  (A)"}
   <div class="card">
     <h1 class="title" style="font-size:clamp(60px,10vw,110px)">Paused</h1>
     <p class="who">Take a breath. The cops will wait. (They won't.) Press <kbd class="pad pad-A">A</kbd> or <kbd class="pad">Menu</kbd> on your controller to jump back in.</p>
-    <button class="play" id="resume">Back to it</button><button class="play alt" id="mapbtn">Map</button><button class="play alt" id="devbtn">Dev menu</button><button class="play alt" id="newbtn">New game</button>
-    <p class="fine">Map: <kbd class="pad pad-Y">Y</kbd> or <kbd style="font-size:11px">M</kbd> · Dev menu: <kbd class="pad pad-X">X</kbd> or <kbd style="font-size:11px">`</kbd> · New game: <kbd class="pad">View</kbd> twice, or click it twice</p>
+    <button class="play" id="resume">Back to it</button><button class="play alt" id="savebtn">Save game</button><button class="play alt" id="loadbtn">Load game</button><button class="play alt" id="mapbtn">Map</button><button class="play alt" id="dispbtn">Display</button><button class="play alt" id="devbtn">Dev menu</button><button class="play alt" id="newbtn">New game</button>
+    <p class="fine">Pick with the <kbd class="pad">D-pad</kbd> or arrow keys, then <kbd class="pad pad-A">A</kbd> or <kbd style="font-size:11px">Enter</kbd> · Map: <kbd class="pad pad-Y">Y</kbd> or <kbd style="font-size:11px">M</kbd> · Dev menu: <kbd class="pad pad-X">X</kbd> or <kbd style="font-size:11px">`</kbd></p>
   </div>
 </div>
+
+<div class="screen" id="savem" hidden>
+  <div class="card">
+    <h1 class="title" style="font-size:clamp(48px,7vw,80px)" id="svT">Save game</h1>
+    <p class="who" id="svH"></p>
+    <div class="devl" id="svL"></div>
+    <p class="fine" id="svMsg"></p>
+  </div>
+</div>
+
+<div class="screen" id="acctm" hidden>
+  <div class="card">
+    <h1 class="title" style="font-size:clamp(48px,7vw,80px)">Online saves</h1>
+    <p class="who" id="acH"></p>
+    <input class="acin" id="acEmail" type="email" autocomplete="email" spellcheck="false" placeholder="you@example.com">
+    <input class="acin" id="acCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" hidden>
+    <button class="play" id="acGo">Email me a code</button><button class="play alt" id="acAlt" hidden>Use a different email</button><button class="play alt" id="acBack">Back</button>
+    <p class="fine" id="acMsg"></p>
+  </div>
+</div>
+
+<div class="screen" id="dispm" hidden>
+  <div class="card">
+    <h1 class="title" style="font-size:clamp(48px,7vw,80px)">Display</h1>
+    <p class="who" id="dpH"></p>
+    <div class="devl" id="dpL"></div>
+    <p class="fine" id="dpMsg"></p>
+  </div>
+</div>
+<div id="safem" hidden><div class="sfr"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div><div class="sft" id="sfT"></div></div>
 
 <div class="screen" id="devm" hidden>
   <div class="card">
@@ -280,6 +336,7 @@ body.padmode .play::after{content:"  (A)"}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="audio.js"></script>
 <script src="phone.js"></script>
+<script src="cloud.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -5862,8 +5919,8 @@ mod({
 // The people who paid for locker 66 call themselves the Bullpen: a crew that buys Jaybirds games and cashes in on the LongShot betting app.
 // The duffel was $400,000 for the closer to blow a save; he lost his nerve and dumped it in the first rideshare he saw (Dev's).
 // Wren Okafor, a CP6 News reporter, has been chasing the Bullpen for a year. Progress is saved in localStorage 'heatsix-story'.
-const STORY=(()=>{ const s={bs:0,done:0}; try{ Object.assign(s,JSON.parse(localStorage.getItem('heatsix-story')||'{}')); }catch(e){} s.bs=s.bs?1:0; s.done=clamp(s.done|0,0,3); return s; })();
-function storySave(){ try{ localStorage.setItem('heatsix-story',JSON.stringify({bs:STORY.bs,done:STORY.done})); }catch(e){} }
+const STORY={bs:0,done:0}; // a fresh game: loading a save (the save-slot code, SV) fills this in
+function storySave(){ SV.autoPending=true; } // a mission was passed: autosave once things calm down
 CONTACTS.push({id:'wren',name:'Wren Okafor',sub:'CP6 News · investigations',color:'#e0a800',initials:'WO',text:true,call:true});
 const SGEO=()=>TTC.stations.find(s=>s.name==='St George');
 const SJ=[
@@ -6059,7 +6116,7 @@ MODS.unshift({ // first in line: the story's own buttons and hints win where the
   jobs(){ const ok=M.phase===4&&STORY.bs; const L=SJ.map((J,k)=>({id:J.id,name:J.name,desc:J.desc,reward:J.reward,
       state:SM.act===k?'active':k<STORY.done?'done':ok&&k===STORY.done?'available':'locked'}));
     if(SM.act>=0) L.push({id:'story_quit',name:'Walk away from '+SJ[SM.act].name,desc:'Quit the job you are on. You can start it again from here.',state:'available',reward:null});
-    L.push({id:'story_reset',name:'New game',desc:'Start the whole game over from the opening scene. Your money, guns and story progress reset. Settings and stunt jumps stay.',state:'available',reward:null});
+    L.push({id:'story_reset',name:'New game',desc:'Start the whole game over from the opening scene. Your save slots stay, so you can load one any time.',state:'available',reward:null});
     return L; },
   phoneAction(name,arg){ if(name!=='start_job') return false; const k=SJ.findIndex(J=>J.id===arg);
     if(arg==='story_reset'){ newGame(); return true; }
@@ -6218,9 +6275,13 @@ function actReplay(){ if(state==='play'&&P.lock<=0&&M.phase===4){ resetMission()
 function scopeZoom(f){ P.zoom=clamp(P.zoom*f,5,40); uiSnd('move'); }
 addEventListener('wheel',e=>{ if(state==='play'&&P.scoped) scopeZoom(e.deltaY>0?1.2:1/1.2); },{passive:true});
 function actCycle(d){ if(state==='play'&&P.lock<=0) cycleWeapon(d); }
-function actPause(){ if(state==='play') setPause(true); else if(state==='pause') setPause(false); else if(state==='start'&&!$('play').disabled) startGame(); }
+function actPause(){ if(state==='play') setPause(true); else if(state==='pause') setPause(false); else if(state==='start'&&!$('play').disabled) scrPick('start'); }
 function setInput(m){ if(inputMode===m) return; inputMode=m; hudT=0; document.body.classList.toggle('padmode',m==='pad'); }
 addEventListener('keydown',e=>{
+  if(state==='acct'){ // the sign-in screen: let the email and code boxes have the keyboard
+    if(e.code==='Escape'){ e.preventDefault(); acClose(); }
+    else if((e.code==='Enter'||e.code==='NumpadEnter')&&!e.repeat){ const a=document.activeElement; if(!(a&&a.tagName==='BUTTON')){ e.preventDefault(); acGo(); } }
+    return; }
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) e.preventDefault();
   if(state==='play'&&!CUT.on&&phoneKey(e)){ setInput('kb'); return; } // T: phone (and while it's open it gets the keys)
   const dg=/^Digit([1-7])$/.exec(e.code);
@@ -6228,6 +6289,8 @@ addEventListener('keydown',e=>{
   keys[e.code]=true; setInput('kb');
   if(state==='menu'){ e.preventDefault(); menuInput(e); return; }
   if(state==='map'){ e.preventDefault(); mapKey(e); return; }
+  if(state==='saves'){ e.preventDefault(); svKey(e); return; }
+  if(state==='disp'){ e.preventDefault(); dpKey(e); return; }
   if(state==='dev'){ // dev menu has the keyboard
     const c=e.code;
     if(c==='ArrowUp'||c==='KeyW'){ e.preventDefault(); devNav(-1); }
@@ -6238,6 +6301,8 @@ addEventListener('keydown',e=>{
   if(e.repeat) return;
   if(CUT.on&&state==='play'){ if(['Enter','NumpadEnter','Space','Escape','KeyE'].includes(e.code)) skipCut(); return; }
   if(e.code==='Backquote'){ if(state==='play'||state==='pause') openDev(); return; }
+  if((state==='start'||state==='pause')&&/^Arrow/.test(e.code)){ scrNav(state,e.code==='ArrowUp'||e.code==='ArrowLeft'?-1:1); return; }
+  if(state==='pause'&&(e.code==='Enter'||e.code==='NumpadEnter')){ scrPick('pause'); return; }
   if(state==='start'&&e.code==='Enter'){ actPause(); return; }
   if(e.code==='KeyP'||e.code==='Escape'){ if(state!=='start') actPause(); return; }
   if(P.scoped&&(e.code==='Equal'||e.code==='NumpadAdd'||e.code==='Minus'||e.code==='NumpadSubtract')){ scopeZoom(e.code==='Equal'||e.code==='NumpadAdd'?1/1.5:1.5); return; }
@@ -6265,7 +6330,13 @@ function readPad(){
   PAD.lt=trig(6); PAD.rt=trig(7); PAD.a=B(0).pressed; PAD.rb=B(5).pressed; PAD.lb=B(4).pressed;
   const now=gp.buttons.map(x=>x.pressed), edge=i=>now[i]&&!PAD.prev[i];
   if(now.some(Boolean)||PAD.lx||PAD.ly||PAD.rx||PAD.ry) setInput('pad');
-  if(state==='start'||state==='pause'){ if(edge(0)||edge(9)) actPause(); else if(state==='pause'&&edge(2)) openDev(); else if(state==='pause'&&edge(3)) openMap(); else if(state==='pause'&&edge(8)) newGamePress(); } // X on the pause screen: dev menu · Y: map · View twice: new game
+  if(state==='start'||state==='pause'){ scrStick(state,PAD.ly); // d-pad / stick picks a button, A presses it
+    if(edge(12)||edge(14)) scrNav(state,-1); else if(edge(13)||edge(15)) scrNav(state,1); else if(edge(0)) scrPick(state);
+    else if(edge(9)) actPause(); else if(state==='pause'&&edge(1)) setPause(false);
+    else if(state==='pause'&&edge(2)) openDev(); else if(state==='pause'&&edge(3)) openMap(); else if(state==='pause'&&edge(8)) newGamePress(); } // pause screen: B back to the game · X dev menu · Y map · View twice: new game
+  else if(state==='saves') svPad(edge,PAD.ly);
+  else if(state==='disp') dpPad(edge,PAD.lx,PAD.ly);
+  else if(state==='acct') acPad(edge);
   else if(state==='menu') menuPad(edge,PAD.ly);
   else if(state==='map') mapPad(edge);
   else if(state==='dev'){
@@ -6332,7 +6403,7 @@ renderer.domElement.addEventListener('pointermove',e=>{ if(!dragging) return; if
 // one switch for pausing all sound (pause screen, map, dev menu); soundTick un-holds it if play resumes by any other path
 let audioHeld=false;
 function holdAudio(on){ audioHeld=!!on; if(AC){ on?AC.suspend():AC.resume(); } if(window.HSAudio) try{ on?HSAudio.suspend():HSAudio.resume(); }catch(e){} }
-function setPause(on){ state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on) closePhone(); newDisarm(); }
+function setPause(on){ state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on){ closePhone(); SCR.pause=0; scrHL('pause'); } newDisarm(); }
 // ---- New game: wipe the story save and start again from the title screen and the opening scene ----
 // The pause-screen button asks once to be sure (press View or click twice). Money and guns are never saved, so a reload resets them;
 // settings, dev-menu switches and stunt jumps found are kept.
@@ -6341,20 +6412,244 @@ let newArm=-1e9, newTO=0;
 function newDisarm(){ newArm=-1e9; clearTimeout(newTO); const b=$('newbtn'); if(b) b.textContent='New game'; }
 function newGamePress(){
   if(performance.now()-newArm<4000){ newGame(); return; }
-  newArm=performance.now(); $('newbtn').textContent=inputMode==='pad'?'Sure? Press View again':'Sure? Click again';
+  newArm=performance.now(); $('newbtn').textContent=inputMode==='pad'?'Sure? Press again':'Sure? Click again';
   clearTimeout(newTO); newTO=setTimeout(newDisarm,4000); }
 function newGame(){
-  try{ localStorage.removeItem('heatsix-story'); }catch(e){} STORY.bs=0; STORY.done=0;
+  try{ sessionStorage.setItem('heatsix-boot','new'); }catch(e){} STORY.bs=0; STORY.done=0; // the title screen comes back with New game picked
   try{ location.reload(); }catch(e){}
   setTimeout(()=>{ // still here: this page wasn't allowed to reload itself, so start over in place
-    smAbort(); SM.armed=-1; SM.offered=-1; WPT.p=null; clearStars(); resetMission();
+    svResetWorld(); SV.loaded=false; SV.play=0;
     P.cash=P0.cash; P.hp=P0.hp; P.armor=P0.armor; P.owned=JSON.parse(JSON.stringify(P0.owned)); P.ammo=JSON.parse(JSON.stringify(P0.ammo)); setWeapon(P0.weapon);
     closePhone(); if(state==='pause') setPause(false); camA=P.h; introCut(); },2500);
 }
 $('newbtn').addEventListener('click',newGamePress);
+
+// ================= save slots =================
+// Ten slots plus an autosave (slot 0, written after every mission you pass), kept in this browser under 'heatsix-saves'.
+// A save holds story progress, money, health, armour, guns and ammo, where you stood and the time of day.
+// Loading on the title screen applies the save to the fresh city. Loading mid-game reloads the page first (a clean city),
+// and the title screen then offers Continue for that slot.
+const SVKEY='heatsix-saves', SVN=11;
+const SV={list:Array(SVN).fill(null),play:0,loaded:false,cont:null,boot:null,autoPending:false,mode:'',from:'start',sel:0,rows:[],arm:-1,navT:0};
+try{ const a=JSON.parse(localStorage.getItem(SVKEY)||'[]'); if(Array.isArray(a)) for(let i=0;i<SVN;i++) SV.list[i]=a[i]&&a[i].v?a[i]:null; }catch(e){}
+const ACT={from:'start',step:'email',busy:false,pushT:0}; // online saves (sign-in screen state), see "online saves" below
+try{ SV.boot=sessionStorage.getItem('heatsix-boot'); sessionStorage.removeItem('heatsix-boot'); }catch(e){}
+function svWriteLocal(){ try{ localStorage.setItem(SVKEY,JSON.stringify(SV.list)); return true; }catch(e){ return false; } }
+function svWrite(){ const ok=svWriteLocal(); cloudPushSoon(); return ok; } // this browser first, then the player's account if they're signed in
+function svWhere(x,z){ try{ return streetName(x,z)||'Toronto'; }catch(e){ return 'Toronto'; } }
+// older builds kept only story progress, under 'heatsix-story': turn that into an autosave once
+try{ const o=JSON.parse(localStorage.getItem('heatsix-story')||'null');
+  if(o&&o.bs&&!SV.list.some(Boolean)){ const done=clamp(o.done|0,0,3), J=SJ[done<3?done:0];
+    SV.list[0]={v:1,t:Date.now(),play:0,story:{bs:1,done},cash:P0.cash,hp:100,armor:0,owned:{fists:true},ammo:JSON.parse(JSON.stringify(P0.ammo)),weapon:'fists',pos:{x:J.start.x,z:J.start.z,h:J.start.h},clock:{h:CLOCK.h},where:svWhere(J.start.x,J.start.z)}; svWriteLocal(); }
+  localStorage.removeItem('heatsix-story'); }catch(e){}
+function svSpot(){ // where a save puts you: right here if you're on foot at street level, else somewhere sensible
+  if(P.mode==='foot'&&!P.zone&&!P.wet&&!P.fly&&!(P.yo<-1)&&!(P.yo>3)) return {x:P.x,z:P.z,h:P.h};
+  if(P.mode==='car'&&P.car&&!P.car.s.custom&&!(P.yo<-1)) return {x:P.car.pos.x,z:P.car.pos.z,h:P.car.h};
+  const J=SJ[STORY.bs&&STORY.done<3?STORY.done:0]; return STORY.bs?{x:J.start.x,z:J.start.z,h:J.start.h}:{x:START.x,z:START.z,h:START.h}; }
+function svSnap(){ const pos=svSpot(); let cash=P.cash; for(const b of SPT.bets) if(b.st==='open') cash+=b.stake; // open bets are refunded into the save
+  return {v:1,t:Date.now(),play:Math.round(SV.play),story:{bs:STORY.bs,done:STORY.done},cash:Math.round(cash*100)/100,hp:Math.max(1,Math.round(P.hp)),armor:Math.round(P.armor||0),
+    owned:Object.assign({},P.owned),ammo:Object.assign({},P.ammo),weapon:P.weapon,pos:{x:+pos.x.toFixed(2),z:+pos.z.toFixed(2),h:+(+pos.h||0).toFixed(3)},clock:{h:CLOCK.h},where:svWhere(pos.x,pos.z)}; }
+function applySave(S){
+  STORY.bs=S.story&&S.story.bs?1:0; STORY.done=STORY.bs?clamp(S.story.done|0,0,3):0;
+  if(STORY.bs){ M.phase=4; BAG.where='locker'; }
+  P.cash=Math.max(0,+S.cash||0); P.hp=clamp(+S.hp||100,1,100); P.armor=clamp(+S.armor||0,0,100);
+  P.owned=Object.assign({fists:true},S.owned||{}); P.ammo=Object.assign(JSON.parse(JSON.stringify(P0.ammo)),S.ammo||{});
+  setWeapon(P.owned[S.weapon]?S.weapon:'fists');
+  if(S.clock&&isFinite(S.clock.h)) CLOCK.h=S.clock.h;
+  if(S.pos&&isFinite(S.pos.x)&&isFinite(S.pos.z)){ P.x=S.pos.x; P.z=S.pos.z; P.h=+S.pos.h||0; resolve(P,.55); }
+  camA=P.h; SV.play=+S.play||0; SV.loaded=true; SM.offered=-1; SM.armed=-1; }
+function svResetWorld(){ smAbort(); SM.armed=-1; SM.offered=-1; WPT.p=null; clearStars(); resetMission(); closePhone(); }
+const svName=k=>k?'Slot '+k:'Autosave';
+function svProg(S){ const s=S.story||{}; return !s.bs?'Back Seat':s.done>=3?'Story complete':(1+(s.done|0))+' of 4 missions done'; }
+function svDate(t){ try{ return new Date(t).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
+function svPlay(s){ s=s|0; const h=Math.floor(s/3600), m=Math.floor(s/60)%60; return h?h+' h '+m+' min':m+' min'; }
+function svNewest(){ let b=-1; SV.list.forEach((S,i)=>{ if(S&&(b<0||S.t>SV.list[b].t)) b=i; }); return b<0?null:b; }
+function saveBlock(){ // why you can't save right now ('' when you can)
+  if(CUT.on) return "You can't save during a cutscene.";
+  if(WA.stars>0) return "You can't save while you're wanted. Lose the cops first.";
+  if(SM.act>=0) return 'Finish '+SJ[SM.act].name+' first, or quit it from Jobs on your phone.';
+  if(M.phase>0&&M.phase<4) return 'Finish Back Seat first.';
+  if(P.lock>0) return "You can't save right now.";
+  if(P.mode==='ride') return 'Get off first, then save.';
+  if(P.mode==='car') return 'Get out of the vehicle first, then save.';
+  if(P.fly) return 'Land first, then save.';
+  if(P.zone) return 'Come back down to the street first.';
+  if(P.wet) return 'Get out of the water first.';
+  if(P.yo<-1) return 'Go back up to the street first.';
+  return ''; }
+
+// ---- the title screen and the pause screen: d-pad / arrow keys move between buttons, A / Enter presses one ----
+const SCR={start:0,pause:0,navT:0};
+function scrBtns(id){ return [...$(id).querySelectorAll('button.play')].filter(b=>!b.hidden&&!b.disabled); }
+function scrHL(id){ const B=scrBtns(id); if(!B.length) return; SCR[id]=clamp(SCR[id],0,B.length-1); B.forEach((b,i)=>b.classList.toggle('sel',i===SCR[id])); }
+function scrNav(id,d){ const B=scrBtns(id); if(!B.length) return; SCR[id]=(SCR[id]+d+B.length)%B.length; scrHL(id); blip(700,.03,'sine',.05); }
+function scrPick(id){ const B=scrBtns(id), b=B[SCR[id]]||B[0]; if(b) b.click(); }
+function scrStick(id,ly){ SCR.navT-=1/60; if(Math.abs(ly)>.55){ if(SCR.navT<=0){ scrNav(id,ly>0?1:-1); SCR.navT=.22; } } else SCR.navT=0; }
+for(const id of ['start','pause']) $(id).addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns(id).indexOf(b); if(i>=0&&i!==SCR[id]){ SCR[id]=i; scrHL(id); } });
+function titleReady(){ const has=SV.list.some(Boolean);
+  let k=null; if(SV.boot&&/^load:\d+$/.test(SV.boot)&&SV.list[+SV.boot.slice(5)]) k=+SV.boot.slice(5);
+  if(k==null) k=svNewest(); SV.cont=k;
+  $('play').textContent=has?'Continue':'Hit the streets'; $('newgame').hidden=!has; $('loadgame').hidden=!has;
+  const ci=$('contInfo'); ci.hidden=!has; if(has){ const S=SV.list[k]; ci.textContent='Continue: '+svName(k)+' · '+svProg(S)+' · '+(S.where||'Toronto')+' · '+money(+S.cash||0); }
+  SCR.start=has&&SV.boot==='new'?1:0; scrHL('start'); }
+function titleContinue(){ if(state!=='start'||$('play').disabled) return; if(SV.cont!=null&&SV.list[SV.cont]) applySave(SV.list[SV.cont]); startGame(); }
+
+// ---- the save / load list ----
+function svMsg(t,bad){ const m=$('svMsg'); m.textContent=t||''; m.classList.toggle('svbad',!!bad); }
+function openSaves(mode,from){ if(state!==from) return; SV.mode=mode; SV.from=from; SV.arm=-1;
+  SV.rows=[]; for(let k=mode==='load'?0:1;k<SVN;k++) if(k||SV.list[0]) SV.rows.push(k);
+  if(mode==='load') SV.sel=Math.max(0,SV.rows.indexOf(svNewest())); else SV.sel=Math.max(0,SV.rows.findIndex(k=>!SV.list[k]));
+  state='saves'; $(from).hidden=true; $('savem').hidden=false; $('svT').textContent=mode==='save'?'Save game':'Load game';
+  $('svH').textContent=(inputMode==='pad'?'D-pad to pick, A to choose, B to go back.':'Arrow keys to pick, Enter to choose, Esc to go back. Or just click.')+(mode==='save'?' The autosave updates by itself after every mission you pass.':'');
+  const bad=mode==='save'?saveBlock():''; svMsg(bad,!!bad); svRender(); svHL(); }
+function svRender(){ const L=$('svL'); L.innerHTML='';
+  SV.rows.forEach((k,i)=>{ const S=SV.list[k], b=document.createElement('button');
+    b.className='dv'+(i===SV.sel?' sel':'')+(SV.mode==='load'&&!S?' off':''); b.tabIndex=-1; b.dataset.i=i;
+    const sp=document.createElement('span'); sp.textContent=svName(k);
+    const sm=document.createElement('small'); sm.textContent=S?svProg(S)+' · '+(S.where||'Toronto')+' · '+svDate(S.t)+' · played '+svPlay(S.play):'Empty'; sp.appendChild(sm);
+    const rt=document.createElement('b'); rt.textContent=S?money(+S.cash||0):''; b.append(sp,rt); L.appendChild(b); }); }
+function svHL(){ [...$('svL').children].forEach((b,i)=>b.classList.toggle('sel',i===SV.sel)); const b=$('svL').children[SV.sel]; if(b&&b.scrollIntoView) b.scrollIntoView({block:'nearest'}); }
+function svNav(d){ const n=SV.rows.length; if(!n) return; SV.sel=(SV.sel+d+n)%n; SV.arm=-1; svHL(); const bad=SV.mode==='save'?saveBlock():''; svMsg(bad,!!bad); blip(700,.03,'sine',.05); }
+function svPick(){ const k=SV.rows[SV.sel]; if(k==null) return; const S=SV.list[k], again=inputMode==='pad'?'Press A again':'Press Enter or click again';
+  if(SV.mode==='save'){ const bad=saveBlock(); if(bad){ svMsg(bad,true); blip(220,.12,'square',.08); return; }
+    if(S&&SV.arm!==k){ SV.arm=k; svMsg(svName(k)+' already has a save. '+again+' to save over it.'); return; }
+    SV.list[k]=svSnap(); SV.arm=-1; const ok=svWrite(); svRender();
+    if(ok){ svMsg('Saved to '+svName(k)+'.'); chime(); } else svMsg("Couldn't save: this browser is blocking storage.",true); return; }
+  if(!S){ svMsg('That slot is empty.',true); blip(220,.12,'square',.08); return; }
+  if(SV.from==='start'){ applySave(S); svClose(); startGame(); return; }
+  if(SV.arm!==k){ SV.arm=k; svMsg('Load '+svName(k)+'? Anything since you last saved will be lost. '+again+'.'); return; }
+  svLoadNow(k); }
+function svClose(){ if(state!=='saves') return; $('savem').hidden=true; state=SV.from; $(SV.from).hidden=false; scrHL(SV.from); }
+function svLoadNow(k){ svMsg('Loading…');
+  try{ sessionStorage.setItem('heatsix-boot','load:'+k); }catch(e){}
+  try{ location.reload(); }catch(e){}
+  setTimeout(()=>{ // this page couldn't reload itself: load in place
+    svResetWorld(); applySave(SV.list[k]); svClose(); if(state==='pause') setPause(false);
+    if(!modAny('skipIntro')) banner('Back Seat','Picking up where you saved. The duffel is in your car on Front St.','gold'); },2500); }
+function svKey(e){ const c=e.code; if(c==='ArrowUp'||c==='KeyW') svNav(-1); else if(c==='ArrowDown'||c==='KeyS') svNav(1);
+  else if(c==='Enter'||c==='NumpadEnter'||c==='Space'||c==='KeyE') svPick(); else if(c==='Escape'||c==='Backspace'||c==='KeyP') svClose(); }
+function svPad(edge,ly){ if(edge(12)) svNav(-1); if(edge(13)) svNav(1); if(edge(0)) svPick(); else if(edge(1)||edge(9)) svClose();
+  SV.navT-=1/60; if(Math.abs(ly)>.55){ if(SV.navT<=0){ svNav(ly>0?1:-1); SV.navT=.2; } } else SV.navT=0; }
+$('svL').addEventListener('click',e=>{ const b=e.target.closest('.dv'); if(!b) return; SV.sel=+b.dataset.i; svHL(); svPick(); });
+$('svL').addEventListener('mousemove',e=>{ const b=e.target.closest('.dv'); if(b&&+b.dataset.i!==SV.sel){ SV.sel=+b.dataset.i; svHL(); } });
+mod({ update(dt){ SV.play+=dt; // play time, and the autosave after a mission pass (once the cutscene is over and nobody's chasing you)
+  if(SV.autoPending&&!CUT.on&&WA.stars===0&&SM.act<0&&P.lock<=0){ SV.autoPending=false; SV.list[0]=svSnap(); if(svWrite()) toast('Autosaved','green'); } } });
+
+// ================= display: fullscreen and screen edges =================
+// Screen edges pull the HUD, menus, map and phone in from the sides (like a console's "adjust screen area"), for TVs and
+// windows that cut the edges off. They're saved with the other settings. Open from Display on the title or pause screen.
+const DSP={from:'start',sel:0,navT:0,cal:false,old:[0,0]};
+function applyEdges(){ const r=document.documentElement.style; r.setProperty('--sx',(+SETT.sx||0)+'vw'); r.setProperty('--sy',(+SETT.sy||0)+'vh'); }
+applyEdges();
+const edgesLabel=()=>(+SETT.sx||+SETT.sy)?`in ${+SETT.sx||0}% from the sides · ${+SETT.sy||0}% from top and bottom`:'Full screen (no gap)';
+const FSNO="Your browser blocked fullscreen here. Click Fullscreen with the mouse or pick it with Enter (browsers don't allow it from a controller button), or press F11.";
+function fsOn(){ return !!(document.fullscreenElement||document.webkitFullscreenElement); }
+function fsToggle(){ try{
+    if(fsOn()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); return ''; }
+    const el=document.documentElement, f=el.requestFullscreen||el.webkitRequestFullscreen; if(!f) return 'This browser has no fullscreen button. Press F11 instead.';
+    const pr=f.call(el); if(pr&&pr.catch) pr.catch(()=>dpMsg(FSNO,true));
+    setTimeout(()=>{ if(!fsOn()&&state==='disp') dpMsg(FSNO,true); },1500); // some embedded browsers just ignore the request
+    return ''; }catch(e){ return FSNO; } }
+document.addEventListener('fullscreenchange',()=>{ if(state==='disp') dpRender(); });
+const DPI=[
+  {t:'Fullscreen',v:()=>fsOn()?'On':'Off',f(){ return fsToggle(); }},
+  {t:'Adjust screen edges',v:()=>(+SETT.sx||+SETT.sy)?(+SETT.sx||0)+'% · '+(+SETT.sy||0)+'%':'Full',f(){ openCal(); return null; }},
+  {t:'Reset screen edges',f(){ SETT.sx=0; SETT.sy=0; applyEdges(); saveSett(); return 'Screen edges reset: the game uses the whole screen again.'; }}];
+function dpMsg(t,bad){ const m=$('dpMsg'); m.textContent=t||''; m.classList.toggle('svbad',!!bad); }
+function openDisp(from){ if(state!==from) return; DSP.from=from; DSP.sel=0; state='disp'; $(from).hidden=true; $('dispm').hidden=false;
+  $('dpH').textContent=inputMode==='pad'?'D-pad to pick, A to choose, B to go back.':'Arrow keys to pick, Enter to choose, Esc to go back. Or just click.';
+  dpMsg(''); dpRender(); }
+function dpRender(){ const L=$('dpL'); L.innerHTML='';
+  DPI.forEach((it,i)=>{ const b=document.createElement('button'); b.className='dv'+(i===DSP.sel?' sel':''); b.tabIndex=-1; b.dataset.i=i;
+    const sp=document.createElement('span'); sp.textContent=it.t; const v=it.v?it.v():''; const rt=document.createElement('b'); rt.textContent=v; if(v==='On') rt.className='on'; else if(v==='Off') rt.className='no';
+    b.append(sp,rt); L.appendChild(b); }); }
+function dpNav(d){ DSP.sel=(DSP.sel+d+DPI.length)%DPI.length; [...$('dpL').children].forEach((b,i)=>b.classList.toggle('sel',i===DSP.sel)); blip(700,.03,'sine',.05); }
+function dpPick(){ const m=DPI[DSP.sel].f(); if(m!=null) dpMsg(m,m===FSNO||/^This browser/.test(m)); dpRender(); }
+function dpClose(){ if(state!=='disp') return; $('dispm').hidden=true; state=DSP.from; $(DSP.from).hidden=false; scrHL(DSP.from); }
+$('dpL').addEventListener('click',e=>{ const b=e.target.closest('.dv'); if(!b) return; DSP.sel=+b.dataset.i; dpPick(); });
+$('dpL').addEventListener('mousemove',e=>{ const b=e.target.closest('.dv'); if(b&&+b.dataset.i!==DSP.sel){ DSP.sel=+b.dataset.i; dpNav(0); } });
+// the screen-edge check: gold corners mark where the game's edges are; move them until all four are on screen
+function openCal(){ DSP.cal=true; DSP.old=[+SETT.sx||0,+SETT.sy||0]; $('safem').hidden=false; calText(); }
+function calText(){ const pad=inputMode==='pad';
+  $('sfT').innerHTML='<b style="font:24px/1.2 Anton,Impact,sans-serif;letter-spacing:.02em">Screen edges</b><br>Move the gold corners until all four are fully on your screen, just inside the edges.<br>'+
+    (pad?'D-pad ◀ narrower · ▶ wider · ▼ shorter · ▲ taller<br>A done · B cancel · Y reset':'Arrow keys ◀ narrower · ▶ wider · ▼ shorter · ▲ taller<br>Enter done · Esc cancel · R reset')+
+    '<br><span style="opacity:.7">Now: '+edgesLabel()+'</span><br><button data-a="l">◀</button><button data-a="r">▶</button><button data-a="d">▼</button><button data-a="u">▲</button><button data-a="ok">Done</button><button data-a="no">Cancel</button>'; }
+function calAdj(dx,dy){ SETT.sx=clamp(Math.round(((+SETT.sx||0)+dx)*2)/2,0,15); SETT.sy=clamp(Math.round(((+SETT.sy||0)+dy)*2)/2,0,15); applyEdges(); calText(); blip(700,.03,'sine',.05); }
+function calDone(keep){ if(keep) saveSett(); else { SETT.sx=DSP.old[0]; SETT.sy=DSP.old[1]; applyEdges(); } DSP.cal=false; $('safem').hidden=true; dpMsg(keep?'Screen edges saved.':''); dpRender(); }
+function calReset(){ SETT.sx=0; SETT.sy=0; applyEdges(); calText(); }
+$('sfT').addEventListener('click',e=>{ const a=e.target.closest('button')?.dataset.a; if(!a) return;
+  if(a==='l') calAdj(.5,0); else if(a==='r') calAdj(-.5,0); else if(a==='d') calAdj(0,.5); else if(a==='u') calAdj(0,-.5); else calDone(a==='ok'); });
+function dpKey(e){ const c=e.code;
+  if(DSP.cal){ if(c==='ArrowLeft') calAdj(.5,0); else if(c==='ArrowRight') calAdj(-.5,0); else if(c==='ArrowDown') calAdj(0,.5); else if(c==='ArrowUp') calAdj(0,-.5);
+    else if(c==='Enter'||c==='NumpadEnter'||c==='Space') calDone(true); else if(c==='Escape'||c==='Backspace') calDone(false); else if(c==='KeyR') calReset(); return; }
+  if(e.repeat) return;
+  if(c==='ArrowUp'||c==='KeyW') dpNav(-1); else if(c==='ArrowDown'||c==='KeyS') dpNav(1);
+  else if(c==='Enter'||c==='NumpadEnter'||c==='Space'||c==='KeyE') dpPick(); else if(c==='Escape'||c==='Backspace'||c==='KeyP') dpClose(); }
+function dpPad(edge,lx,ly){
+  if(DSP.cal){ if(edge(14)) calAdj(.5,0); if(edge(15)) calAdj(-.5,0); if(edge(13)) calAdj(0,.5); if(edge(12)) calAdj(0,-.5);
+    DSP.navT-=1/60; const ax=Math.abs(lx)>.55?Math.sign(lx):0, ay=Math.abs(ly)>.55?Math.sign(ly):0; // hold the stick to keep moving
+    if(ax||ay){ if(DSP.navT<=0){ calAdj(-ax*.5,ay*.5); DSP.navT=.12; } } else DSP.navT=0;
+    if(edge(0)) calDone(true); else if(edge(1)) calDone(false); else if(edge(3)) calReset(); return; }
+  if(edge(12)) dpNav(-1); if(edge(13)) dpNav(1); if(edge(0)) dpPick(); else if(edge(1)||edge(9)) dpClose();
+  DSP.navT-=1/60; if(Math.abs(ly)>.55){ if(DSP.navT<=0){ dpNav(ly>0?1:-1); DSP.navT=.2; } } else DSP.navT=0; }
+$('dispbtn').addEventListener('click',()=>openDisp('pause'));
+$('dispbtn1').addEventListener('click',()=>openDisp('start'));
+
+// ================= online saves: sign in with an email code; cloud.js (window.HSCloud) talks to Appwrite =================
+// Signed in, every save also goes to the player's account, and signing in on another computer brings the slots along
+// (newest save wins, slot by slot). Signed out, saves stay in this browser as before.
+const HSC=()=>window.HSCloud||null;
+function acMsg(t,bad){ const m=$('acMsg'); m.textContent=t||''; m.classList.toggle('svbad',!!bad); }
+function acRender(){ const C=HSC(), u=C&&C.user(); const s=ACT.step=u?'in':ACT.step==='in'?'email':ACT.step;
+  $('acEmail').hidden=s!=='email'; $('acCode').hidden=s!=='code';
+  $('acH').textContent=s==='in'?'Signed in as '+u.email+'. Your save slots are kept online: sign in on any computer to pick up where you left off.'
+    :s==='code'?'We emailed a 6-digit code to '+C.sentTo()+'. Type it here. It can take a minute, so check your spam folder too.'
+    :"Type your email and we'll send you a 6-digit code. No password needed. Once you're in, your save slots follow you to any computer.";
+  $('acGo').textContent=s==='in'?'Sync saves now':s==='code'?'Sign in':'Email me a code';
+  $('acAlt').hidden=s==='email'; $('acAlt').textContent=s==='in'?'Sign out':'Use a different email';
+  $('acGo').disabled=ACT.busy; scrHL('acctm'); }
+function acTitle(){ const C=HSC(), u=C&&C.user(); $('acctbtn').textContent=u?'Online saves':'Sign in';
+  $('acctInfo').textContent=u?'Signed in as '+u.email+' · your saves are online':'Sign in with your email to keep your saves online and play on any computer.'; }
+function openAcct(from){ if(state!==from) return; ACT.from=from; state='acct'; $(from).hidden=true; $('acctm').hidden=false; SCR.acctm=0; acMsg(''); acRender();
+  if(!HSC()) acMsg("Online saves aren't available here. They work on the Heat Six website: thereal2025.github.io/heat-six",true);
+  const f=ACT.step==='code'?$('acCode'):$('acEmail'); if(!f.hidden) setTimeout(()=>f.focus(),50); }
+function acClose(){ if(state!=='acct') return; const a=document.activeElement; if(a&&a.blur) a.blur(); $('acctm').hidden=true; state=ACT.from; $(ACT.from).hidden=false; acTitle(); scrHL(ACT.from); }
+async function cloudSync(quiet){ const C=HSC(); if(!C||!C.user()) return false;
+  const m=await C.sync(SV.list.slice()); for(let i=0;i<SVN;i++) SV.list[i]=m[i]&&m[i].v?m[i]:null; svWriteLocal();
+  if(state==='start'||(state==='acct'&&ACT.from==='start')) titleReady();
+  if(!quiet&&state==='acct'){ const n=SV.list.filter(Boolean).length; acMsg('Your saves are synced: '+n+' saved game'+(n===1?'':'s')+' online.'); }
+  return true; }
+function cloudPushSoon(){ const C=HSC(); if(!C||!C.user()) return; clearTimeout(ACT.pushT);
+  ACT.pushT=setTimeout(()=>{ C.sync(SV.list.slice()).then(m=>{ for(let i=0;i<SVN;i++) SV.list[i]=m[i]&&m[i].v?m[i]:null; svWriteLocal(); },
+    ()=>{ if(state==='play'||state==='pause'||state==='saves') toast("Saved on this computer, but couldn't reach your online saves",'red'); }); },600); }
+async function acGo(){ const C=HSC(); if(ACT.busy||!C) return; const s=ACT.step; ACT.busy=true; acRender();
+  try{
+    if(s==='email'){ const em=$('acEmail').value.trim(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){ acMsg("That doesn't look like an email address.",true); return; }
+      acMsg('Sending your code…'); await C.sendCode(em); ACT.step='code'; $('acCode').value=''; acMsg(''); acRender(); setTimeout(()=>$('acCode').focus(),50); }
+    else if(s==='code'){ const c=$('acCode').value.replace(/\D/g,''); if(c.length!==6){ acMsg('The code is 6 digits.',true); return; }
+      acMsg('Checking…'); await C.verify(c); ACT.step='in'; acRender(); acMsg('Signed in. Syncing your saves…'); await cloudSync(); }
+    else { acMsg('Syncing…'); await cloudSync(); }
+  }catch(e){ acMsg(C.why(e),true); }
+  finally{ ACT.busy=false; acRender(); } }
+$('acGo').addEventListener('click',acGo);
+$('acBack').addEventListener('click',acClose);
+$('acAlt').addEventListener('click',async()=>{ const C=HSC(); if(ACT.busy||!C) return;
+  if(ACT.step==='in'){ ACT.busy=true; acRender(); await C.signOut(); ACT.busy=false; ACT.step='email'; acRender(); acTitle(); acMsg('Signed out. Your saves are still on this computer too.'); }
+  else { ACT.step='email'; acMsg(''); acRender(); setTimeout(()=>$('acEmail').focus(),50); } });
+$('acctbtn').addEventListener('click',()=>openAcct('start'));
+$('acctm').addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns('acctm').indexOf(b); if(i>=0&&i!==SCR.acctm){ SCR.acctm=i; scrHL('acctm'); } });
+function acPad(edge){ if(edge(12)||edge(14)) scrNav('acctm',-1); else if(edge(13)||edge(15)) scrNav('acctm',1); else if(edge(0)) scrPick('acctm'); else if(edge(1)) acClose(); }
+if(HSC()) HSCloud.check().then(u=>{ acTitle(); if(u) cloudSync(true).catch(()=>{}); }); // still signed in from last time: bring the saves up to date
+
 $('resume').addEventListener('click',()=>setPause(false));
-$('play').addEventListener('click',startGame);
-function startGame(){ if(state!=='start') return; state='play'; $('start').hidden=true; $('hud').hidden=false; initAudio(); camA=P.h; renderer.domElement.focus?.(); if(!modAny('skipIntro')) introCut(); }
+$('play').addEventListener('click',titleContinue);
+$('newgame').addEventListener('click',()=>{ SV.cont=null; startGame(); });
+$('loadgame').addEventListener('click',()=>openSaves('load','start'));
+$('savebtn').addEventListener('click',()=>openSaves('save','pause'));
+$('loadbtn').addEventListener('click',()=>openSaves('load','pause'));
+function startGame(){ if(state!=='start') return; state='play'; $('start').hidden=true; $('hud').hidden=false; initAudio(); camA=P.h; renderer.domElement.focus?.();
+  if(SV.loaded){ if(!modAny('skipIntro')) banner('Back Seat','Picking up where you saved. The duffel is in your car on Front St.','gold'); }
+  else if(!modAny('skipIntro')) introCut(); }
 
 function playerControl(dt){
   const up=keys.KeyW||keys.ArrowUp, dn=keys.KeyS||keys.ArrowDown, lf=keys.KeyA||keys.ArrowLeft, rt=keys.KeyD||keys.ArrowRight;
@@ -6647,7 +6942,7 @@ function step(dt,noRender){
 }
 flushBatches(); flushTrees(); for(const t of GT) if(t.tex) t.tex.needsUpdate=true;
 requestAnimationFrame(frame);
-$('play').disabled=false; $('play').textContent='Hit the streets'; padStatus();
+$('play').disabled=false; $('play').textContent='Hit the streets'; titleReady(); padStatus();
 } // boot
 }
 </script>
