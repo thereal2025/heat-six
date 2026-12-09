@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heat Six · Closed for repairs</title>
+<meta name="description" content="Heat Six is closed for repairs. Back soon.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* Heat Six maintenance page: the game's own colours and type (streetcar red, asphalt ink, sodium gold; Anton + Archivo) */
+:root{color-scheme:dark;--red:#d7262e;--ink:#15161a;--gold:#ffc23d;--paper:#f6efe2;--blue:#2f6bff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;overflow:hidden;position:relative;color:var(--paper);
+  font:16px/1.5 Archivo,system-ui,sans-serif;
+  background:radial-gradient(130% 70% at 50% 115%,#4a1c22 0%,#231b26 40%,var(--ink) 72%)}
+
+/* cop lights washing over the sky */
+.lights{position:fixed;inset:0;pointer-events:none;mix-blend-mode:screen}
+.lights i{position:absolute;top:-35vh;width:75vw;height:95vh;border-radius:50%;filter:blur(70px);opacity:0;animation:flash 1.8s infinite}
+.lights .r{left:-25vw;background:var(--red)}
+.lights .b{right:-25vw;background:var(--blue);animation-delay:.9s}
+@keyframes flash{0%{opacity:0}6%{opacity:.42}12%{opacity:0}18%{opacity:.42}24%,100%{opacity:0}}
+
+/* the skyline at the bottom */
+.city{position:fixed;left:0;right:0;bottom:0;width:100%;height:26vh;min-height:130px;pointer-events:none}
+.city .bld{fill:#0c0d11}
+.city .win{fill:var(--gold);opacity:.7;animation:win 7s infinite}
+.city .win:nth-child(3n){animation-delay:-2.3s}.city .win:nth-child(4n){animation-delay:-4.6s}
+@keyframes win{0%,70%{opacity:.7}75%,90%{opacity:.08}100%{opacity:.7}}
+.city .beacon{fill:var(--red);animation:beacon 1.4s infinite}
+@keyframes beacon{50%{opacity:.15}}
+
+main{position:relative;z-index:1;width:min(560px,100%);padding:clamp(22px,5vw,48px);text-align:center}
+.title{margin:0;font:clamp(76px,15vw,150px)/.86 Anton,Impact,sans-serif;text-transform:uppercase;text-shadow:6px 6px 0 var(--red)}
+
+/* crime-scene tape across the whole screen */
+.tape{position:relative;left:50%;width:150vw;margin:26px 0 30px;transform:translateX(-50%) rotate(-3deg);
+  background:var(--gold);color:var(--ink);overflow:hidden;white-space:nowrap;
+  border-block:4px solid #111;box-shadow:0 10px 26px rgba(0,0,0,.55)}
+.tape span{display:inline-block;padding:9px 0;font:clamp(18px,2.6vw,26px)/1 Anton,Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;animation:roll 60s linear infinite}
+@keyframes roll{to{transform:translateX(-50%)}}
+
+h2{margin:0;font:clamp(30px,5vw,44px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:var(--gold);letter-spacing:.01em}
+.lede{margin:14px auto 0;max-width:40ch;font-size:clamp(16px,2.2vw,19px);text-wrap:balance}
+.eta{display:inline-flex;gap:10px;align-items:center;margin:22px 0 0;padding:10px 16px;border-radius:10px;
+  background:rgba(21,22,26,.78);border-left:4px solid var(--red);font-weight:600;text-align:left}
+.eta b{font:20px/1 Anton,Impact,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--red)}
+.fine{margin:18px 0 0;font-size:14px;opacity:.7}
+
+@media (prefers-reduced-motion:reduce){
+  .lights i,.tape span,.city .win,.city .beacon{animation:none}
+  .lights i{opacity:.12}
+}
+</style>
+</head>
+<body>
+<div class="lights" aria-hidden="true"><i class="r"></i><i class="b"></i></div>
+
+<svg class="city" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <g class="bld">
+    <rect x="0" y="190" width="70" height="110"/><rect x="62" y="150" width="58" height="150"/><rect x="118" y="205" width="64" height="95"/>
+    <rect x="176" y="120" width="52" height="180"/><rect x="226" y="170" width="78" height="130"/><rect x="300" y="95" width="46" height="205"/>
+    <rect x="344" y="185" width="70" height="115"/><rect x="410" y="140" width="60" height="160"/>
+    <rect x="520" y="200" width="160" height="100"/><rect x="545" y="185" width="110" height="20"/>
+    <rect x="596" y="14" width="8" height="200"/><rect x="584" y="112" width="32" height="18" rx="7"/><polygon points="591,180 609,180 616,300 584,300"/>
+    <rect x="690" y="130" width="56" height="170"/><rect x="742" y="175" width="70" height="125"/><rect x="808" y="105" width="50" height="195"/>
+    <rect x="854" y="160" width="66" height="140"/><rect x="916" y="200" width="60" height="100"/><rect x="972" y="135" width="54" height="165"/>
+    <rect x="1022" y="185" width="80" height="115"/><rect x="1098" y="150" width="54" height="150"/><rect x="1148" y="205" width="60" height="95"/>
+  </g>
+  <circle class="beacon" cx="600" cy="12" r="4"/>
+  <g>
+    <rect class="win" x="76" y="170" width="6" height="8"/><rect class="win" x="98" y="200" width="6" height="8"/><rect class="win" x="190" y="140" width="6" height="8"/>
+    <rect class="win" x="208" y="185" width="6" height="8"/><rect class="win" x="246" y="200" width="6" height="8"/><rect class="win" x="312" y="115" width="6" height="8"/>
+    <rect class="win" x="326" y="160" width="6" height="8"/><rect class="win" x="362" y="210" width="6" height="8"/><rect class="win" x="428" y="165" width="6" height="8"/>
+    <rect class="win" x="450" y="215" width="6" height="8"/><rect class="win" x="560" y="220" width="6" height="8"/><rect class="win" x="640" y="230" width="6" height="8"/>
+    <rect class="win" x="706" y="150" width="6" height="8"/><rect class="win" x="724" y="205" width="6" height="8"/><rect class="win" x="760" y="195" width="6" height="8"/>
+    <rect class="win" x="822" y="130" width="6" height="8"/><rect class="win" x="838" y="180" width="6" height="8"/><rect class="win" x="874" y="185" width="6" height="8"/>
+    <rect class="win" x="932" y="225" width="6" height="8"/><rect class="win" x="988" y="160" width="6" height="8"/><rect class="win" x="1006" y="210" width="6" height="8"/>
+    <rect class="win" x="1040" y="205" width="6" height="8"/><rect class="win" x="1114" y="175" width="6" height="8"/><rect class="win" x="1130" y="220" width="6" height="8"/>
+  </g>
+</svg>
+
+<main>
+  <h1 class="title">Heat<br>Six</h1>
+  <div class="tape" aria-hidden="true"><span>Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;</span></div>
+  <h2>Closed for repairs</h2>
+  <p class="lede">The crew is fixing up the city. Cops, cars, the whole Six. The game is offline for a little while.</p>
+  <p class="eta"><b>Back</b> before the next streetcar shows up. Probably.</p>
+  <p class="fine">Your saves are safe. Come back soon.</p>
+</main>
+</body>
+</html>
