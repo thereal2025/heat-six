@@ -98,6 +98,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(-
 kbd.pad,#hint kbd.pad{background:#3a3d44;color:#fff;box-shadow:0 2px 0 #0b0b0d;border-radius:999px;min-width:28px}
 kbd.pad-A{background:#4caf50!important}kbd.pad-B{background:#e0453a!important}kbd.pad-X{background:#3b82f6!important}kbd.pad-Y{background:#f0b429!important;color:#15161a!important}
 body.nsw kbd.pad-A,body.nsw kbd.pad-B,body.nsw kbd.pad-X,body.nsw kbd.pad-Y{background:#3a3d44!important;color:#f6efe2!important}
+.bdtabs{display:flex;gap:8px;margin:6px 0 0}.bdtabs button{flex:1;padding:9px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#f6efe2;font:800 14px Archivo,sans-serif;cursor:pointer}.bdtabs button.on{background:#ffc23d;color:#15161a;border-color:#ffc23d}#bdL .dv b{white-space:nowrap}
 .padst{margin:16px 0 0;font-weight:800;font-size:14px;color:var(--gold)}
 .padst.ok{color:var(--cash)}
 body.padmode .play::after{content:"  (A)"}
@@ -245,7 +246,6 @@ body.padmode .play::after{content:"  (A)"}
     <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
     <div class="barl">Dev <div class="bar"><i id="hpb" style="width:100%"></i></div></div>
     <div class="barl" id="armw" hidden>Armour <div class="bar arm"><i id="armb" style="width:0"></i></div></div>
-    <div class="barl">Stamina <div class="bar st" id="stbw"><i id="stb" style="width:100%"></i></div></div>
     <div class="barl" id="carw" hidden>Car <div class="bar car"><i id="carb" style="width:100%"></i></div></div>
     <div id="weap" class="panel"><span id="wn">Fists</span><b id="wa"></b></div>
     <div id="bagp" class="panel" hidden><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M10 7c0-5 12-5 12 0" fill="none" stroke="#c9b27a" stroke-width="2.2"/><rect x="2" y="6" width="28" height="12" rx="6" fill="#4a5a3a" stroke="#c9b27a" stroke-width="1.5"/><path d="M7 11h18" stroke="#c9b27a" stroke-width="1.4"/></svg>Duffel bag</div>
@@ -288,46 +288,6 @@ body.padmode .play::after{content:"  (A)"}
     <p class="fine" id="contInfo" hidden></p>
     <p class="fine" id="netInfo">Online: your own character. Heists, businesses, car exports, races and fights with friends.</p>
     <p class="fine" id="acctInfo">Sign in with your email to keep your saves online and play on any computer.</p>
-    <div class="keys">
-      <div class="grp wide">
-        <h3>Controller</h3>
-        <div><kbd class="pad">L stick</kbd> walk / steer</div>
-        <div><kbd class="pad">RT</kbd> gas · <kbd class="pad">LT</kbd> brake / reverse</div>
-        <div>On foot: hold <kbd class="pad">LT</kbd> aim (right stick moves it, aim low for tires) · <kbd class="pad">RT</kbd> shoot</div>
-        <div>On foot: hold <kbd class="pad">LB</kbd> weapon wheel · <kbd class="pad">RB</kbd> next weapon</div>
-        <div>Driving: hold <kbd class="pad">LB</kbd> aim out the window (right stick moves it) · <kbd class="pad">RB</kbd> shoot · d-pad ◀ ▶ radio stations (while aiming: guns)</div>
-        <div><kbd class="pad">D-pad ▲</kbd> phone (<kbd class="pad pad-A">A</kbd> open · <kbd class="pad pad-B">B</kbd> back) · <kbd class="pad">D-pad ▼</kbd> map (<kbd class="pad pad-A">A</kbd> waypoint · <kbd class="pad pad-Y">Y</kbd> go to…)</div>
-        <div>Sniper scope (and the marksman rifle): d-pad ▲ ▼ zoom</div>
-        <div>Boats drive like cars · helicopter: <kbd class="pad">RT</kbd> up <kbd class="pad">LT</kbd> down, left stick flies and turns · planes: <kbd class="pad">RT</kbd> throttle, pull the stick back to climb, left / right banks, <kbd class="pad">LB</kbd><kbd class="pad">RB</kbd> rudder</div>
-        <div><kbd class="pad pad-A">A</kbd> sprint · handbrake</div>
-        <div><kbd class="pad pad-Y">Y</kbd> get in / steal a ride · use doors, counters, lockers</div>
-        <div><kbd class="pad pad-B">B</kbd> punch</div>
-        <div><kbd class="pad">R stick</kbd> look around</div>
-        <div><kbd class="pad">View</kbd> far camera · <kbd class="pad">L3</kbd> horn (siren in a cop car, ambulance or fire truck)</div>
-        <div><kbd class="pad">Menu</kbd> pause, then <kbd class="pad pad-Y">Y</kbd> map · <kbd class="pad pad-X">X</kbd> dev menu</div>
-      </div>
-      <div class="grp">
-        <h3>On foot (keyboard)</h3>
-        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</div>
-        <div><kbd>Shift</kbd> sprint</div>
-        <div><kbd>Space</kbd> punch</div>
-        <div><kbd>E</kbd> get in / steal a ride · use doors, counters, lockers</div>
-        <div><kbd>F</kbd> shoot · hold <kbd>K</kbd> aim (<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move the crosshair)</div>
-        <div>Hold <kbd>Tab</kbd> weapon wheel · <kbd>1</kbd>–<kbd>9</kbd> <kbd>0</kbd> <kbd>-</kbd> <kbd>=</kbd> pick a weapon · scope: mouse wheel or <kbd>+</kbd><kbd>-</kbd> zoom</div>
-        <div>In the lake: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> swim, <kbd>Shift</kbd> sprint, <kbd>E</kbd> climb out or into a boat</div>
-        <div><kbd>T</kbd> phone (arrows, <kbd>Enter</kbd>, <kbd>Backspace</kbd>) · <kbd>M</kbd> map (<kbd>Enter</kbd> waypoint · <kbd>G</kbd> go to…)</div>
-      </div>
-      <div class="grp">
-        <h3>Driving (keyboard)</h3>
-        <div><kbd>W</kbd> gas <kbd>S</kbd> brake / reverse</div>
-        <div><kbd>A</kbd><kbd>D</kbd> steer · <kbd>Space</kbd> handbrake</div>
-        <div><kbd>H</kbd> horn or siren · <kbd>E</kbd> bail out · <kbd>R</kbd> next radio station</div>
-        <div>Hold <kbd>K</kbd> aim out the window (<kbd>J</kbd><kbd>L</kbd> swing it) · <kbd>F</kbd> shoot</div>
-        <div>Drag mouse to look · <kbd>C</kbd> far camera</div>
-        <div>Boats: same as a car · helicopter: <kbd>Space</kbd> up <kbd>Shift</kbd> down, <kbd>W</kbd><kbd>S</kbd> fly, <kbd>A</kbd><kbd>D</kbd> turn · planes: <kbd>W</kbd><kbd>S</kbd> throttle, <kbd>Space</kbd> climb, <kbd>Shift</kbd> dive, <kbd>A</kbd><kbd>D</kbd> bank · aircraft: <kbd>Q</kbd><kbd>E</kbd> yaw</div>
-        <div><kbd>`</kbd> dev menu (money, guns, god mode)</div>
-      </div>
-    </div>
     <p class="fine"><kbd style="font-size:11px">P</kbd> pause · <kbd style="font-size:11px">N</kbd> mute · keyboard, Xbox or Switch Pro controller. Follow the gold line on the map: the GPS takes the fastest legal route. A fan-made concept: every brand and business in this city is a parody.</p>
   </div>
 </div>
@@ -370,12 +330,22 @@ body.padmode .play::after{content:"  (A)"}
     <p class="fine" id="dpMsg"></p>
   </div>
 </div>
+<div class="screen" id="bindm" hidden>
+  <div class="card">
+    <h1 class="title" style="font-size:clamp(48px,7vw,80px)">Controls</h1>
+    <p class="who" id="bdH"></p>
+    <div class="bdtabs"><button id="bdT0" tabindex="-1">Keyboard &amp; mouse</button><button id="bdT1" tabindex="-1">Controller</button></div>
+    <div class="devl" id="bdL"></div>
+    <p class="fine" id="bdMsg"></p>
+  </div>
+</div>
 <div class="screen" id="netm" hidden>
   <div class="card">
     <h1 class="title" style="font-size:clamp(48px,7vw,80px)">Online</h1>
     <p class="who" id="ntH"></p>
     <label class="ntl" id="ntNameW"><span>Your name</span><input class="acin" id="ntName" maxlength="16" spellcheck="false" autocomplete="nickname"></label>
     <label class="ntl" id="ntCodeW"><span>Game code</span><input class="acin" id="ntCode" maxlength="6" spellcheck="false" autocomplete="off" placeholder="ABCD"></label>
+    <label class="ntl" id="ntDevW" hidden><span>Dev code</span><input class="acin" id="ntDev" type="password" maxlength="32" spellcheck="false" autocomplete="off"></label>
     <div id="ntB"></div>
     <p class="fine" id="ntMsg"></p>
     <div id="ntP"></div>
@@ -2241,6 +2211,7 @@ function wanted(dt){
     if(v.ai==='chase'&&v.sees&&P.lock<=0&&v.deployCD<=0&&hyp(v.vx,v.vz)<2.5&&((!inCar&&d<24)||(inCar&&sp<4&&d<16))) deploy(v);
     if(v.ai==='chase'){ chasing++; if(d<near) near=d; } }
   for(const o of officers){ if(!offUp(o)||o.thug) continue; chasing++; const d=hyp(o.x-pp.x,o.z-pp.z); if(offSees(o,pp)) seen=true; if(o.state!=='return'&&d<(inCar?3.4:2.3)) grab=true; }
+  if(airSees()) seen=true; // the police helicopter has eyes on you
   WA.seen=seen; const known=seen||WA.alert>0;
   if(known){ WA.lastSeen={x:pp.x,z:pp.z}; WA.evade=0; }
   if(seen){ WA.look=lookSig(P.car); WA.disg=false; } // they've seen what you're driving now
@@ -2310,6 +2281,9 @@ function startAmbush(){ const pp=playerPos(); M.phase=2;
   scare(pp.x,pp.z,40);
   ambushCut(M.crew[0],()=>{ addStars(2,'Somebody called it in'); banner("It's a setup","Nobody's waiting for you. Two black SUVs are. And someone called the cops.",'red'); }); }
 function finishJob(){ M.phase=4; BAG.where='locker'; P.cash+=25000; chime(); banner('Job done',"+$25,000. The bag's in locker 66 by the ferry. Nobody followed you. Probably.",'gold'); }
+function bsQuit(quiet){ if(!STORY.bs||M.phase>=4) return; // end a replay of Back Seat: back to free roam, story progress untouched
+  for(const c of M.crew) if(!c.removed&&!c.isPlayer) removeVehicle(c); M.crew=[]; for(const o of officers) if(o.thug&&o.active) retireOfficer(o);
+  STASH.t=-1; lockDoor.rotation.y=0; M.phase=4; BAG.where='locker'; clearStars(); if(!quiet) toast('Back Seat: you walked away. Your story progress is safe.',''); }
 function resetMission(){
   for(const c of M.crew) if(!c.removed&&!c.isPlayer) removeVehicle(c); M.crew=[]; M.phase=0;
   for(const o of officers) if(o.thug&&o.active) retireOfficer(o);
@@ -2412,7 +2386,8 @@ function respawn(){
   else P.cash=Math.max(0,P.cash-400);
   P.aimT=0; P.aiming=false; P.dbAim=false; P.fly=null;
   clearStars(); modAll('reset'); P.zone=null; P.yo=null; P.wet=false; P.hideDev=false; if(P.car) exitCar(true); P.mode='foot'; dev.g.visible=true; P.hp=100; P.st=stMax(); P.tired=false;
-  if(failed){ resetMission(); setTimeout(()=>banner('Job failed',"Back to Front St. The duffel's still in your back seat. Try again.",'red'),900); }
+  if(failed&&STORY.bs){ bsQuit(true); const s=P.koKind==='cuffed'?POLICE:HOSP; P.x=s.x; P.z=s.z; P.h=s.h; setTimeout(()=>banner('Replay over','Back Seat still counts as done. Replay it any time from Jobs on your phone.','red'),900); } // a replay: the story stays where it was
+  else if(failed){ resetMission(); setTimeout(()=>banner('Job failed',"Back to Front St. The duffel's still in your back seat. Try again.",'red'),900); }
   else { const s=P.koKind==='cuffed'?POLICE:HOSP; P.x=s.x; P.z=s.z; P.h=s.h; }
   P.respawned=true;
 }
@@ -2519,7 +2494,7 @@ function devAct(){
   const msg=it.f(); devSave(); renderDev(); if(msg==null) return; devMsg(msg);
   // actions never close the menu: you close it yourself (B / Esc / `), so you can teleport, then spawn a car, then close
 }
-function openDev(){ if(state!=='play'&&state!=='pause') return; if(ONL.on){ toast('No dev menu in online play.','red'); return; } state='dev'; $('pause').hidden=true; $('devm').hidden=false; for(const k in keys) keys[k]=false;
+function openDev(){ if(state!=='play'&&state!=='pause') return; if(ONL.on){ if(!ONL.devOk){ toast('Dev mode online needs the dev code (Online menu).','red'); return; } if(state==='pause') setPause(false); onlDevMenu(); return; } state='dev'; $('pause').hidden=true; $('devm').hidden=false; for(const k in keys) keys[k]=false;
   $('devh').textContent=inputMode==='pad'?'D-pad or left stick to pick, A to use, B to close.':'Arrow keys or W/S to pick, Enter to use, Esc or ` to close. Or just click.';
   devMsg(DEV.on?'':'Dev mode is off. Turn it on to use the rest.'); renderDev(); holdAudio(true); }
 function closeDev(){ if(state!=='dev') return; $('devm').hidden=true; state='play'; holdAudio(false); }
@@ -2691,16 +2666,9 @@ function lockerCut(){ // the bag goes in locker 66: walk up, door, bag, click, t
 }
 
 // ================= stamina, food buffs, armour =================
-// Sprinting (and swimming) burns stamina; run it dry and you're winded until it's back to 30. Food can change both.
 const buff=k=>P.buffs[k]&&P.buffs[k].until>time?P.buffs[k]:null;
 function stMax(){ const b=buff('max'); return clamp(100+(b?b.k:0),40,160); }
-function stamina(dt,using,rate){
-  const mx=stMax();
-  if(using){ P.st-=dt*(rate||15); P.stT=0; if(P.st<=0){ P.st=0; if(!P.tired){ P.tired=true; if(!P.tiredTip){ P.tiredTip=true; toast('Out of breath. Coffee and real food help.','gold'); } } } }
-  else { P.stT+=dt; const rg=buff('regen'); if(P.stT>.7) P.st=Math.min(mx,P.st+dt*20*(rg?rg.k:1)); }
-  if(P.st>mx) P.st=Math.max(mx,P.st-dt*30);
-  if(P.tired&&P.st>=30) P.tired=false;
-}
+function stamina(){ P.st=stMax(); P.tired=false; } // no stamina any more: sprinting (and swimming) never runs out
 const drunk=()=>!!buff('drunk');
 function eat(f){ // f: {name, hp, st, buff:{kind,k,dur}}
   if(f.hp) P.hp=clamp(P.hp+f.hp,1,100);
@@ -2842,35 +2810,35 @@ const KINDS={
   hgar:{wall:'#4a4f57',trim:'#2ec4b6',sign:['#15161a','#2ec4b6'],floor:'#8f8f8a',lin:'#9da1a6',rob:null,label:'Private garage'}
 };
 const FOOD={
-  coffee:{name:'Double-double',d:'Two cream, two sugar · stamina comes back faster',p:2,hp:5,st:35,buff:{kind:'regen',k:1.7,dur:150}},
+  coffee:{name:'Double-double',d:'Two cream, two sugar',p:2,hp:5,st:35,buff:{kind:'regen',k:1.7,dur:150}},
   donut:{name:'Maple dip donut',p:2,hp:12},
-  holes:{name:'Box of donut holes',d:'Sugar crash: a little less stamina',p:5,hp:25,st:-15},
+  holes:{name:'Box of donut holes',d:'A whole box. Why not',p:5,hp:25,st:-15},
   bagel:{name:'Breakfast bagel',p:6,hp:30,st:15},
   icedcap:{name:'Iced cap',p:4,hp:5,st:25,buff:{kind:'regen',k:1.4,dur:90}},
   chips:{name:'Ketchup chips',p:3,hp:8},
-  energy:{name:'Moose Fuel energy drink',d:'Full stamina, and it refills fast for a minute',p:4,st:100,buff:{kind:'regen',k:2.4,dur:60}},
-  water:{name:'Bottle of water',p:2,st:20},
+  energy:{name:'Moose Fuel energy drink',d:'Tastes like a moose. Wakes you right up',p:4,hp:10,st:100,buff:{kind:'regen',k:2.4,dur:60}},
+  water:{name:'Bottle of water',p:2,hp:5,st:20},
   sandwich:{name:'Egg salad sandwich',p:6,hp:22},
   scratch:{name:'Scratch ticket',d:'Could be the big one',p:5,lotto:true},
   burger:{name:'Baron Burger',p:8,hp:40,st:-5},
-  poutine:{name:'Poutine',d:'Big heal, but heavy: less stamina for 2 min',p:9,hp:55,buff:{kind:'max',k:-25,dur:120}},
+  poutine:{name:'Poutine',d:'Big heal',p:9,hp:55,buff:{kind:'max',k:-25,dur:120}},
   fries:{name:'Fries',p:4,hp:15},
   shake:{name:'Milkshake',p:5,hp:10,st:10},
   shawarma:{name:'Chicken shawarma',p:11,hp:50,st:15},
   falafel:{name:'Falafel wrap',p:9,hp:35,st:25},
   garlic:{name:'Garlic potatoes',p:6,hp:20},
   slice:{name:'Pepperoni slice',p:4,hp:20},
-  pie:{name:'Whole pizza',d:'You ate the whole thing: less stamina for a while',p:16,hp:80,buff:{kind:'max',k:-30,dur:150}},
+  pie:{name:'Whole pizza',d:'You ate the whole thing',p:16,hp:80,buff:{kind:'max',k:-30,dur:150}},
   wings:{name:'Hot wings',p:12,hp:35},
   dumplings:{name:'Pork dumplings',p:10,hp:40,st:10},
   congee:{name:'Congee',p:8,hp:30,st:20},
   bubble:{name:'Bubble tea',p:6,hp:5,st:30,buff:{kind:'regen',k:1.5,dur:120}},
   souvlaki:{name:'Souvlaki plate',p:16,hp:65,st:20},
   spanak:{name:'Spanakopita',p:8,hp:30},
-  greek:{name:'Greek salad',d:'Light: more stamina for 4 min',p:12,hp:30,st:40,buff:{kind:'max',k:30,dur:240}},
+  greek:{name:'Greek salad',d:'Light and fresh',p:12,hp:30,st:40,buff:{kind:'max',k:30,dur:240}},
   pasta:{name:'Rigatoni alla vodka',p:18,hp:70,st:10},
   margherita:{name:'Margherita pizza',p:15,hp:60},
-  espresso:{name:'Espresso',d:'Stamina refills twice as fast',p:3,st:40,buff:{kind:'regen',k:2,dur:120}},
+  espresso:{name:'Espresso',d:'Short and strong',p:3,hp:5,st:40,buff:{kind:'regen',k:2,dur:120}},
   tiramisu:{name:'Tiramisu',p:8,hp:20,st:-10},
   peameal:{name:'Peameal bacon sandwich',p:9,hp:45,st:15},
   buttertart:{name:'Butter tart',p:3,hp:15},
@@ -2990,7 +2958,7 @@ function inShop(S,x,z,m){ m=m||0; const [u,v]=toL(S,x,z); return u>-S.W/2-m&&u<S
 const atCounter=S=>{ if(!S.sv) return false; const w=toW(S,S.sv[0],S.sv[1]); return hyp(w[0]-P.x,w[1]-P.z)<1.9; };
 const nearDoor=S=>{ const [u,v]=toL(S,P.x,P.z); return Math.abs(u)<2.6&&v>-3.6&&v<.4; };
 const clerkPos=S=>toW(S,S.cl[0],S.cl[1]);
-const effText=f=>[f.hp?'+'+f.hp+' health':'',f.st?(f.st>0?'+':'')+f.st+' stamina':'',f.armor?'+armour':''].filter(Boolean).join(' · ');
+const effText=f=>[f.hp?'+'+f.hp+' health':'',f.armor?'+armour':''].filter(Boolean).join(' · ');
 function alarmSfx(on,x,z){ if(window.HSAudio&&HSAudio.alarm) try{ HSAudio.alarm(on,{x,z}); }catch(e){} }
 function shopCam(S){ const c=clerkPos(S), s=toW(S,S.sv[0]+1.6,S.sv[1]-1.9); return ()=>{ camera.position.set(s[0],2.15,s[1]); camera.lookAt(c[0],1.35,c[1]); if(Math.abs(camera.fov-55)>.05){ camera.fov=55; camera.updateProjectionMatrix(); } }; }
 function buyFood(f){
@@ -4123,7 +4091,9 @@ function ttcDown(s,L){ L=L||s.lines[0];
   ttcRelabel(L,s.idx[L.id]); P.zone='subway'; P.yo=HALL.yP; P.x=-52; P.z=HALL.cz+2.2; P.h=Math.PI/2; // beside the row of columns, so the camera has a clear view camA=P.h; P.aimHit=null; TTC.leaving=false;
   HALLG.visible=true; RIDEG.visible=false; TTC.city.x=s.x; TTC.city.z=s.z; ttcHallUpdate(); door();
   toast(s.name+' Station · '+s.lines.map(l=>l.short).join(' & '),''); }
-function ttcLeftUnder(){ twLeft(); HALLG.visible=false; RIDEG.visible=false; TTC.plat=null; TTC.leaving=false; if(P.zone==='subway'){ P.zone=null; P.yo=null; } }
+function ttcLeftUnder(){ const s=(SUBW&&SUBW.s)||(TTC.plat&&TTC.plat.s)||TTC.lastSt; twLeft(); HALLG.visible=false; RIDEG.visible=false; TTC.plat=null; TTC.leaving=false; if(P.zone==='subway'){ P.zone=null; P.yo=null; }
+  if(P.z>2400&&!P.car&&s&&s.door) ttcRescue(s); } // the stations are built far out under the lake: never leave anyone up there
+function ttcRescue(s){ LAK.dive=LAK.climb=null; P.wet=false; P.yo=null; P.bodyX=0; P.fly=null; P.x=s.door.x; P.z=s.door.z; P.h=s.door.h; camA=P.h; resolve(P,.55); toast(s.street||s.name,''); }
 function ttcUp(){ if(!TTC.plat) return; const s=TTC.plat.s; ttcLeftUnder();
   P.x=s.door.x; P.z=s.door.z; P.h=s.door.h; camA=P.h; resolve(P,.55); door(); toast(s.street,''); }
 function ttcPlatSide(){ // the train with open doors on your side of the platform: 1 (north track), -1 (south track) or 0
@@ -4268,6 +4238,8 @@ mod({
     else if(R){ if(R.kind==='veh') ttcSyncVeh(); else if(R.kind==='ferry') ttcFerryUpdate(); else ttcSubUpdate(dt); }
     if(P.zone==='subway'&&!TTC.ride&&TTC.plat){ if(HALLG.visible) ttcHallUpdate(); TTC.city.x=TTC.plat.s.x; TTC.city.z=TTC.plat.s.z; }
     twUpdate(dt);
+    if(P.zone==='subway'||TTC.ride) TTC.underT=time; // backstop: just came up from underground but ended up out over the lake
+    else if(P.mode==='foot'&&P.z>2400&&time-(TTC.underT==null?-99:TTC.underT)<8&&TTC.lastSt&&TTC.lastSt.door) ttcRescue(TTC.lastSt);
   },
   street(){ const R=TTC.ride;
     if(R&&R.kind==='veh') return R.v.r.label+' · '+ttcDirName(R.v.r,R.v.d);
@@ -5761,7 +5733,7 @@ function twKioskWalls(b){ const c=Math.cos(b.rot), s=Math.sin(b.rot);
 
 // ---- walking: you, the gates, the camera ----
 function twLeft(){ SUBW=null; }
-function twEnter(s,fr,u,w){ SUBW={s,fr,u,w}; TWS.pull=1; TWS.ab=0; if(fr){ TWS.cd=5.4; TWS.ht=1.7; } else { TWS.cd=6.5; TWS.ht=2.6; } }
+function twEnter(s,fr,u,w){ SUBW={s,fr,u,w}; TTC.lastSt=s; TWS.pull=1; TWS.ab=0; if(fr){ TWS.cd=5.4; TWS.ht=1.7; } else { TWS.cd=6.5; TWS.ht=2.6; } }
 function twConstrain(){
   if(TTC.ride) return P.zone==='subway';
   if(!SUBW){
@@ -5776,7 +5748,7 @@ function twConstrain(){
       toast(s.name+' Station · '+s.lines.map(l=>l.short).join(' & '),''); } }
   else if(P.zone==='subway'&&TTC.plat&&SUBW.s!==TTC.plat.s){ const v=twV(twFrame(TTC.plat.s,1,TWF[1]),P.x,P.z,{}); twEnter(TTC.plat.s,1,v.u,v.w); } // off a train at another station
   const F=twFrame(SUBW.s,SUBW.fr,TWF[SUBW.fr]), v=twV(F,P.x,P.z,{}); let u=v.u, w=v.w; const u0=SUBW.u, w0=SUBW.w;
-  if(hyp(u-u0,w-w0)>8){ ttcLeftUnder(); return false; } // something else moved you (the dev menu, a mission): let it
+  if(hyp(u-u0,w-w0)>8){ if(SUBW.fr===1&&Math.abs(P.z-HALL.cz)<70&&Math.abs(P.x)<170){ u=u0; w=w0; } else { ttcLeftUnder(); return false; } } // something moved you out of the station (the dev menu, a mission): let it; a jump that stays down here is a glitch: stay put
   if(twWalk(u,w)===null){ if(twWalk(u,w0)!==null) w=w0; else if(twWalk(u0,w)!==null) u=u0; else { u=u0; w=w0; } }
   if(SUBW.fr===1&&u>38.4){ const q=twW(F,u,w,{}); for(const b of HALL.boxes) pushOut(q,.45,b); const v2=twV(F,q.x,q.z,{}); if(twWalk(v2.u,v2.w)!==null){ u=v2.u; w=v2.w; } }
   if(SUBW.fr===0&&u<-.05){ const s=SUBW.s; ttcLeftUnder(); P.yo=null; camPull=clamp(TWS.cd*TWS.pull/6.5,.15,1); toast(s.street,''); return false; } // back out on the street
@@ -6336,11 +6308,13 @@ MODS.unshift({ // first in line: the story's own buttons and hints win where the
   jobs(){ const ok=M.phase===4&&STORY.bs; const L=SJ.map((J,k)=>({id:J.id,name:J.name,desc:J.desc,reward:J.reward,
       state:SM.act===k?'active':k<STORY.done?'done':ok&&k===STORY.done?'available':'locked'}));
     if(SM.act>=0) L.push({id:'story_quit',name:'Walk away from '+SJ[SM.act].name,desc:'Quit the job you are on. You can start it again from here.',state:'available',reward:null});
+    if(STORY.bs&&M.phase<4) L.unshift({id:'bs_quit',name:'Walk away from Back Seat',desc:'Stop the replay and go back to free roam. Your story progress stays.',state:'available',reward:null});
     L.push({id:'story_reset',name:'New game',desc:'Start the whole game over from the opening scene. Your save slots stay, so you can load one any time.',state:'available',reward:null});
     return L; },
   phoneAction(name,arg){ if(name!=='start_job') return false; const k=SJ.findIndex(J=>J.id===arg);
     if(arg==='story_reset'){ newGame(); return true; }
     if(arg==='story_quit'){ if(SM.act>=0){ const n=SJ[SM.act].name; smAbort(); SM.armed=-1; WPT.p=null; toast(n+': you walked away. Start it again from Jobs.',''); } return true; }
+    if(arg==='bs_quit'){ bsQuit(); return true; }
     if(k<0) return false;
     if(M.phase!==4){ toast('Finish Back Seat first.',''); return true; }
     if(SM.act>=0){ toast(SJ[SM.act].name+' is already under way.',''); return true; }
@@ -6480,10 +6454,172 @@ MODS.unshift({ // first in line: the story's own buttons and hints win where the
   bigmap(c,k){ const mk=smMarkerK(); if(mk>=0){ const s=SJ[mk].start; mapIcon(c,s.x,s.z,'#ffc23d',SJ[mk].who==='wren'?'W':'?',k>1.6?10:8,0,k); } }
 });
 
+// ================= air police: a police helicopter joins the chase, so flying off no longer loses the cops =================
+// It comes when you fly with any stars, or at 3+ stars on the ground. While it can see you, your stars don't drop. Break its line of
+// sight (buildings, the subway, indoors, a bus) and it searches where it last saw you. At 3+ stars (2+ if you're flying) its gunner
+// shoots. Shoot it down (about 26 rifle rounds, or one rocket) and another comes after a while.
+const AIRU={u:null,cd:0}, AIRTAG=lkDecal('POLICE',220,55,null,'#f4f1ea'), AIRDOWN=new THREE.Vector3(0,-1,0), AIRV=new THREE.Vector3();
+const AIRBEAM=new THREE.CylinderGeometry(.35,7,1,18,1,true).translate(0,-.5,0), AIRBEAMM=new THREE.MeshBasicMaterial({color:'#fff3cf',transparent:true,opacity:.1,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+const airFlying=()=>!!(P.mode==='car'&&P.car&&P.car.s.air);
+const airPY=()=>P.mode==='car'&&P.car?(P.car.pos.y||0):pY();
+function airSees(){ const U=AIRU.u; return !!(U&&U.sees); }
+function airHidden(){ return P.zone==='subway'||!!TRANSIT.riding()||!!P.hideDev||(ONL.on&&!!ONL.inside); }
+function airSpawn(){ const pp=playerPos(), a=Math.random()*TAU, m=SPEC.heli.make('#1b2f6e');
+  m.g.traverse(o=>{ if(o.isMesh&&o.geometry===LK_HG.tag) o.material=AIRTAG; });
+  m.rotor.visible=false; m.disc.visible=true; m.tdisc.visible=true; m.g.rotation.order='YXZ'; scene.add(m.g);
+  const beam=new THREE.Mesh(AIRBEAM,AIRBEAMM); beam.visible=false; beam.frustumCulled=false; scene.add(beam);
+  AIRU.u={m,beam,x:pp.x+Math.cos(a)*300,z:pp.z+Math.sin(a)*300,y:Math.max(60,airPY()+30),h:a+Math.PI,vx:0,vz:0,vy:0,hp:260,shootT:2.5,dead:false,sees:false,lost:0,flyT:0,orb:Math.random()*TAU,lx:pp.x,lz:pp.z};
+  toast('Police helicopter on its way','red'); }
+function airRemove(){ const U=AIRU.u; if(!U) return; scene.remove(U.m.g); scene.remove(U.beam); AIRU.u=null; }
+function airHurt(n){ const U=AIRU.u; if(!U||U.dead) return; U.hp-=n;
+  if(U.hp<=0){ U.dead=true; U.vy=1.5; U.beam.visible=false; AIRU.cd=75; flash(U.x,U.y+1.5,U.z,2.4,'#ffd27a',.14); addStars(2,'Cop killed'); toast('Police helicopter down. Another one will come.','gold'); } }
+const AIRHIT={info:true,onHit(r){ flash(r.x,r.y,r.z,.2,'#ffcf6a',.06); airHurt(WEAPONS[P.weapon].veh||8); }};
+function airPose(U){ const g=U.m.g, sn=Math.sin(U.h), cs=Math.cos(U.h), fs=U.vx*sn+U.vz*cs, ss=U.vx*cs-U.vz*sn;
+  g.position.set(U.x,U.y,U.z); g.rotation.set(clamp(fs/90,-.2,.3),U.h,clamp(ss/90,-.3,.3)); }
+function airTick(dt){
+  let U=AIRU.u; const fly=airFlying(), ghost=DEV.on&&DEV.ghost;
+  if(!U){ AIRU.cd-=dt; if(WA.stars>0&&(fly||WA.stars>=3)&&!ghost&&P.lock<=0&&AIRU.cd<=0&&(WA.seen||WA.alert>0)) airSpawn(); return; }
+  const m=U.m, pp=playerPos(), py=airPY(); m.rotor.rotation.y+=dt*40; m.tail.rotation.x+=dt*60;
+  if(U.dead){ U.vy-=9.8*dt; U.x+=U.vx*dt; U.z+=U.vz*dt; U.y+=U.vy*dt; U.h+=dt*4.5; U.vx*=1-dt*.3; U.vz*=1-dt*.3;
+    if(Math.random()<dt*14) puff(U.x+rnd(-1,1),U.y+1.6,U.z+rnd(-1,1));
+    const gy=isLand(U.x,U.z)?rampH(U.x,U.z):WATER_Y; if(U.y<=gy+.4){ blast(U.x,gy+1,U.z,9); airRemove(); return; }
+    airPose(U); return; }
+  if(fly) U.flyT=0; else U.flyT+=dt;
+  const leave=WA.stars===0||(WA.stars<3&&U.flyT>20)||ghost||P.lock>0, d=hyp(U.x-pp.x,U.z-pp.z);
+  U.sees=!leave&&!airHidden()&&d<240&&(d<14||segHit(U.x,U.z,pp.x,pp.z,U.y,py+1.2)>1);
+  if(U.sees){ U.lx=pp.x; U.lz=pp.z; U.lost=0; } else U.lost+=dt;
+  let tx, tz, ty;
+  if(leave){ tx=U.x+Math.sin(U.h)*400; tz=U.z+Math.cos(U.h)*400; ty=U.y+20; if(d>420){ airRemove(); return; } }
+  else { U.orb+=dt*(fly?.6:.32); const near=U.sees||U.lost<1.5, cx=near?pp.x:U.lx, cz=near?pp.z:U.lz, r=fly?26:40; // lost you: it circles where it saw you last
+    tx=cx+Math.cos(U.orb)*r; tz=cz+Math.sin(U.orb)*r; ty=Math.max(fly?py+8:py+30,fly?20:42); }
+  const ps=P.mode==='car'&&P.car?hyp(P.car.vx,P.car.vz):0, maxS=leave?45:Math.max(42,ps*1.2+8); // it can always keep up with you
+  const dx=tx-U.x, dz=tz-U.z, dd=hyp(dx,dz), s=Math.min(maxS,dd*1.1), k=Math.min(1,dt*1.5);
+  U.vx+=((dd>.1?dx/dd*s:0)-U.vx)*k; U.vz+=((dd>.1?dz/dd*s:0)-U.vz)*k; U.x+=U.vx*dt; U.z+=U.vz*dt; U.y+=(ty-U.y)*Math.min(1,dt*(fly?1.5:.7));
+  const fh=leave?Math.atan2(U.vx,U.vz):Math.atan2((U.sees?pp.x:U.lx)-U.x,(U.sees?pp.z:U.lz)-U.z); U.h+=angDiff(U.h,fh)*Math.min(1,dt*2);
+  airPose(U);
+  // the spotlight, after dark
+  const bx=(U.sees?pp.x:U.lx)-U.x, bz=(U.sees?pp.z:U.lz)-U.z, by=(U.sees?py:0)-(U.y-.3), bl=hyp(bx,by,bz);
+  U.beam.visible=!leave&&NIGHT>.3&&bl>2; if(U.beam.visible){ U.beam.position.set(U.x,U.y-.3,U.z); U.beam.scale.set(1,bl,1); U.beam.quaternion.setFromUnitVectors(AIRDOWN,AIRV.set(bx/bl,by/bl,bz/bl)); }
+  // the gunner
+  if(!leave&&U.sees&&P.lock<=0&&(WA.stars>=3||(fly&&WA.stars>=2))&&hyp(d,U.y-py)<110){ U.shootT-=dt;
+    if(U.shootT<=0){ U.shootT=fly?rnd(.5,1.1):rnd(1,1.9); const hit=Math.random()<(fly?.45:P.mode==='foot'?.3:.25), ox=hit?0:rnd(-3,3), oz=hit?0:rnd(-3,3);
+      tracer(U.x,U.y+.6,U.z,pp.x+ox,py+1.1,pp.z+oz,'#ffd27a'); gunS('cop',U.x,U.z,.3,.15,2800);
+      if(hit&&!god()){ if(fly) damage(P.car,7,0); else if(P.mode==='car'&&P.car) hitPlayerCar(P.car,U.x,U.z,5); else if(!lkHigh()) hurt(6); } } }
+}
+mod({
+  update(dt){ airTick(dt); },
+  reset(){ airRemove(); },
+  ray(R,best){ const U=AIRU.u; if(!U||U.dead) return null; const cx=U.x+Math.sin(U.h)*1.2, cz=U.z+Math.cos(U.h)*1.2, cy=U.y+1.5, r=2.6;
+    const ox=cx-R.ox, oy=cy-R.oy, oz=cz-R.oz, b=ox*R.dx+oy*R.dy+oz*R.dz; if(b<0||b>best+r) return null; const c2=ox*ox+oy*oy+oz*oz-b*b; if(c2>r*r) return null;
+    const t=b-Math.sqrt(r*r-c2); return t<best?{t,kind:'target',hit:AIRHIT}:null; },
+  blast(x,y,z,R){ const U=AIRU.u; if(U&&!U.dead&&hyp(U.x-x,U.y-y,U.z-z)<R+3) airHurt(999); },
+  minimap(c,S){ const U=AIRU.u; if(!U) return; const f=(time*6|0)%2; c.lineWidth=1.6/S; c.strokeStyle='#fff';
+    c.beginPath(); c.moveTo(U.x-7/S,U.z); c.lineTo(U.x+7/S,U.z); c.moveTo(U.x,U.z-7/S); c.lineTo(U.x,U.z+7/S); c.stroke();
+    c.beginPath(); c.arc(U.x,U.z,4.2/S,0,TAU); c.fillStyle=f?'#ff3b3b':'#3b6bff'; c.fill(); c.stroke(); },
+  bigmap(c,k){ const U=AIRU.u; if(!U) return; c.beginPath(); c.arc(U.x,U.z,6/k,0,TAU); c.fillStyle=(time*4|0)%2?'#ff3b3b':'#3b6bff'; c.fill(); c.lineWidth=1.5/k; c.strokeStyle='#fff'; c.stroke(); }
+});
+
 /*@MODULES*/
 // ================= input =================
 const keys={};
 let state='start', farCam=false, muted=false, inputMode='kb';
+// ================= controls: your own keys, mouse buttons and controller buttons (Controls on the title and pause screens) =================
+// The game is written around its default keys and buttons; your choices are translated into those. Press the key you picked for
+// "Use" and the game sees E. Menus, the phone and typing always use the normal keys. Mouse: left button shoots, right button aims
+// (move the mouse to aim, WASD steps while aiming), the wheel picks weapons or zooms a scope, hold the middle button to look around.
+const KBA=[['fwd','Forward · gas · swim','KeyW',-1],['back','Back · brake / reverse','KeyS',-1],['left','Left · steer left','KeyA',-1],['right','Right · steer right','KeyD',-1],
+  ['sprint','Sprint · helicopter down · plane dive','ShiftLeft',-1],['punch','Punch · handbrake · helicopter up · plane climb','Space',-1],
+  ['use','Use · get in and out · doors, counters · aircraft yaw right','KeyE',-1],['shoot','Shoot','KeyF',0],['aim','Aim (hold)','KeyK',2],
+  ['next','Next weapon · aircraft yaw left','KeyQ',-1],['wheel','Weapon wheel (hold)','Tab',-1],['dbl','Aiming out of a car: swing left','KeyJ',-1],['dbr','Aiming out of a car: swing right','KeyL',-1],
+  ['horn','Horn / siren','KeyH',-1],['radio','Next radio station (in a car)','KeyR',-1],['cam','Far camera','KeyC',-1],['phone','Phone','KeyT',-1],['map','Map','KeyM',-1],['online','Online menu','KeyO',-1],['mute','Sound on / off','KeyN',-1]];
+const PDA=[['sprint','Sprint · handbrake',0],['punch','Punch',1],['punch2','Punch (second button)',2],['use','Use · get in and out · doors, counters',3],
+  ['wheel','Weapon wheel (hold) · aim out of a car · plane rudder',4],['next','Next weapon · shoot out of a car · plane rudder',5],['aim','Aim · brake / reverse · helicopter down',6],['shoot','Shoot · gas · helicopter up · throttle',7],
+  ['cam','Far camera',8],['cam2','Far camera (second button)',11],['horn','Horn / siren',10],['phone','Phone · scope zoom in',12],['map','Map · scope zoom out',13],['prev','Previous weapon / radio station',14],['nextd','Next weapon / radio station',15]];
+const PADN=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','D-pad up','D-pad down','D-pad left','D-pad right','Guide'];
+const MSN=['Left mouse','Middle mouse','Right mouse','Mouse 4','Mouse 5'];
+function keyName(c){ if(!c) return '—'; if(/^Key/.test(c)) return c.slice(3); if(/^Digit/.test(c)) return c.slice(5); if(/^Numpad/.test(c)) return 'Num '+c.slice(6);
+  return ({ShiftLeft:'Shift',ShiftRight:'Right Shift',ControlLeft:'Ctrl',ControlRight:'Right Ctrl',AltLeft:'Alt',AltRight:'Right Alt',Space:'Space',Tab:'Tab',Enter:'Enter',Backspace:'Backspace',CapsLock:'Caps Lock',
+    ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Backquote:'\x60',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'})[c]||c; }
+const bindDef=()=>({kb:Object.fromEntries(KBA.map(a=>[a[0],a[2]])),ms:Object.fromEntries(KBA.map(a=>[a[0],a[3]])),pad:Object.fromEntries(PDA.map(a=>[a[0],a[2]]))});
+const BIND=(()=>{ const d=bindDef(); try{ const o=JSON.parse(localStorage.getItem('heatsix-binds')||'null'); if(o) for(const t of ['kb','ms','pad']) if(o[t]) for(const k in d[t]) if(o[t][k]!==undefined) d[t][k]=o[t][k]; }catch(e){} return d; })();
+let KBMAP={}, MSMAP={}, PADMAP=[];
+const KEYL={kb:{},pad:{}};
+function bindBuild(){ // physical key / button -> the default one the game reads (null: a default key that now does nothing)
+  KBMAP={}; for(const a of KBA) KBMAP[a[2]]=null; for(const a of KBA){ const k=BIND.kb[a[0]]; if(k) KBMAP[k]=a[2]; } for(const k in KBMAP) if(KBMAP[k]===k) delete KBMAP[k];
+  MSMAP={}; for(const a of KBA){ const b=BIND.ms[a[0]]; if(b!=null&&b>=0) MSMAP[b]=a[2]; }
+  PADMAP=PADN.map((_,i)=>i); for(const a of PDA) PADMAP[a[2]]=-1; for(const a of PDA){ const p=BIND.pad[a[0]]; if(p!=null&&p>=0) PADMAP[a[2]]=p; }
+  const kn=id=>keyName(BIND.kb[id]), pn=id=>PADN[BIND.pad[id]]||'—';
+  Object.assign(KEYL.kb,{use:kn('use'),punch:kn('punch'),phone:kn('phone'),map:kn('map'),replay:'R'}); Object.assign(KEYL.pad,{use:pn('use'),punch:pn('punch'),phone:pn('phone'),map:pn('map'),replay:pn('phone')}); }
+function bindSave(){ try{ localStorage.setItem('heatsix-binds',JSON.stringify(BIND)); }catch(e){} bindBuild(); }
+bindBuild();
+const remapOn=()=>state==='play'&&!CUT.on&&!(hasPhone()&&HSPhone.isOpen());
+const KBDOWN={}, typing=e=>{ const t=e.target; return !!(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)); };
+function kbSend(type,code,src){ const ev=new KeyboardEvent(type,{code,key:code,bubbles:true,cancelable:true,repeat:!!src.repeat,shiftKey:!!src.shiftKey,ctrlKey:!!src.ctrlKey,altKey:!!src.altKey}); ev.__hs=1; document.dispatchEvent(ev); }
+addEventListener('keydown',e=>{ if(e.__hs) return; let to;
+  if(e.repeat&&(e.code in KBDOWN)) to=KBDOWN[e.code];
+  else { if(!remapOn()||typing(e)||!(e.code in KBMAP)){ delete KBDOWN[e.code]; return; } to=KBMAP[e.code]; KBDOWN[e.code]=to; }
+  e.stopImmediatePropagation(); e.preventDefault(); if(to) kbSend('keydown',to,e); },true);
+addEventListener('keyup',e=>{ if(e.__hs||!(e.code in KBDOWN)) return; const to=KBDOWN[e.code]; delete KBDOWN[e.code]; e.stopImmediatePropagation(); if(to) kbSend('keyup',to,e); },true);
+// ---- the mouse ----
+const MS={down:{},aim:0,wt:0}, CV=renderer.domElement;
+CV.addEventListener('contextmenu',e=>e.preventDefault());
+CV.addEventListener('mousedown',e=>{ setInput('kb'); if(!remapOn()) return; const to=MSMAP[e.button]; if(!to) return; e.preventDefault(); MS.down[e.button]=to; kbSend('keydown',to,e);
+  if(to==='KeyK'){ MS.aim++; try{ const r=CV.requestPointerLock&&CV.requestPointerLock(); if(r&&r.catch) r.catch(()=>{}); }catch(err){} } }); // aiming: the mouse moves the crosshair
+addEventListener('mouseup',e=>{ const to=MS.down[e.button]; if(!to) return; delete MS.down[e.button]; kbSend('keyup',to,e); if(to==='KeyK'){ MS.aim=Math.max(0,MS.aim-1); if(!MS.aim&&document.pointerLockElement===CV) document.exitPointerLock(); } });
+function msRelease(){ for(const b in MS.down) kbSend('keyup',MS.down[b],{}); MS.down={}; MS.aim=0; for(const k in KBDOWN) delete KBDOWN[k]; if(document.pointerLockElement===CV) document.exitPointerLock(); }
+addEventListener('mousemove',e=>{ if(state!=='play'||!MS.aim) return; const k=.0022*(+SETT.msens||1);
+  if(P.dbAim&&P.car){ P.dbYaw=angDiff(0,P.dbYaw-e.movementX*k); P.dbPitch=clamp(P.dbPitch-e.movementY*k,-.35,.25); }
+  else if(P.aiming){ const zk=P.scoped?clamp(P.zoom/45,.18,1):1; P.h-=e.movementX*k*zk; P.pitch=clamp(P.pitch-e.movementY*k*zk,P.scoped?-1.45:-.5,P.scoped?.9:.35); } });
+// ---- the Controls screen ----
+const BND={from:'start',tab:0,sel:0,cap:null,navT:0,ign:0,rows:[]};
+function bdMsg(t){ $('bdMsg').textContent=t||''; }
+function openBinds(from){ if(state!==from) return; BND.from=from; BND.sel=0; BND.cap=null; BND.tab=inputMode==='pad'?1:0; state='binds'; $(from).hidden=true; $('bindm').hidden=false; bdMsg(''); bdRender(); }
+function bdClose(){ if(state!=='binds') return; BND.cap=null; $('bindm').hidden=true; state=BND.from; $(BND.from).hidden=false; scrHL(BND.from); }
+function bdRows(){ const R=[];
+  if(BND.tab===0){ for(const a of KBA){ const m=BIND.ms[a[0]]; R.push({t:a[1],v:keyName(BIND.kb[a[0]])+(m!=null&&m>=0?' · '+MSN[m]:''),id:a[0]}); }
+    R.push({t:'Mouse sensitivity',v:'◀ '+(+SETT.msens||1).toFixed(2)+' ▶',sens:true});
+    R.push({t:'Reset keyboard and mouse',v:'',f(){ const d=bindDef(); BIND.kb=d.kb; BIND.ms=d.ms; SETT.msens=1; saveSett(); bindSave(); return 'Keyboard and mouse are back to the defaults.'; }}); }
+  else { for(const a of PDA) R.push({t:a[1],v:PADN[BIND.pad[a[0]]]||'—',id:a[0]});
+    R.push({t:'Reset controller',v:'',f(){ BIND.pad=bindDef().pad; bindSave(); return 'The controller is back to the defaults.'; }}); }
+  return R; }
+function bdRender(){ const L=$('bdL'), top=L.scrollTop; L.innerHTML=''; BND.rows=bdRows(); BND.sel=clamp(BND.sel,0,BND.rows.length-1);
+  $('bdT0').classList.toggle('on',BND.tab===0); $('bdT1').classList.toggle('on',BND.tab===1);
+  $('bdH').textContent=inputMode==='pad'?'D-pad to pick, A to change, LB / RB to switch between keyboard and controller, B to go back. The sticks always walk, steer and aim; Menu always pauses.'
+    :'Arrow keys to pick, Enter to change, Tab to switch between keyboard and controller, Esc to go back. Or click. Esc always pauses.';
+  BND.rows.forEach((it,i)=>{ const b=document.createElement('button'); b.className='dv'+(i===BND.sel?' sel':''); b.tabIndex=-1; b.dataset.i=i;
+    const sp=document.createElement('span'); sp.textContent=it.t; const rt=document.createElement('b'); rt.textContent=BND.cap&&BND.cap.i===i?'Press…':it.v; b.append(sp,rt); L.appendChild(b); });
+  L.scrollTop=top; }
+function bdNav(d){ const n=BND.rows.length; BND.sel=(BND.sel+d+n)%n; [...$('bdL').children].forEach((b,i)=>b.classList.toggle('sel',i===BND.sel)); const b=$('bdL').children[BND.sel]; if(b&&b.scrollIntoView) b.scrollIntoView({block:'nearest'}); blip(700,.03,'sine',.05); }
+function bdTab(t){ if(BND.cap||t===BND.tab) return; BND.tab=t; BND.sel=0; bdMsg(''); $('bdL').scrollTop=0; bdRender(); blip(600,.04,'sine',.05); }
+function bdPick(){ const it=BND.rows[BND.sel]; if(!it) return;
+  if(it.id){ BND.cap={i:BND.sel,id:it.id,tab:BND.tab,t:performance.now()}; bdMsg(BND.tab===0?'Press a key, or click a mouse button, for "'+it.t+'". Esc cancels · Backspace takes the mouse button off it.':'Press a button for "'+it.t+'". Menu cancels.'); bdRender(); return; }
+  if(it.sens){ bdSens(1); return; }
+  if(it.f){ bdMsg(it.f()); bdRender(); } }
+function bdSens(d){ SETT.msens=clamp(Math.round(((+SETT.msens||1)+d*.25)*100)/100,.25,3); saveSett(); bdRender(); blip(700,.03,'sine',.05); }
+function bdCancel(){ BND.cap=null; bdMsg(''); bdRender(); }
+function bdSet(kind,val){ const c=BND.cap; if(!c) return; BND.cap=null; const id=c.id, T=kind==='pad'?BIND.pad:kind==='ms'?BIND.ms:BIND.kb, old=T[id], A=kind==='pad'?PDA:KBA;
+  const nm=v=>kind==='kb'?keyName(v):kind==='ms'?(v>=0?MSN[v]:'nothing'):(PADN[v]||'nothing');
+  let moved=null; if(!(kind==='ms'&&val<0)) for(const k in T) if(k!==id&&T[k]===val){ T[k]=old; moved=k; } // whoever had it gets your old one
+  T[id]=val; bindSave(); const mv=moved&&A.find(a=>a[0]===moved);
+  bdMsg(mv?'Done. "'+mv[1]+'" moved to '+nm(old)+'.':'Done.'); bdRender(); blip(880,.05,'sine',.06); }
+function bdKey(e){ const c=e.code;
+  if(BND.cap){ if(c==='Escape') bdCancel(); else if(BND.cap.tab===0&&!e.repeat){ if(c==='Backspace') bdSet('ms',-1); else bdSet('kb',c); } return; }
+  if(e.repeat&&!/^Arrow/.test(c)) return;
+  if(c==='ArrowUp'||c==='KeyW') bdNav(-1); else if(c==='ArrowDown'||c==='KeyS') bdNav(1);
+  else if(c==='ArrowLeft'||c==='ArrowRight'){ if(BND.rows[BND.sel]&&BND.rows[BND.sel].sens) bdSens(c==='ArrowLeft'?-1:1); else bdTab(BND.tab?0:1); }
+  else if(c==='Tab') bdTab(BND.tab?0:1);
+  else if(c==='Enter'||c==='NumpadEnter'||c==='Space') bdPick(); else if(c==='Escape'||c==='Backspace') bdClose(); }
+function bdPad(edge,ly){
+  if(BND.cap){ if(BND.cap.tab===1){ for(let i=0;i<16;i++) if(edge(i)){ if(i===9) bdCancel(); else bdSet('pad',i); return; } } else if(edge(1)||edge(9)) bdCancel(); return; }
+  if(edge(12)) bdNav(-1); if(edge(13)) bdNav(1); if(edge(4)) bdTab(0); if(edge(5)) bdTab(1);
+  if(edge(14)||edge(15)){ if(BND.rows[BND.sel]&&BND.rows[BND.sel].sens) bdSens(edge(14)?-1:1); else bdTab(BND.tab?0:1); }
+  if(edge(0)) bdPick(); else if(edge(1)||edge(9)) bdClose();
+  BND.navT-=1/60; if(Math.abs(ly)>.55){ if(BND.navT<=0){ bdNav(ly>0?1:-1); BND.navT=.2; } } else BND.navT=0; }
+addEventListener('mousedown',e=>{ if(state!=='binds'||!BND.cap||BND.cap.tab!==0||performance.now()-BND.cap.t<300) return; e.preventDefault(); e.stopPropagation(); BND.ign=performance.now(); bdSet('ms',e.button); },true);
+addEventListener('contextmenu',e=>{ if(state==='binds') e.preventDefault(); });
+$('bdL').addEventListener('click',e=>{ if(performance.now()-BND.ign<500||BND.cap) return; const b=e.target.closest('.dv'); if(!b) return; BND.sel=+b.dataset.i; bdPick(); });
+$('bdL').addEventListener('mousemove',e=>{ if(BND.cap) return; const b=e.target.closest('.dv'); if(b&&+b.dataset.i!==BND.sel){ BND.sel=+b.dataset.i; [...$('bdL').children].forEach((x,i)=>x.classList.toggle('sel',i===BND.sel)); } });
+$('bdT0').addEventListener('click',()=>bdTab(0)); $('bdT1').addEventListener('click',()=>bdTab(1));
 function actUse(){ if(state!=='play'||P.lock>0||P.fly||STASH.t>=0||CUT.on) return; if(modAny('use')) return;
   if(P.mode==='foot'){ if(nearLocker()){ if(WA.stars>0) toast('Not with cops on you. Lose the heat first.','red'); else lockerCut(); } else tryEnter(); } else if(P.car) exitCar(false); }
 function actPunch(){ if(state==='play'&&P.lock<=0&&P.mode==='foot') punch(); }
@@ -6491,9 +6627,9 @@ function actCam(){ if(state==='play') farCam=!farCam; }
 function actHorn(){ if(state!=='play'||P.mode!=='car'||!P.car) return;
   if(P.car.m.bar){ const v=P.car; v.siren=!v.siren; toast(v.siren?'Lights and siren on':'Siren off',''); if(v.siren) scare(v.pos.x,v.pos.z,25); return; } // stolen cop car, ambulance or fire truck: the horn button runs the siren
   horn(); const pp=playerPos(); scare(pp.x,pp.z,12); }
-function actReplay(){ if(state==='play'&&P.lock<=0&&M.phase===4){ resetMission(); banner('Back Seat','Run it back. The duffel is in your car on Front St.'); } }
 function scopeZoom(f){ P.zoom=clamp(P.zoom*f,5,40); uiSnd('move'); }
-addEventListener('wheel',e=>{ if(state==='play'&&P.scoped) scopeZoom(e.deltaY>0?1.2:1/1.2); },{passive:true});
+addEventListener('wheel',e=>{ if(state!=='play') return; if(P.scoped) scopeZoom(e.deltaY>0?1.2:1/1.2);
+  else if(P.mode==='foot'&&!wheel.open&&e.target===CV&&performance.now()-MS.wt>140){ MS.wt=performance.now(); actCycle(e.deltaY>0?1:-1); } },{passive:true}); // the mouse wheel: next / previous weapon
 function actCycle(d){ if(state==='play'&&P.lock<=0) cycleWeapon(d); }
 function actPause(){ if(state==='play') setPause(true); else if(state==='pause') setPause(false); else if(state==='start'&&!$('play').disabled) scrPick('start'); }
 function setInput(m){ if(inputMode===m) return; inputMode=m; hudT=0; document.body.classList.toggle('padmode',m==='pad'); }
@@ -6503,6 +6639,7 @@ addEventListener('keydown',e=>{
     else if((e.code==='Enter'||e.code==='NumpadEnter')&&!e.repeat){ const a=document.activeElement; if(!(a&&a.tagName==='BUTTON')){ e.preventDefault(); acGo(); } }
     return; }
   if(state==='net'){ netKey(e); return; } // the online screen: its name and code boxes get the keyboard
+  if(state==='binds'){ e.preventDefault(); bdKey(e); return; } // the Controls screen
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code)) e.preventDefault();
   if(state==='play'&&!CUT.on&&phoneKey(e)){ setInput('kb'); return; } // T: phone (and while it's open it gets the keys)
   const dg=WKEYS.indexOf(e.code); // 1-9, 0, - and = pick the 12 weapons (through a scope, - and = zoom instead)
@@ -6535,7 +6672,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space') actPunch();
   if(e.code==='KeyC') actCam();
   if(e.code==='KeyH') actHorn();
-  if(e.code==='KeyR'){ if(P.mode==='car') radioStep(e.shiftKey?-1:1); else actReplay(); } // in a car: next radio station (Shift+R: back)
+  if(e.code==='KeyR'&&P.mode==='car') radioStep(e.shiftKey?-1:1); // in a car: next radio station (Shift+R: back)
 });
 // ---- Xbox / standard-layout controller (a Switch Pro Controller is translated to this, below) ----
 // buttons: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Menu, 10 L3, 11 R3, 12-15 d-pad
@@ -6569,12 +6706,12 @@ addEventListener('gamepadconnected',()=>{ padStatus(); setInput('pad'); if(state
 addEventListener('gamepaddisconnected',()=>{ padStatus(); PAD.on=false; PAD.prev=[]; if(state==='play'){ toast('Controller disconnected','red'); setPause(true); } });
 function readPad(){
   const gp=getPad(); if(!gp){ PAD.on=false; return; }
-  const B=i=>gp.buttons[i]||{pressed:false,value:0}, AX=i=>gp.axes[i]||0, trig=i=>B(i).value>.05?B(i).value:(B(i).pressed?1:0);
+  const Rb=i=>gp.buttons[i]||NOB0, Bm=i=>{ const j=PADMAP[i]; return j>=0&&gp.buttons[j]||NOB0; }, rm=remapOn(), B=rm?Bm:Rb, AX=i=>gp.axes[i]||0, trig=i=>B(i).value>.05?B(i).value:(B(i).pressed?1:0); // rm: your own buttons (Controls), while playing
   PAD.on=true; PAD.lx=dzf(AX(0)); PAD.ly=dzf(AX(1)); PAD.rx=dzf(AX(2)); PAD.ry=dzf(AX(3));
   PAD.lt=trig(6); PAD.rt=trig(7); PAD.a=B(0).pressed; PAD.rb=B(5).pressed; PAD.lb=B(4).pressed;
-  const now=gp.buttons.map(x=>x.pressed), edge=i=>now[i]&&!PAD.prev[i];
-  if(now.some(Boolean)||PAD.lx||PAD.ly||PAD.rx||PAD.ry) setInput('pad');
-  { const sc=$(({start:'start',pause:'pause',saves:'savem',disp:'dispm',acct:'acctm',net:'netm'})[state]||'_'); if(sc&&PAD.ry) sc.scrollTop+=PAD.ry*18; } // right stick scrolls a full-screen card
+  const nowR=gp.buttons.map(x=>x.pressed), nowV=PADN.map((_,i)=>Bm(i).pressed), now=rm?nowV:nowR, prev=rm?(PAD.prevV||[]):PAD.prev, edge=i=>now[i]&&!prev[i];
+  if(nowR.some(Boolean)||PAD.lx||PAD.ly||PAD.rx||PAD.ry) setInput('pad');
+  { const sc=$(({start:'start',pause:'pause',saves:'savem',disp:'dispm',acct:'acctm',net:'netm',binds:'bindm'})[state]||'_'); if(sc&&PAD.ry) sc.scrollTop+=PAD.ry*18; } // right stick scrolls a full-screen card
   if(state==='start'||state==='pause'){ scrStick(state,PAD.ly); // d-pad / stick picks a button, A presses it
     if(edge(12)||edge(14)) scrNav(state,-1); else if(edge(13)||edge(15)) scrNav(state,1); else if(edge(0)) scrPick(state);
     else if(edge(9)) actPause(); else if(state==='pause'&&edge(1)) setPause(false);
@@ -6583,6 +6720,7 @@ function readPad(){
   else if(state==='disp') dpPad(edge,PAD.lx,PAD.ly);
   else if(state==='acct') acPad(edge);
   else if(state==='net') netPad(edge,PAD.ly);
+  else if(state==='binds') bdPad(edge,PAD.ly);
   else if(state==='menu') menuPad(edge,PAD.ly);
   else if(state==='map') mapPad(edge);
   else if(state==='dev'){
@@ -6604,7 +6742,7 @@ function readPad(){
     if(edge(13)){ if(P.scoped) scopeZoom(1.5); else openMap(); }      // d-pad down: the map (sniper scope: zoom out)
     if(edge(9)) actPause();                // Menu: pause
   }
-  PAD.prev=now;
+  PAD.prev=nowR; PAD.prevV=nowV;
 }
 // ---- weapon wheel: hold LB (controller) or Tab (keyboard); point with a stick or the mouse; release to equip ----
 const wheel={open:false,sel:0}, mouse={x:0,y:0,has:false};
@@ -6646,15 +6784,15 @@ function updateWheel(){
 }
 function rumble(s,w,ms){ if(inputMode!=='pad') return; try{ const gp=getPad(), va=gp&&gp.vibrationActuator; if(va&&va.playEffect){ const r=va.playEffect('dual-rumble',{duration:ms,strongMagnitude:Math.min(1,s),weakMagnitude:Math.min(1,w)}); if(r&&r.catch) r.catch(()=>{}); } }catch(e){} }
 addEventListener('keyup',e=>{ keys[e.code]=false; });
-addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; if(state==='play') setPause(true); });
+addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; msRelease(); if(state==='play') setPause(true); });
 let dragging=false, lookOff=0;
-renderer.domElement.addEventListener('pointerdown',e=>{ dragging=true; renderer.domElement.setPointerCapture(e.pointerId); });
+renderer.domElement.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'&&e.button!==1) return; dragging=true; renderer.domElement.setPointerCapture(e.pointerId); }); // hold the middle button and drag to look around (left shoots, right aims)
 renderer.domElement.addEventListener('pointerup',()=>{ dragging=false; });
 renderer.domElement.addEventListener('pointermove',e=>{ if(!dragging) return; if(P.dbAim) P.dbYaw=angDiff(0,P.dbYaw-e.movementX*.006); else lookOff=clamp(lookOff-e.movementX*.006,-Math.PI,Math.PI); });
 // one switch for pausing all sound (pause screen, map, dev menu); soundTick un-holds it if play resumes by any other path
 let audioHeld=false;
 function holdAudio(on){ audioHeld=!!on; if(AC){ on?AC.suspend():AC.resume(); } if(window.HSAudio) try{ on?HSAudio.suspend():HSAudio.resume(); }catch(e){} }
-function setPause(on){ state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on){ closePhone(); $('pause').classList.remove('showkeys'); $('ctrlbtn2').textContent='Controls'; $('pause').scrollTop=0; SCR.pause=0; scrHL('pause'); netPauseSB(); } newDisarm(); }
+function setPause(on){ if(on) msRelease(); state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on){ closePhone(); $('pause').classList.remove('showkeys'); $('ctrlbtn2').textContent='Controls'; $('pause').scrollTop=0; SCR.pause=0; scrHL('pause'); netPauseSB(); } newDisarm(); }
 // ---- New game: wipe the story save and start again from the title screen and the opening scene ----
 // The pause-screen button asks once to be sure (press View or click twice). Money and guns are never saved, so a reload resets them;
 // settings, dev-menu switches and stunt jumps found are kept.
@@ -6896,12 +7034,7 @@ $('acAlt').addEventListener('click',async()=>{ const C=HSC(); if(ACT.busy||!C) r
   if(ACT.step==='in'){ ACT.busy=true; acRender(); await C.signOut(); ACT.busy=false; ACT.step='email'; acRender(); acTitle(); acMsg('Signed out. Your saves are still on this computer too.'); }
   else { ACT.step='email'; acMsg(''); acRender(); setTimeout(()=>$('acEmail').focus(),50); } });
 $('acctbtn').addEventListener('click',()=>openAcct('start'));
-$('ctrlbtn').addEventListener('click',()=>{ const on=$('start').classList.toggle('showkeys'); $('ctrlbtn').textContent=on?'Hide controls':'Controls';
-  if(on){ const k=$('start').querySelector('.keys'); if(k&&k.scrollIntoView) k.scrollIntoView({block:'start',behavior:'smooth'}); } else $('ctrlbtn').scrollIntoView({block:'nearest'}); });
-// the pause screen gets its own copy of the controls list, behind its own Controls button
-$('pause').querySelector('.card').appendChild($('start').querySelector('.keys').cloneNode(true));
-$('ctrlbtn2').addEventListener('click',()=>{ const on=$('pause').classList.toggle('showkeys'); $('ctrlbtn2').textContent=on?'Hide controls':'Controls';
-  if(on){ const k=$('pause').querySelector('.keys'); if(k&&k.scrollIntoView) k.scrollIntoView({block:'start',behavior:'smooth'}); } else $('ctrlbtn2').scrollIntoView({block:'nearest'}); });
+$('ctrlbtn').addEventListener('click',()=>openBinds('start')); $('ctrlbtn2').addEventListener('click',()=>openBinds('pause')); // the Controls screen: see every control and change it
 $('acctm').addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns('acctm').indexOf(b); if(i>=0&&i!==SCR.acctm){ SCR.acctm=i; scrHL('acctm'); } });
 function acPad(edge){ if(edge(12)||edge(14)) scrNav('acctm',-1); else if(edge(13)||edge(15)) scrNav('acctm',1); else if(edge(0)) scrPick('acctm'); else if(edge(1)) acClose(); }
 if(HSC()) HSCloud.check().then(u=>{ acTitle(); if(u) cloudSync(true).catch(()=>{}); }); // still signed in from last time: bring the saves up to date
@@ -7255,10 +7388,11 @@ function netSBHtml(){ const N=HN(); if(!netOn()) return ''; const ids=[...N.rost
 function netPauseSB(){ onlButtons(); const el=$('netsb'); if(!el) return; el.hidden=!netOn(); if(netOn()) el.innerHTML=netSBHtml(); }
 function netPanels(){ if(state==='net') netRender(); else if(state==='pause') netPauseSB(); }
 function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
+  if(NET.view==='dev') return [['Unlock',devTry],['Back',()=>{ NET.view='main'; $('ntDev').value=''; ntMsg(''); netRender(); }]];
   if(NET.busy) return [['Cancel',()=>{ NET.busy=false; NET.cancelled=true; if(netOn()) N.leave(); ntMsg('Cancelled.'); netRender(); }]];
   if(!on){ const c=($('ntCode').value||'').trim().toUpperCase();
     if(c) L.push(['Join game '+c,netJoin]); L.push(['Host a game',netHost]); if(!c) L.push(['Join with a code',()=>{ $('ntCode').focus(); ntMsg('Type the 4-letter code your friend sent you, then press Enter.'); }]);
-    if(ONL.on) L.push([NET.from==='start'?'Play':'Back to the game',netPlay],['Back to story mode',onlExit]); else L.push(['Back',netClose]); return L; }
+    if(ONL.on) L.push([NET.from==='start'?'Play':'Back to the game',netPlay],devBtn(),['Back to story mode',onlExit]); else L.push(['Back',netClose]); return L; }
   if(NET.view==='meet'){ for(const id of N.roster.keys()) if(id!==N.me) L.push(['Waypoint to '+netName(id),()=>netMeet(id)]); if(L.length===0) ntMsg('Nobody else is here yet. Send them the invite link.'); L.push(['Back',()=>{ NET.view='main'; netRender(); }]); return L; }
   if(NET.view==='jobs'){
     if(j&&j.ph==='lobby'){ L.push([j.kind==='race'?'Waypoint to the start line':'Waypoint to the arena',netGoJob]); if(j.by===N.me||N.host){ L.push(['Start now',()=>N.toHost({t:'jq',cmd:'now'})]); L.push(['Call it off',()=>N.toHost({t:'jq',cmd:'cancel'})]); } }
@@ -7276,12 +7410,13 @@ function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
   L.push(['Copy invite link',netCopy]);
   L.push(['Passive mode: '+(NET.passive?'On':'Off'),netPassive]);
   L.push(['Leave online game',()=>{ N.leave(); ntMsg('You left the online game. Your online character is still here: host or join again, or go back to story mode.'); }]);
+  if(ONL.on) L.push(devBtn());
   L.push(['Back to story mode',onlExit]);
   return L; }
 function netGame(fn){ netPlay(); setTimeout(()=>{ if(state==='play') fn(); },80); } // close the Online screen, then open a menu in the game
 function netRender(){ const N=HN(), on=netOn(), box=$('ntB'), L=netBtns(); box.innerHTML='';
   L.forEach(([t,f],i)=>{ const b=document.createElement('button'); b.className=i?'play alt':'play'; b.textContent=t; b.addEventListener('click',f); box.appendChild(b); });
-  $('ntNameW').hidden=on||NET.busy; $('ntCodeW').hidden=on||NET.busy;
+  $('ntNameW').hidden=on||NET.busy||NET.view==='dev'; $('ntCodeW').hidden=on||NET.busy||NET.view==='dev'; $('ntDevW').hidden=NET.view!=='dev';
   const H=$('ntH');
   if(!N) H.textContent='Online play needs the Heat Six website: thereal2025.github.io/heat-six';
   else if(NET.busy) H.textContent='Connecting…';
@@ -7335,9 +7470,9 @@ function netGoJob(){ const j=NET.job; if(!j||j.ph!=='lobby'){ netRender(); retur
     else { const A=NDM[j.idx], a=Math.random()*4|0, d=rnd(10,A.r-15); x=A.x+(a===0?d:a===1?-d:0); z=A.z+(a===2?d:a===3?-d:0); h=Math.random()*TAU; }
     return netTp(x,z,h); }); }
 function netStartJob(kind,idx){ HN().toHost({t:'jq',kind,idx}); NET.view='main'; SCR.netm=0; setTimeout(()=>{ if(state==='net') netRender(); },150); ntMsg('Job started. Everyone has two minutes to get there. The waypoint is on your map.'); }
-function netKey(e){ const a=document.activeElement, typing=a&&(a.id==='ntName'||a.id==='ntCode');
+function netKey(e){ const a=document.activeElement, typing=a&&(a.id==='ntName'||a.id==='ntCode'||a.id==='ntDev');
   if(e.code==='Escape'){ e.preventDefault(); if(typing) a.blur(); netBack(); return; }
-  if(typing){ if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); a.blur(); if(a.id==='ntCode'&&a.value.trim()) netJoin(); else netRender(); }
+  if(typing){ if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); a.blur(); if(a.id==='ntDev') devTry(); else if(a.id==='ntCode'&&a.value.trim()) netJoin(); else netRender(); }
     else if(e.code==='ArrowDown'||e.code==='ArrowUp'||e.code==='Tab'){ e.preventDefault(); a.blur(); netRender(); } return; }
   if(e.repeat) return;
   if(/^Arrow/.test(e.code)){ e.preventDefault(); scrNav('netm',e.code==='ArrowUp'||e.code==='ArrowLeft'?-1:1); }
@@ -7389,6 +7524,8 @@ function playerControl(dt){
     const fx=Math.sin(camA), fz=Math.cos(camA), mx=-fx*PAD.ly-fz*PAD.lx, mz=-fz*PAD.ly+fx*PAD.lx, mag=hyp(mx,mz);
     if(!aiming) P.h+=angDiff(P.h,Math.atan2(mx,mz))*Math.min(1,dt*12);
     sp=(aiming?3.2:sprint?9:5)*Math.min(1,mag); P.x+=mx/(mag||1)*sp*dt; P.z+=mz/(mag||1)*sp*dt;
+  } else if(aiming&&MS.aim){ // aiming with the mouse: the mouse moves the crosshair, so WASD steps (and strafes) instead
+    const f=(up?1:0)-(dn?1:0), s=(lf?1:0)-(rt?1:0), m=hyp(f,s); if(m){ sp=3.2; const sh=Math.sin(P.h), ch=Math.cos(P.h); P.x+=(sh*f+ch*s)/m*sp*dt; P.z+=(ch*f-sh*s)/m*sp*dt; }
   } else {
     const slow=P.aimHit&&P.aimHit.hit?.5:1;
     const zk=P.scoped?clamp(P.zoom/45,.18,1):1; // through a scope, keys steer finer the further you zoom
@@ -7545,6 +7682,52 @@ function cargoOn(v,label,pay){ ONL.cargo={v,label,pay}; if(netOn()) HN().send({t
 function cargoOff(destroyed){ const C=ONL.cargo; if(!C) return; ONL.cargo=null; if(!netOn()) return; const N=HN(); N.send({t:'cg',on:0});
   const h=NET.hit; if(destroyed&&h&&performance.now()-h.t<20000&&h.id!==N.me&&N.roster.has(h.id)){ N.to(h.id,{t:'cgx',p:C.pay|0,l:C.label}); N.send({t:'cgf',k:h.id,l:C.label}); } }
 
+// ================= dev mode in online play: unlocked with the owner's code (only its SHA-256 fingerprint is in this file) =================
+// For fixing things: your own character (money, rank, guns, heists, businesses), and gifts to other players in your game. Gifts only
+// ever add (money, a rank, heist waits reset, full businesses), so nobody can use them to wipe someone else's progress.
+const DEVH='ada4de27b22c4f6ca0c8578f40dbc61af8df6df04fefaa1e433a1b851be25ed8', DEVTRY={n:0,t:0};
+async function devTry(){ const el=$('ntDev'), v=(el.value||'').trim(); el.value='';
+  if(!v){ ntMsg('Type the dev code first.'); return; }
+  if(DEVTRY.n>=5&&performance.now()-DEVTRY.t<60000){ ntMsg('Too many wrong codes. Wait a minute.',true); return; }
+  let h=''; try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('heatsix-dev:'+v)); h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+  catch(e){ ntMsg("This browser can't check the code here.",true); return; }
+  if(h!==DEVH){ DEVTRY.n++; DEVTRY.t=performance.now(); ntMsg('Wrong code.',true); blip(220,.12,'square',.08); return; }
+  DEVTRY.n=0; ONL.devOk=true; DEV.on=false; DEV.god=false; DEV.ghost=false; DEV.ammo=false; DEV.boxes=false;
+  NET.view='main'; SCR.netm=0; netRender(); ntMsg('Dev mode unlocked until you close or reload the game. Pick Dev mode on this menu, or press \x60 in the game.'); }
+const devBtn=()=>[ONL.devOk?'Dev mode':'Dev code',()=>{ if(ONL.devOk) netGame(onlDevMenu); else { NET.view='dev'; SCR.netm=0; netRender(); ntMsg('Type the dev code, then press Enter.'); setTimeout(()=>$('ntDev').focus(),60); } }];
+function devGo(x,z){ if(P.zone||P.wet||P.fly||TRANSIT.riding()){ toast('Get back up to the street first.','red'); return; }
+  if(P.car){ const v=P.car; v.pos.set(x,0,z); v.vx=0; v.vz=0; v.vy=0; v.air=false; resolveCar(v); P.x=v.pos.x; P.z=v.pos.z; camA=v.h; } else { P.x=x; P.z=z; resolve(P,.55); camA=P.h; } }
+function devGift(id,k,n,what){ const N=HN(); if(!N||!netOn()||!N.roster.has(id)){ $('menuS').textContent='They left the game.'; return; } N.to(id,{t:'dv',k,n}); $('menuS').textContent='Sent to '+netName(id)+': '+what+'.'; }
+function devGot(m){ if(!ONL.on||!ONL.op) return; const O=ONL.op, k=m.k, who=netName(m.f)+' (dev)';
+  if(k==='cash'){ const n=clamp(m.n|0,0,1000000); if(!n) return; P.cash+=n; toast(who+' gave you '+money(n),'green'); }
+  else if(k==='rank'){ const r=rankOf(O.rp); if(r>=200) return; O.rp=Math.max(O.rp,RPN(r+1)); onlRankHud(); toast(who+' gave you rank '+(r+1),'green'); }
+  else if(k==='heist'){ for(const H of HEISTS) hSt(H).cd=0; toast(who+': every heist is ready to run again','green'); }
+  else if(k==='biz'){ for(const B of BIZ){ const st=O.biz[B.id]; if(!st) continue; if(B.club) st.pop=100; else st.sup=100; } toast(who+' filled up your businesses','green'); }
+  else return; opSave(true); }
+function onlDevMenu(){ if(!ONL.on||!ONL.devOk) return;
+  openMenu({title:'Dev mode',sub:'Online. Changes save to this online character, and to its account if you\'re signed in.',build:()=>{ const O=ONL.op, r=rankOf(O.rp), L=[{head:true,label:'Your character'}], S=t=>{ $('menuS').textContent=t; };
+    const cash=n=>()=>{ P.cash=Math.max(0,P.cash+n); opSave(true); S((n>0?'Added ':'Took away ')+money(Math.abs(n))+'. You have '+money(P.cash)+'.'); };
+    const tog=(k,on)=>{ DEV[k]=on; DEV.on=DEV.god||DEV.ghost||DEV.ammo; };
+    L.push({label:'Give $10,000',fn:cash(10000)},{label:'Give $100,000',fn:cash(100000)},{label:'Give $1,000,000',fn:cash(1000000)},{label:'Take away $10,000',sub:'For when a glitch paid too much',fn:cash(-10000)});
+    L.push({label:'Rank up',right:'Rank '+r,fn(){ O.rp=RPN(r+1); onlRankHud(); opSave(true); }},{label:'Rank down',dis:r<=1,why:'Already rank 1.',fn(){ O.rp=RPN(r-1); onlRankHud(); opSave(true); }});
+    L.push({label:'Every gun, plenty of ammo',fn(){ for(const k of WORDER){ if(k==='fists') continue; P.owned[k]=true; if(!melee(k)) P.ammo[k]=Math.max(P.ammo[k]||0,WEAPONS[k].give*4); } opSave(true); S('Every gun, with plenty of ammo.'); }});
+    L.push({label:'Full health and armour',fn(){ P.hp=100; P.armor=100; opSave(); S('Topped up.'); }},{label:'Clear wanted level',fn(){ clearStars(); S('No stars.'); }});
+    L.push({label:'God mode',right:DEV.on&&DEV.god?'On':'Off',fn(){ tog('god',!(DEV.on&&DEV.god)); }},{label:'Cops ignore you',right:DEV.on&&DEV.ghost?'On':'Off',fn(){ tog('ghost',!(DEV.on&&DEV.ghost)); if(DEV.ghost) clearStars(); }},
+      {label:'Infinite ammo',right:DEV.on&&DEV.ammo?'On':'Off',fn(){ tog('ammo',!(DEV.on&&DEV.ammo)); }});
+    L.push({label:'Go to your waypoint',dis:!WPT.p,why:'Set a waypoint on the map first.',fn(){ devGo(WPT.p.x,WPT.p.z); return false; }});
+    L.push({head:true,label:'Heists and businesses'});
+    L.push({label:'Reset heist waits',sub:'Every heist can run again now',fn(){ for(const H of HEISTS) hSt(H).cd=0; opSave(true); S('Every heist is ready to run again.'); }});
+    L.push({label:'Finish all heist preps',fn(){ for(const H of HEISTS){ const s=hSt(H); for(const p of H.preps) s.p[p.id]=1; } opSave(true); S('Every heist is ready for its finale.'); }});
+    L.push({label:'Fill your businesses',sub:'Full supplies (a packed club)',fn(){ for(const B of BIZ){ const st=O.biz[B.id]; if(!st) continue; if(B.club) st.pop=100; else st.sup=100; } opSave(true); S('Done.'); }});
+    L.push({label:'Fill your business stock',sub:'Ready to sell right now',fn(){ for(const B of BIZ){ const st=O.biz[B.id]; if(st&&!B.club) st.stock=100; } opSave(true); S('Done.'); }});
+    const N=HN(); if(N&&netOn()){ const ids=[...N.roster.keys()].filter(id=>id!==N.me);
+      L.push({head:true,label:ids.length?'Players in this game':'Players in this game: nobody else yet'});
+      for(const id of ids){ const nm=netName(id);
+        L.push({label:nm+': give $10,000',fn(){ devGift(id,'cash',10000,'$10,000'); }},{label:nm+': give $100,000',fn(){ devGift(id,'cash',100000,'$100,000'); }},
+          {label:nm+': rank up',fn(){ devGift(id,'rank',1,'a rank'); }},{label:nm+': reset heist waits',fn(){ devGift(id,'heist',1,'heist waits reset'); }},{label:nm+': fill businesses',fn(){ devGift(id,'biz',1,'full businesses'); }}); } }
+    else L.push({head:true,label:'Host or join a game to help other players'});
+    return L; }}); }
+
 // ---- other players' messages for the online-life systems ----
 function onlMsg(m){ const N=HN(); if(!N||!m||typeof m!=='object') return; const f=m.f;
   switch(m.t){
@@ -7554,6 +7737,7 @@ function onlMsg(m){ const N=HN(); if(!N||!m||typeof m!=='object') return; const 
     case 'cgx': if(ONL.on){ const p=clamp(m.p|0,0,5000); onlPay(p,'Stopped a delivery',350); toast(`+${money(p)} · you wrecked ${netName(f)}'s delivery`,'green'); } break;
     case 'cgf': netFeed(`${netTag(m.k)} wrecked ${netTag(f,true)}'s delivery`); break;
     case 'rk': netFeed(`${netTag(f)} reached <b>rank ${m.r|0}</b>`); break;
+    case 'dv': devGot(m); break;
     default: heistMsg(m); }
 }
 if(HN()) HSNet.listen(ev=>{ try{ if(ev.type==='msg') onlMsg(ev.m); else if(ev.type==='leave'){ ONL.cargoNet.delete(ev.id); heistLeave(ev.id); } else if(ev.type==='end'){ ONL.cargoNet.clear(); heistLeave(-1); } }catch(e){ console.error(e); } });
@@ -8497,7 +8681,6 @@ const toastsEl=$('toasts');
 function toast(t,cls){ const d=document.createElement('div'); d.className='toast panel '+(cls||''); d.textContent=t; toastsEl.appendChild(d); while(toastsEl.children.length>4) toastsEl.firstChild.remove(); setTimeout(()=>d.remove(),2800); }
 let bannerT=0;
 function banner(h,p,cls){ const b=$('banner'); b.querySelector('h2').textContent=h; b.querySelector('p').textContent=p||''; b.className='show '+(cls||''); bannerT=4.2; }
-const KEYL={kb:{use:'E',punch:'Space',replay:'R',phone:'T',map:'M'},pad:{use:'Y',punch:'B',replay:'D-pad up',phone:'D-pad up',map:'D-pad down'}};
 const btnK=a=>{ const l=KEYL[inputMode][a]; return `<kbd class="${inputMode==='pad'?'pad pad-'+l.split(' ')[0]:''}">${l}</kbd>`; };
 const mc=$('mm').getContext('2d'), V3=new THREE.Vector3();
 let hudT=0, radioT=0, radioI=0;
@@ -8519,14 +8702,14 @@ function drawMinimap(){
   const span=170; mc.drawImage(mapc,(pp.x-span-MAPB.x0)*MAPK,(pp.z-span-MAPB.z0)*MAPK,span*2*MAPK,span*2*MAPK,pp.x-span,pp.z-span,span*2,span*2);
   const dot=(x,z,r,c,stroke)=>{ mc.beginPath(); mc.arc(x,z,r/S,0,TAU); mc.fillStyle=c; mc.fill(); if(stroke){mc.lineWidth=1.5/S;mc.strokeStyle=stroke;mc.stroke();} };
   if(WA.stars>0&&!WA.seen&&WA.alert<=0&&WA.lastSeen){ const ls=WA.lastSeen, rr=35+WA.stars*8; mc.beginPath(); mc.arc(ls.x,ls.z,rr,0,TAU); mc.fillStyle=flash?'rgba(255,60,60,.22)':'rgba(70,110,255,.22)'; mc.fill(); mc.lineWidth=2/S; mc.strokeStyle='rgba(255,255,255,.5)'; mc.stroke(); }
-  const rt=GPS.route; // the GPS line: dark edge, gold core
+  modAll('minimap',mc,S); // subway lines, property and job icons
+  const rt=GPS.route; // the GPS line: dark edge, gold core, over everything on the map
   if(rt&&rt.pts.length>1){ mc.beginPath(); mc.moveTo(pp.x,pp.z); for(let k=1;k<rt.pts.length;k++) mc.lineTo(rt.pts[k][0],rt.pts[k][1]);
     mc.lineJoin='round'; mc.lineCap='round'; mc.lineWidth=8/S; mc.strokeStyle='rgba(21,22,26,.85)'; mc.stroke(); mc.lineWidth=4.5/S; mc.strokeStyle=WPT.p?'#c86bff':'#ffc23d'; mc.stroke(); }
   for(const c of pickups) dot(c.x,c.z,2.4,'#7be35a');
   for(const gp of gunPickups) if(gp.cd<=0) dot(gp.x,gp.z,3.6,'#ff9f1c','#15161a');
   for(const o of officers) if(offUp(o)) { if(o.thug) dot(o.x,o.z,2.6,'#111','#ff4040'); else dot(o.x,o.z,2.6,flash?'#ff3b3b':'#3b6bff','#fff'); }
   for(const v of vehicles){ if(v.isPlayer) continue; if(isCop(v)) dot(v.pos.x,v.pos.z,4,v.ai==='chase'?(flash?'#ff3b3b':'#3b6bff'):'#7fa8ff','#fff'); else if(v.role==='crew'&&(v.driver||v.deployed)) dot(v.pos.x,v.pos.z,4,'#111','#ff4040'); }
-  modAll('minimap',mc,S);
   if(objTarget){ let dx=objTarget.x-pp.x, dz=objTarget.z-pp.z; const d=hyp(dx,dz), maxR=92/S; if(d>maxR){dx*=maxR/d;dz*=maxR/d;} dot(pp.x+dx,pp.z+dz,6,'#ffc23d','#15161a'); }
   const ph=P.mode==='car'?P.car.h:P.h; mc.translate(pp.x,pp.z); mc.rotate(Math.atan2(Math.cos(ph),Math.sin(ph)));
   mc.beginPath(); mc.moveTo(7/S,0); mc.lineTo(-5/S,5/S); mc.lineTo(-2.5/S,0); mc.lineTo(-5/S,-5/S); mc.closePath(); mc.fillStyle='#fff'; mc.fill(); mc.lineWidth=1.5/S; mc.strokeStyle='#15161a'; mc.stroke();
@@ -8553,7 +8736,7 @@ function hud(dt){
   const st=$('stars'); [...st.children].forEach((s,i)=>s.classList.toggle('on',i<WA.stars)); st.classList.toggle('flash',WA.stars>0&&!WA.seen);
   $('hpb').style.width=Math.max(0,P.hp)+'%';
   $('armw').hidden=P.armor<=0; $('armb').style.width=P.armor+'%';
-  $('stb').style.width=clamp(P.st/stMax()*100,0,100)+'%'; $('stbw').classList.toggle('tired',P.tired); modAll('hud');
+  modAll('hud');
   $('wn').textContent=WEAPONS[P.weapon].name; $('wa').textContent=melee(P.weapon)?'':infAmmo()?'∞':P.ammo[P.weapon];
   $('bagp').hidden=BAG.where!=='held';
   const c=P.car; $('carw').hidden=!c; $('spdw').hidden=!c; $('radio').hidden=!c;
