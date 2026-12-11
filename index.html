@@ -236,6 +236,102 @@ body.padmode .play::after{content:"  (A)"}
 </style>
 </head>
 <body>
+<!-- ===== "Closed for repairs" cover for the public site (see the note in the script below) ===== -->
+<div id="hsCover" hidden>
+<style>
+/* the same "Closed for repairs" page as the maintenance branch, scoped to #hsCover so it can't touch the game's styles */
+#hsCover{--red:#d7262e;--ink:#15161a;--gold:#ffc23d;--paper:#f6efe2;--blue:#2f6bff;color-scheme:dark;
+  position:fixed;inset:0;z-index:2147483000;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;overflow:hidden;color:var(--paper);
+  font:16px/1.5 Archivo,system-ui,sans-serif;text-align:left;
+  background:radial-gradient(130% 70% at 50% 115%,#4a1c22 0%,#231b26 40%,var(--ink) 72%)}
+#hsCover[hidden]{display:none}
+#hsCover *{box-sizing:border-box;min-width:auto}
+#hsCover .hc-lights{position:fixed;inset:0;pointer-events:none;mix-blend-mode:screen}
+#hsCover .hc-lights i{position:absolute;top:-35vh;width:75vw;height:95vh;border-radius:50%;filter:blur(70px);opacity:0;animation:hcFlash 1.8s infinite}
+#hsCover .hc-lights .hc-r{left:-25vw;background:var(--red)}
+#hsCover .hc-lights .hc-b{right:-25vw;background:var(--blue);animation-delay:.9s}
+@keyframes hcFlash{0%{opacity:0}6%{opacity:.42}12%{opacity:0}18%{opacity:.42}24%,100%{opacity:0}}
+#hsCover .hc-city{position:fixed;left:0;right:0;bottom:0;width:100%;height:26vh;min-height:130px;pointer-events:none}
+#hsCover .hc-city .hc-bld{fill:#0c0d11}
+#hsCover .hc-city .hc-win{fill:var(--gold);opacity:.7;animation:hcWin 7s infinite}
+#hsCover .hc-city .hc-win:nth-child(3n){animation-delay:-2.3s}#hsCover .hc-city .hc-win:nth-child(4n){animation-delay:-4.6s}
+@keyframes hcWin{0%,70%{opacity:.7}75%,90%{opacity:.08}100%{opacity:.7}}
+#hsCover .hc-city .hc-beacon{fill:var(--red);animation:hcBeacon 1.4s infinite}
+@keyframes hcBeacon{50%{opacity:.15}}
+#hsCover .hc-main{position:relative;z-index:1;width:min(560px,100%);padding:clamp(22px,5vw,48px);text-align:center}
+#hsCover .hc-title{margin:0;font:clamp(76px,15vw,150px)/.86 Anton,Impact,sans-serif;text-transform:uppercase;text-shadow:6px 6px 0 var(--red);color:var(--paper)}
+#hsCover .hc-tape{position:relative;left:50%;width:150vw;margin:26px 0 30px;transform:translateX(-50%) rotate(-3deg);
+  background:var(--gold);color:var(--ink);overflow:hidden;white-space:nowrap;
+  border-block:4px solid #111;box-shadow:0 10px 26px rgba(0,0,0,.55)}
+#hsCover .hc-tape span{display:inline-block;padding:9px 0;font:clamp(18px,2.6vw,26px)/1 Anton,Impact,sans-serif;letter-spacing:.06em;text-transform:uppercase;animation:hcRoll 60s linear infinite}
+@keyframes hcRoll{to{transform:translateX(-50%)}}
+#hsCover h2{margin:0;font:clamp(30px,5vw,44px)/1 Anton,Impact,sans-serif;text-transform:uppercase;color:var(--gold);letter-spacing:.01em}
+#hsCover .hc-lede{margin:14px auto 0;max-width:40ch;font-size:clamp(16px,2.2vw,19px);text-wrap:balance}
+#hsCover .hc-eta{display:inline-flex;gap:10px;align-items:center;margin:22px 0 0;padding:10px 16px;border-radius:10px;
+  background:rgba(21,22,26,.78);border-left:4px solid var(--red);font-weight:600;text-align:left}
+#hsCover .hc-eta b{font:20px/1 Anton,Impact,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--red)}
+#hsCover .hc-fine{margin:18px 0 0;font-size:14px;opacity:.7}
+#hsCover .hc-key{position:absolute;left:0;top:0;z-index:3;width:120px;height:72px;margin:0;padding:0;border:0;opacity:0;font-size:16px;cursor:default}
+@media (prefers-reduced-motion:reduce){
+  #hsCover .hc-lights i,#hsCover .hc-tape span,#hsCover .hc-city .hc-win,#hsCover .hc-city .hc-beacon{animation:none}
+  #hsCover .hc-lights i{opacity:.12}
+}
+</style>
+<input class="hc-key" id="hcKey" type="text" tabindex="-1" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-hidden="true">
+<div class="hc-lights" aria-hidden="true"><i class="hc-r"></i><i class="hc-b"></i></div>
+
+<svg class="hc-city" viewBox="0 0 1200 300" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <g class="hc-bld">
+    <rect x="0" y="190" width="70" height="110"/><rect x="62" y="150" width="58" height="150"/><rect x="118" y="205" width="64" height="95"/>
+    <rect x="176" y="120" width="52" height="180"/><rect x="226" y="170" width="78" height="130"/><rect x="300" y="95" width="46" height="205"/>
+    <rect x="344" y="185" width="70" height="115"/><rect x="410" y="140" width="60" height="160"/>
+    <rect x="520" y="200" width="160" height="100"/><rect x="545" y="185" width="110" height="20"/>
+    <rect x="596" y="14" width="8" height="200"/><rect x="584" y="112" width="32" height="18" rx="7"/><polygon points="591,180 609,180 616,300 584,300"/>
+    <rect x="690" y="130" width="56" height="170"/><rect x="742" y="175" width="70" height="125"/><rect x="808" y="105" width="50" height="195"/>
+    <rect x="854" y="160" width="66" height="140"/><rect x="916" y="200" width="60" height="100"/><rect x="972" y="135" width="54" height="165"/>
+    <rect x="1022" y="185" width="80" height="115"/><rect x="1098" y="150" width="54" height="150"/><rect x="1148" y="205" width="60" height="95"/>
+  </g>
+  <circle class="hc-beacon" cx="600" cy="12" r="4"/>
+  <g>
+    <rect class="hc-win" x="76" y="170" width="6" height="8"/><rect class="hc-win" x="98" y="200" width="6" height="8"/><rect class="hc-win" x="190" y="140" width="6" height="8"/>
+    <rect class="hc-win" x="208" y="185" width="6" height="8"/><rect class="hc-win" x="246" y="200" width="6" height="8"/><rect class="hc-win" x="312" y="115" width="6" height="8"/>
+    <rect class="hc-win" x="326" y="160" width="6" height="8"/><rect class="hc-win" x="362" y="210" width="6" height="8"/><rect class="hc-win" x="428" y="165" width="6" height="8"/>
+    <rect class="hc-win" x="450" y="215" width="6" height="8"/><rect class="hc-win" x="560" y="220" width="6" height="8"/><rect class="hc-win" x="640" y="230" width="6" height="8"/>
+    <rect class="hc-win" x="706" y="150" width="6" height="8"/><rect class="hc-win" x="724" y="205" width="6" height="8"/><rect class="hc-win" x="760" y="195" width="6" height="8"/>
+    <rect class="hc-win" x="822" y="130" width="6" height="8"/><rect class="hc-win" x="838" y="180" width="6" height="8"/><rect class="hc-win" x="874" y="185" width="6" height="8"/>
+    <rect class="hc-win" x="932" y="225" width="6" height="8"/><rect class="hc-win" x="988" y="160" width="6" height="8"/><rect class="hc-win" x="1006" y="210" width="6" height="8"/>
+    <rect class="hc-win" x="1040" y="205" width="6" height="8"/><rect class="hc-win" x="1114" y="175" width="6" height="8"/><rect class="hc-win" x="1130" y="220" width="6" height="8"/>
+  </g>
+</svg>
+
+<div class="hc-main">
+  <h1 class="hc-title">Heat<br>Six</h1>
+  <div class="hc-tape" aria-hidden="true"><span>Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;Closed for repairs&nbsp;·&nbsp;Do not cross&nbsp;·&nbsp;</span></div>
+  <h2>Closed for repairs</h2>
+  <p class="hc-lede">The crew is fixing up the city. Cops, cars, the whole Six. The game is offline for a little while.</p>
+  <p class="hc-eta"><b>Back</b> before the next streetcar shows up. Probably.</p>
+  <p class="hc-fine">Your saves are safe. Come back soon.</p>
+</div>
+</div>
+<script>
+// The public website shows this "Closed for repairs" cover instead of the game. Typing "play" into the invisible box in the
+// top-left corner opens the game (until that browser tab is closed). Set HSC_ON to false to let everyone play again.
+// It only covers the github.io site; this computer and the claude.ai copy go straight to the game (add ?cover to test it).
+(function(){
+  var HSC_ON=true, el=document.getElementById('hsCover');
+  var want=HSC_ON&&(/(^|\.)github\.io$/.test(location.hostname)||/[?&]cover\b/.test(location.search)), ok=false;
+  try{ ok=sessionStorage.getItem('hs-play')==='1'; }catch(e){}
+  if(!want||ok){ el.remove(); window.HSCOVER=null; return; }
+  el.hidden=false; var t0=document.title; document.title='Heat Six \u00b7 Closed for repairs';
+  window.HSCOVER=new Promise(function(open){
+    var k=document.getElementById('hcKey');
+    k.addEventListener('input',function(){ var v=k.value.toLowerCase().replace(/\s+/g,'');
+      if(v.slice(-4)==='play'){ try{ sessionStorage.setItem('hs-play','1'); }catch(e){} k.blur(); el.remove(); document.title=t0; open(); }
+      else if(v.length>16) k.value=v.slice(-3); });
+  });
+})();
+</script>
+<!-- ===== end of the cover ===== -->
 <div id="game"></div>
 
 <div class="hud" id="hud" hidden>
@@ -376,7 +472,8 @@ else {
     Promise.all([document.fonts.load('40px Anton'), document.fonts.load('800 20px Archivo')]),
     new Promise(r => setTimeout(r, 2000))
   ]);
-  ready.then(boot, boot);
+  const go = () => ready.then(boot, boot);
+  if (window.HSCOVER) window.HSCOVER.then(go); else go(); // on the public site, wait until "play" is typed on the cover
 }
 
 function boot() {
