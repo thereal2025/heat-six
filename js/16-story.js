@@ -21,7 +21,7 @@ const smLater=(t,f)=>SM.q.push({t:time+t,f});
 const smTxt=(id,t)=>{ if(hasPhone()) try{ HSPhone.receive(id,t); }catch(e){} };
 const smMail=(m)=>{ if(hasPhone()) try{ HSPhone.email({from:m.from,subject:m.subject,body:m.body}); }catch(e){} };
 const smSting=n=>{ if(HSA()) try{ HSAudio.stinger(n); }catch(e){} };
-function smPerson(shirt,pants,skin,cap,shades){ const p=makePerson(shirt,pants,skin); scene.add(p.g); p.g.visible=false;
+function smPerson(shirt,pants,skin,cap,shades){ const p=makePerson(shirt,pants,skin,{male:true,cap:cap||null,shades:!!shades,hair:['#1d1512','short'],wear:shades?'suit':'jacket'}); scene.add(p.g); p.g.visible=false;
   if(cap){ const c=new THREE.Mesh(new THREE.BoxGeometry(.48,.14,.5),lam(cap)); c.position.set(0,2.0,.04); p.g.add(c); const b=new THREE.Mesh(new THREE.BoxGeometry(.4,.04,.26),lam(cap)); b.position.set(0,1.95,.34); p.g.add(b); }
   if(shades){ const s=new THREE.Mesh(new THREE.BoxGeometry(.38,.07,.06),lam('#050505')); s.position.set(0,1.86,.2); p.g.add(s); }
   return Object.assign(p,{x:0,y:0,z:0,h:0,ph:0,on:false,down:false,ft:0,fireT:1}); }

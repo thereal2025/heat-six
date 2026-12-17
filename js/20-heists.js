@@ -46,7 +46,7 @@ function hjQuay(){ const cx=STADIUM.cx!=null?STADIUM.cx:-280;
 
 // ---- the places: Maple Leaf Diamonds' cases, the bank's teller line and vault, the stadium's cash office ----
 const HX={cases:[],vault:null,vcol:null,tellers:[],drill:null,drillM:null,carts:[],office:null};
-{ const S=HSHOP('jewel'); if(S){ const hw=S.W/2, D=S.D, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'inner',col,coll);
+{ const S=HSHOP('jewel'); if(S){ const hw=S.W/2, D=S.D, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat?mat+'F':'innerF',col,coll);
     const glassM=new THREE.MeshLambertMaterial({color:'#cfeaf5',transparent:true,opacity:.32,depthWrite:false}), gemM=[LOOTM.gold,new THREE.MeshLambertMaterial({color:'#7fd6ff',emissive:'#1a5a7a'}),new THREE.MeshLambertMaterial({color:'#ff6b8a',emissive:'#6a1a2a'})];
     X(-2.6,2.6,D-2.8,D-2.1,0,1.05,'#2b2622',true); X(-2.6,2.6,D-2.85,D-2.05,1.05,1.1,'#c9a227'); X(-hw+.4,hw-.4,D-.5,D-.36,1.2,2.6,'#1a1a1a'); X(-hw+.8,hw-.8,D-.52,D-.5,1.6,2.2,'#c9a227',false,'neon');
     for(const [u,v] of [[-hw+1.3,2.6],[-hw+1.3,4.9],[-hw+1.3,7.2],[hw-1.3,2.6],[hw-1.3,4.9],[hw-1.3,7.2]]){
@@ -54,7 +54,7 @@ const HX={cases:[],vault:null,vcol:null,tellers:[],drill:null,drillM:null,carts:
       const w=toW(S,u,v), gl=new THREE.Mesh(new THREE.BoxGeometry(.98,.4,.88),glassM); gl.position.set(w[0],1.09,w[1]); gl.rotation.y=Math.atan2(S.n[0],S.n[1]); scene.add(gl);
       const gem=new THREE.Group(); for(let k=0;k<3;k++){ const b=new THREE.Mesh(new THREE.BoxGeometry(.15,.09,.15),gemM[k]); b.position.set((k-1)*.27,0,0); gem.add(b); }
       gem.position.set(w[0],.94,w[1]); gem.rotation.y=gl.rotation.y; scene.add(gem); HX.cases.push({x:w[0],z:w[1],gl,gem}); } } }
-{ const S=HSHOP('bank'); if(S){ const hw=S.W/2, D=S.D, H=S.H, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'inner',col,coll);
+{ const S=HSHOP('bank'); if(S){ const hw=S.W/2, D=S.D, H=S.H, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat?mat+'F':'innerF',col,coll);
     // the teller line (glass on top), a gap to walk through, a bench and a rug in the lobby
     X(-hw+.3,2.6,6,6.8,0,1.15,'#5a3d28',true); X(-hw+.3,2.6,6.36,6.44,1.15,2.3,'#cfeaf5',false,'sglass'); X(4.6,hw-.3,6,6.8,0,1.15,'#5a3d28',true);
     X(-hw+.3,2.6,5.95,6.85,1.15,1.2,'#d8d2c8'); X(4.6,hw-.3,5.95,6.85,1.15,1.2,'#d8d2c8');
@@ -73,10 +73,10 @@ const HX={cases:[],vault:null,vcol:null,tellers:[],drill:null,drillM:null,carts:
     const dm=new THREE.Group(), body=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.8),lam('#e3b23c')), bit=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.5,8),lam('#c9ccd1'));
     bit.rotation.x=Math.PI/2; bit.position.z=.6; dm.add(body,bit); const dw=toW(S,0,10.05); dm.position.set(dw[0],1.36,dw[1]); dm.lookAt(w[0],1.36,w[1]); dm.visible=false; scene.add(dm); HX.drillM=dm;
     HX.carts=[[-3.4,13],[-1.2,14.4],[1.2,14.4],[3.4,13]].map(([u,v])=>toW(S,u,v));
-    for(const [u,v] of [[-6.2,7.7],[-1.6,7.7]]){ const pr=makePerson(pick(['#2b3a55','#5b4b8a','#3e6b4a']),'#1d1d1d',pick(SKINS)), q=toW(S,u,v);
+    for(const [u,v] of [[-6.2,7.7],[-1.6,7.7]]){ const pr=makePerson(pick(['#2b3a55','#5b4b8a','#3e6b4a']),'#1d1d1d',pick(SKINS)), q=toW(S,u,v); pr.staff=true;
       pr.g.position.set(q[0],0,q[1]); pr.g.rotation.y=Math.atan2(S.n[0],S.n[1]); scene.add(pr.g); HX.tellers.push(pr); } } }
 // the SkyLid box office across Front St from the stadium: a ticket counter, and the cash office out back with the night's take in the safe
-{ const S=HSHOP('boxoff'); if(S){ const hw=S.W/2, D=S.D, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'inner',col,coll);
+{ const S=HSHOP('boxoff'); if(S){ const hw=S.W/2, D=S.D, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat?mat+'F':'innerF',col,coll);
     X(-hw+.3,2.4,4.2,4.9,0,1.1,'#1f4e8c',true); X(-hw+.3,2.4,4.15,4.95,1.1,1.16,'#e9e4da'); X(4.4,hw-.3,4.2,4.9,0,1.1,'#1f4e8c',true); X(4.4,hw-.3,4.15,4.95,1.1,1.16,'#e9e4da');
     X(-hw+.3,2.4,4.5,4.6,1.16,2.3,'#cfeaf5',false,'sglass');
     X(-.7,.7,D-1.3,D-.35,0,1.5,'#2b2f36',true); X(-hw+.4,-hw+1,6,8.5,0,1.3,'#6b6f75',true); X(hw-1,hw-.4,6,8.5,0,1.3,'#6b6f75',true);
@@ -87,7 +87,7 @@ const HX={cases:[],vault:null,vcol:null,tellers:[],drill:null,drillM:null,carts:
     HX.office={S,door:{x:S.fx,z:S.fz},safe:{x:sf[0],z:sf[1]},front:{x:fr[0],z:fr[1]},sd:door,h0:S.h,
       posts:[P2(-3.5,-3,S.h),P2(3.5,-3,S.h),P2(-3,2.2,S.h),P2(3,2.2,S.h),P2(-3.5,7,S.h),P2(3.5,7.2,S.h)]}; } }
 function hVault(open){ if(HX.vault) HX.vault.want=open?1:0; }
-function hTellers(up){ for(const pr of HX.tellers){ if(pr.AR) pr.AR.rotation.x=up?Math.PI:0; if(pr.AL) pr.AL.rotation.x=up?Math.PI:0; } }
+function hTellers(up){ for(const pr of HX.tellers){ if(pr.AR) pr.AR.rotation.x=up?-Math.PI:0; if(pr.AL) pr.AL.rotation.x=up?-Math.PI:0; } }
 function hSafe(open){ const O=HX.office; if(O) O.sd.rotation.y=O.h0+(open?-1.7:0); }
 
 // ---- the job: steps run in order. The leader decides when a step is done; the crew's games follow along and report in ----

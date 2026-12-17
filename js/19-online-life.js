@@ -302,7 +302,7 @@ for(const S of SHOPS){ if(S.k!=='home'&&S.k!=='hgar') continue; const g=S.k==='h
   else { const kn=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.18),lam('#c9a227')); kn.position.set(dw*.7,-.1,0); door.add(kn); }
   S.hide=()=>true; }
 // inside each home: furniture by tier (it's all part of the city's batched geometry)
-for(const S of SHOPS){ if(S.k!=='home') continue; const t=S.hi, B=(u0,u1,v0,v1,y0,y1,col,coll)=>lbox(S,u0,u1,v0,v1,y0,y1,'inner',col,coll);
+for(const S of SHOPS){ if(S.k!=='home') continue; const t=S.hi, B=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'innerF',col,coll);
   const hw=S.W/2, D=S.D, wood=t===2?'#8a6a4a':t===1?'#6b4a2f':'#7d6b55', fab=t===2?'#d8d2c8':t===1?'#3b4a5a':'#6b5a4a';
   B(-3,1.5,3,7.5,.03,.05,t===2?'#c9b59a':t===1?'#8e3b2c':'#5a5f4a');                                            // rug
   B(-hw+.5,-hw+3.4,2.2,3.1,0,.45,fab,.8); B(-hw+.5,-hw+3.4,1.9,2.25,0,.95,fab);                                 // couch
@@ -311,7 +311,7 @@ for(const S of SHOPS){ if(S.k!=='home') continue; const t=S.hi, B=(u0,u1,v0,v1,y
   B(1.8,hw-.4,D-3.6,D-.4,0,.5,wood,.55); B(1.9,hw-.5,D-3.5,D-.5,.5,.72,'#f2f2f2'); B(2,3,D-1.4,D-.6,.72,.85,'#e8e8e8');  // bed
   B(-hw+.35,-hw+1,D-3,D-1.2,0,2.2,'#3d4a2c',true); B(-hw+.98,-hw+1.02,D-2.6,D-1.6,1,1.3,'#c9a227');               // gun locker
   if(t>=1){ B(-hw+.35,-hw+.95,4.2,6.8,0,.95,'#c9ccd1',true); B(-hw+.3,-hw+1,4.1,6.9,.95,1,t===2?'#2b2b2b':'#8a8178'); } // kitchen counter
-  if(t===2){ B(-1,1,4.4,5.6,0,.42,'#3b2a1e',.5); B(hw-.4,hw-.36,6,9,1.4,2.6,'#c56bff','neon'); }                // coffee table, art
+  if(t===2){ B(-1,1,4.4,5.6,0,.42,'#3b2a1e',.5); B(hw-.4,hw-.36,6,9,1.4,2.6,'#c56bff',false,'neonF'); }                // coffee table, art
   S.spots={pc:toW(S,hw-1.35,4),bed:toW(S,1.4,D-2),lock:toW(S,-hw+1.7,D-2.1)}; }
 
 // ---- owned cars: they wait in the garage bays; drive one out and it's yours until it's wrecked ----
@@ -440,7 +440,7 @@ const BZ={raidT:0,tip:{}};
 
 // the back rooms: washers, a car wash tunnel, the presses. Each place also gets its back office (the spot you manage it from)
 for(const B of BIZ){ const S=bizS(B); if(!S) continue; S.biz=B; if(!B.club) S.hide=()=>true;
-  const hw=S.W/2, D=S.D, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'inner',col,coll);
+  const hw=S.W/2, D=S.D, X=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat?mat+'F':'innerF',col,coll);
   if(B.k==='laundry'){ for(let k=0;k<6;k++){ const v=2+k*1.25; X(-hw+.35,-hw+1.2,v,v+1.05,0,1,'#e8e8e8',true); X(-hw+1.19,-hw+1.22,v+.2,v+.85,.3,.85,'#2b3440'); }
     for(let k=0;k<4;k++){ const u=-1.2+k*1.3; X(u,u+1.15,D-1.2,D-.35,0,1.9,'#d8d8d8',true); X(u+.2,u+.95,D-1.22,D-1.19,.5,1.6,'#3a3f47'); }
     X(.5,2.6,4,5.6,0,.85,'#8a8178',.9); X(.45,2.65,3.95,5.65,.85,.9,'#cfc8bb'); X(hw-.8,hw-.35,1.6,3.2,0,1.1,'#7a1f24',true); S.off=toW(S,hw-1.4,D-1.6); }

@@ -34,12 +34,12 @@ const blocks = [], parking = [], blockInfo = {};
 let billboards = 0;
 function solid(geo,color,x,y,z,shadow){ const m=new THREE.Mesh(geo,lam(color)); m.position.set(x,y,z); if(shadow!==false){m.castShadow=true;m.receiveShadow=true;} scene.add(m); return m; }
 const TRUNK=new THREE.CylinderGeometry(.22,.32,2.4,6), CROWN=new THREE.IcosahedronGeometry(1.9,0);
-const TREES=[];
-function tree(x,z,s,c){ s=s||rnd(.8,1.3); TREES.push({x,z,s,c:c||pick(['#4f7f3a','#5f8f3f','#3f6f35','#6f9a44'])}); addCollider(x-.4,x+.4,z-.4,z+.4,6,true); }
+const TREES=[], TREEM=[]; // TREEM: the plain trees' meshes (put away when the leafy ones are on)
+function tree(x,z,s,c){ s=s||rnd(.8,1.3); TREES.push({x,z,s,c:c||pick(['#4f7f3a','#5f8f3f','#3f6f35','#6f9a44']),col:addCollider(x-.4,x+.4,z-.4,z+.4,6,true)}); }
 function flushTrees(){
   const n=TREES.length, tr=new THREE.InstancedMesh(TRUNK,lam('#6b4a2f'),n), cr=new THREE.InstancedMesh(CROWN,new THREE.MeshLambertMaterial({color:0xffffff}),n), m4=new THREE.Matrix4(), col=new THREE.Color();
   TREES.forEach((t,k)=>{ m4.makeScale(t.s,t.s,t.s); m4.setPosition(t.x,1.2*t.s,t.z); tr.setMatrixAt(k,m4); m4.makeScale(t.s,t.s*rnd(.85,1.15),t.s); m4.setPosition(t.x,3.6*t.s,t.z); cr.setMatrixAt(k,m4); cr.setColorAt(k,col.set(t.c)); });
-  cr.instanceColor.needsUpdate=true; for(const m of [tr,cr]){ m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; scene.add(m); }
+  cr.instanceColor.needsUpdate=true; for(const m of [tr,cr]){ m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; scene.add(m); TREEM.push(m); }
 }
 function parkingLot(x,z){
   if(reserved(x,z,22,22)) return;
@@ -73,10 +73,10 @@ function billboard(x,y,z,face){
 }
 // a sign on a facade, facing out from the building (s: which way it faces, 'n','s','e','w'); neon: glows at night
 function facadeSign(x,z,y,w,face,color){ const o={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[face]; const along=o[0]?[0,1]:[1,0];
-  pbox(x+o[0]*.12,y,z+o[1]*.12,along[0]?w:.18,.9,along[1]?w:.18,color,'neon'); }
+  SIGNL.push([x,z,w,o,color,y]); pbox(x+o[0]*.12,y,z+o[1]*.12,along[0]?w:.18,.9,along[1]?w:.18,color,'neonF'); }
 function awning(x,z,w,face,color,y){ const o={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[face]; y=y||2.7;
   const ax=x+o[0]*.8, az=z+o[1]*.8, aw=o[0]?1.6:w, ad=o[1]?1.6:w;
-  pbox(ax,y,az,aw,.25,ad,color); AWN.push({minx:ax-aw/2,maxx:ax+aw/2,minz:az-ad/2,maxz:az+ad/2,y0:y,y1:y+.25}); }
+  AWNL.push([x,z,w,o,color,y]); pbox(ax,y,az,aw,.25,ad,color,'awnF'); AWN.push({minx:ax-aw/2,maxx:ax+aw/2,minz:az-ad/2,maxz:az+ad/2,y0:y,y1:y+.25}); }
 const NEONC=['#ff2d75','#33e1ff','#ffe14d','#7dff6a','#ff7a1a','#c56bff','#ff4d4d'];
 // rows of narrow buildings round the edge of a block: houses, shop strips, lofts
 function lowrise(cx,cz,o){
@@ -542,7 +542,7 @@ function lerpKey(h){ let a=SKYK[0],b=SKYK[1]; for(let k=0;k<SKYK.length-1;k++) i
 let skyT=0;
 function updateSky(dt){
   if(!CLOCK.frozen){ CLOCK.h+=dt*24/CLOCK.len; if(CLOCK.h>=24){ CLOCK.h-=24; CLOCK.day++; } }
-  const h=CLOCK.h, [a,b,s]=lerpKey(h);
+  const h=GFX.light&&state!=='play'&&$('hud').hidden?(state==='set'?15.6:19):CLOCK.h, [a,b,s]=lerpKey(h); // (the title screen is always early evening; its settings show a bright afternoon)
   // weather drifts toward the forecast
   const absH=CLOCK.day*24+h; if(absH>=WX.until){ WX.cur=hourWeather(absH+1).cond; WX.until=absH+rnd(1.5,3.5); }
   const P=WX.P[WX.cur], wk=Math.min(1,dt*.08);

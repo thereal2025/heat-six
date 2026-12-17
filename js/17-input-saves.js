@@ -55,14 +55,15 @@ CV.addEventListener('mousedown',e=>{ setInput('kb'); if(!remapOn()) return; cons
   if(to==='KeyK'){ MS.aim++; try{ const r=CV.requestPointerLock&&CV.requestPointerLock(); if(r&&r.catch) r.catch(()=>{}); }catch(err){} } }); // aiming: the mouse moves the crosshair
 addEventListener('mouseup',e=>{ const to=MS.down[e.button]; if(!to) return; delete MS.down[e.button]; kbSend('keyup',to,e); if(to==='KeyK'){ MS.aim=Math.max(0,MS.aim-1); if(!MS.aim&&document.pointerLockElement===CV) document.exitPointerLock(); } });
 function msRelease(){ for(const b in MS.down) kbSend('keyup',MS.down[b],{}); MS.down={}; MS.aim=0; for(const k in KBDOWN) delete KBDOWN[k]; if(document.pointerLockElement===CV) document.exitPointerLock(); }
-addEventListener('mousemove',e=>{ if(state!=='play'||!MS.aim) return; const k=.0022*(+SETT.msens||1);
-  if(P.dbAim&&P.car){ P.dbYaw=angDiff(0,P.dbYaw-e.movementX*k); P.dbPitch=clamp(P.dbPitch-e.movementY*k,-.35,.25); }
-  else if(P.aiming){ const zk=P.scoped?clamp(P.zoom/45,.18,1):1; P.h-=e.movementX*k*zk; P.pitch=clamp(P.pitch-e.movementY*k*zk,P.scoped?-1.45:-.5,AIMUP); } });
+addEventListener('mousemove',e=>{ if(state!=='play'||!MS.aim) return; const k=.0022*(+SETT.msens||1), my=e.movementY*(SETT.inv?-1:1);
+  if(P.dbAim&&P.car){ P.dbYaw=angDiff(0,P.dbYaw-e.movementX*k); P.dbPitch=clamp(P.dbPitch-my*k,-.35,.25); }
+  else if(P.aiming){ const zk=P.scoped?clamp(P.zoom/45,.18,1):1; P.h-=e.movementX*k*zk; P.pitch=clamp(P.pitch-my*k*zk,P.scoped?-1.45:-.5,AIMUP); } });
 // ---- the Controls screen ----
 const BND={from:'start',tab:0,sel:0,cap:null,navT:0,ign:0,rows:[]};
 function bdMsg(t){ $('bdMsg').textContent=t||''; }
-function openBinds(from){ if(state!==from) return; BND.from=from; BND.sel=0; BND.cap=null; BND.tab=inputMode==='pad'?1:0; state='binds'; $(from).hidden=true; $('bindm').hidden=false; bdMsg(''); bdRender(); }
-function bdClose(){ if(state!=='binds') return; BND.cap=null; $('bindm').hidden=true; state=BND.from; $(BND.from).hidden=false; scrHL(BND.from); }
+function scrShow(id){ if(id==='set'){ $('setm').hidden=false; setRender(); } else { $(id).hidden=false; scrHL(id); } } // back to the screen you came from
+function openBinds(from){ if(state!==from) return; BND.from=from; BND.sel=0; BND.cap=null; BND.tab=inputMode==='pad'?1:0; state='binds'; $(from==='set'?'setm':from).hidden=true; $('bindm').hidden=false; bdMsg(''); bdRender(); }
+function bdClose(){ if(state!=='binds') return; BND.cap=null; $('bindm').hidden=true; state=BND.from; scrShow(BND.from); }
 function bdRows(){ const R=[];
   if(BND.tab===0){ for(const a of KBA){ const m=BIND.ms[a[0]]; R.push({t:a[1],v:keyName(BIND.kb[a[0]])+(m!=null&&m>=0?' · '+MSN[m]:''),id:a[0]}); }
     R.push({t:'Mouse sensitivity',v:'◀ '+(+SETT.msens||1).toFixed(2)+' ▶',sens:true});
@@ -136,7 +137,7 @@ addEventListener('keydown',e=>{
   if(state==='menu'){ e.preventDefault(); menuInput(e); return; }
   if(state==='map'){ e.preventDefault(); mapKey(e); return; }
   if(state==='saves'){ e.preventDefault(); svKey(e); return; }
-  if(state==='disp'){ e.preventDefault(); dpKey(e); return; }
+  if(state==='set'){ e.preventDefault(); setKey(e); return; }
   if(state==='dev'){ // dev menu has the keyboard
     const c=e.code;
     if(c==='ArrowUp'||c==='KeyW'){ e.preventDefault(); devNav(-1); }
@@ -147,7 +148,7 @@ addEventListener('keydown',e=>{
   if(e.repeat) return;
   if(CUT.on&&state==='play'){ if(['Enter','NumpadEnter','Space','Escape','KeyE'].includes(e.code)) skipCut(); return; }
   if(e.code==='Backquote'){ if(state==='play'||state==='pause') openDev(); return; }
-  if((state==='start'||state==='pause')&&/^Arrow/.test(e.code)){ scrNav(state,e.code==='ArrowUp'||e.code==='ArrowLeft'?-1:1); return; }
+  if((state==='start'||state==='pause')&&/^Arrow/.test(e.code)){ scrMove(state,e.code==='ArrowLeft'?-1:e.code==='ArrowRight'?1:0,e.code==='ArrowUp'?-1:e.code==='ArrowDown'?1:0); return; }
   if(state==='pause'&&(e.code==='Enter'||e.code==='NumpadEnter')){ scrPick('pause'); return; }
   if(state==='start'&&e.code==='Enter'){ actPause(); return; }
   if(e.code==='KeyP'||e.code==='Escape'){ if(state!=='start') actPause(); return; }
@@ -199,13 +200,14 @@ function readPad(){
   PAD.lt=trig(6); PAD.rt=trig(7); PAD.a=B(0).pressed; PAD.rb=B(5).pressed; PAD.lb=B(4).pressed;
   const nowR=gp.buttons.map(x=>x.pressed), nowV=PADN.map((_,i)=>Bm(i).pressed), now=rm?nowV:nowR, prev=rm?(PAD.prevV||[]):PAD.prev, edge=i=>now[i]&&!prev[i];
   if(nowR.some(Boolean)||PAD.lx||PAD.ly||PAD.rx||PAD.ry) setInput('pad');
-  { const sc=$(({start:'start',pause:'pause',saves:'savem',disp:'dispm',acct:'acctm',net:'netm',binds:'bindm'})[state]||'_'); if(sc&&PAD.ry) sc.scrollTop+=PAD.ry*18; } // right stick scrolls a full-screen card
+  if(state==='play'&&!wheel.open){ if(SETT.inv&&(P.aiming||P.dbAim)) PAD.ry=-PAD.ry; if(P.mode==='foot'&&SETT.psens){ PAD.rx*=SETT.psens; PAD.ry*=SETT.psens; } } // Settings → Controls
+  { const sc=$(({start:'start',pause:'pause',saves:'savem',acct:'acctm',net:'netm',binds:'bindm'})[state]||'_'); if(sc&&PAD.ry) sc.scrollTop+=PAD.ry*18; } // right stick scrolls a full-screen card
   if(state==='start'||state==='pause'){ scrStick(state,PAD.ly); // d-pad / stick picks a button, A presses it
-    if(edge(12)||edge(14)) scrNav(state,-1); else if(edge(13)||edge(15)) scrNav(state,1); else if(edge(0)) scrPick(state);
+    if(edge(12)) scrMove(state,0,-1); else if(edge(13)) scrMove(state,0,1); else if(edge(14)) scrMove(state,-1,0); else if(edge(15)) scrMove(state,1,0); else if(edge(0)) scrPick(state);
     else if(edge(9)) actPause(); else if(state==='pause'&&edge(1)) setPause(false);
     else if(state==='pause'&&edge(2)) openDev(); else if(state==='pause'&&edge(3)) openMap(); else if(state==='pause'&&edge(8)) newGamePress(); } // pause screen: B back to the game · X dev menu · Y map · View twice: new game
   else if(state==='saves') svPad(edge,PAD.ly);
-  else if(state==='disp') dpPad(edge,PAD.lx,PAD.ly);
+  else if(state==='set') setPad(edge,PAD.lx,PAD.ly);
   else if(state==='acct') acPad(edge);
   else if(state==='net') netPad(edge,PAD.ly);
   else if(state==='binds') bdPad(edge,PAD.ly);
@@ -270,7 +272,7 @@ function updateWheel(){
   if(!x&&!y&&inputMode==='kb'&&mouse.has){ const dx=mouse.x-innerWidth/2, dy=mouse.y-innerHeight/2; if(hyp(dx,dy)>40){ x=dx; y=dy; } }
   if(x||y){ const n=WORDER.length, i=((Math.round(Math.atan2(x,-y)/(TAU/n))%n)+n)%n; if(i!==wheel.sel){ wheel.sel=i; renderWheel(); blip(760,.03,'sine',.05); } }
 }
-function rumble(s,w,ms){ if(inputMode!=='pad') return; try{ const gp=getPad(), va=gp&&gp.vibrationActuator; if(va&&va.playEffect){ const r=va.playEffect('dual-rumble',{duration:ms,strongMagnitude:Math.min(1,s),weakMagnitude:Math.min(1,w)}); if(r&&r.catch) r.catch(()=>{}); } }catch(e){} }
+function rumble(s,w,ms){ if(inputMode!=='pad'||SETT.rumble===false) return; try{ const gp=getPad(), va=gp&&gp.vibrationActuator; if(va&&va.playEffect){ const r=va.playEffect('dual-rumble',{duration:ms,strongMagnitude:Math.min(1,s),weakMagnitude:Math.min(1,w)}); if(r&&r.catch) r.catch(()=>{}); } }catch(e){} }
 addEventListener('keyup',e=>{ keys[e.code]=false; });
 addEventListener('blur',()=>{ for(const k in keys) keys[k]=false; msRelease(); if(state==='play') setPause(true); });
 let dragging=false, lookOff=0;
@@ -280,12 +282,12 @@ renderer.domElement.addEventListener('pointermove',e=>{ if(!dragging) return; if
 // one switch for pausing all sound (pause screen, map, dev menu); soundTick un-holds it if play resumes by any other path
 let audioHeld=false;
 function holdAudio(on){ audioHeld=!!on; if(AC){ on?AC.suspend():AC.resume(); } if(window.HSAudio) try{ on?HSAudio.suspend():HSAudio.resume(); }catch(e){} }
-function setPause(on){ if(on) msRelease(); state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on){ closePhone(); $('pause').classList.remove('showkeys'); $('ctrlbtn2').textContent='Controls'; $('pause').scrollTop=0; misButtons(); SCR.pause=0; scrHL('pause'); netPauseSB(); } newDisarm(); }
+function setPause(on){ if(on) msRelease(); state=on?'pause':'play'; $('pause').hidden=!on; holdAudio(on); if(on){ closePhone(); $('pause').scrollTop=0; misButtons(); SCR.pause=0; scrHL('pause'); netPauseSB(); pauseInfo(); } newDisarm(); }
 // ---- Restart mission / Quit mission: on the pause screen while you're on a job (and only then) ----
 // Each mission module answers the 'mission' hook with {name, restart(), quit()}; either one can be missing.
 function misNow(){ const m=modAny('mission'); if(m) return m; if(ONL.on||M.phase>3||(M.phase===0&&!STORY.bs)) return null;
   return {name:'Back Seat',restart(){ const r=STORY.bs; smFree(); clearStars(); resetMission(); P.hp=100; camA=P.h; if(!r) SV.loaded=false; banner('Back Seat','From the top. The duffel is in your car on Front St.','gold'); },quit:STORY.bs?()=>bsQuit():null}; }
-function misButtons(){ const m=misNow(), r=$('rstbtn'), q=$('quitbtn'); r.hidden=!(m&&m.restart); q.hidden=!(m&&m.quit);
+function misButtons(){ const m=misNow(), r=$('rstbtn'), q=$('quitbtn'); r.hidden=!(m&&m.restart); q.hidden=!(m&&m.quit); $('pgMis').hidden=r.hidden&&q.hidden;
   if(m){ r.textContent='Restart mission'; q.textContent=(m.quitName||'Quit mission'); r.title=q.title=m.name; } }
 $('rstbtn').addEventListener('click',()=>{ const m=misNow(); setPause(false); if(m&&m.restart&&P.lock<=0&&(!CUT.on||ST.m)) fadeThen(()=>{ const n=misNow(); if(n&&n.restart) n.restart(); },1); });
 $('quitbtn').addEventListener('click',()=>{ const m=misNow(); setPause(false); if(m&&m.quit&&P.lock<=0&&(!CUT.on||ST.m)) m.quit(); });
@@ -369,10 +371,21 @@ function saveBlock(){ // why you can't save right now ('' when you can)
 
 // ---- the title screen and the pause screen: d-pad / arrow keys move between buttons, A / Enter presses one ----
 const SCR={start:0,pause:0,navT:0};
+// one line under the menu that says what the picked button does
+const MTIP={ play:()=>$('play').textContent==='Hit the streets'?'Start the story.':'Carry on where you left off.', newgame:'Start the story over. Your old saves stay in their slots.', loadgame:'Pick one of your saved games.',
+  netbtn1:'Your own online character. Heists, businesses, car exports, races and fights with friends.', setbtn1:()=>gfxLine()+' Screen, sound, controls and the rest are in here too.', acctbtn:'Sign in with your email to keep your saves online and play on any computer.',
+  resume:'Take a breath. The cops will wait. (They won’t.)', rstbtn:'Try this job again from the start.', quitbtn:'Drop this job and go back to the city.', mapbtn:'The whole city, your waypoint and everything worth driving to.', netbtn:'Play with friends, with your own online character.',
+  savebtn:'Ten slots. The autosave does its own thing after every mission.', loadbtn:'Go back to an earlier save.', newbtn:'Start the story over from the first scene.', setbtn:()=>gfxLine()+' Screen, sound, controls and the rest are in here too.', devbtn:'Cheats: cars, guns, money, weather, teleports.' };
+const gfxLine=()=>GFXP[GFX.preset]?`Graphics: ${GFXP[GFX.preset].lb}${GFX.auto?', picked for this computer':''}.`:'Graphics: your own mix.';
+function menuTip(id){ const el=$(id==='start'?'stTip':id==='pause'?'pzTip':'_'); if(!el) return; const b=scrBtns(id)[SCR[id]], t=b&&MTIP[b.id]; el.textContent=(typeof t==='function'?t():t)||' '; }
 function scrBtns(id){ return [...$(id).querySelectorAll('button.play')].filter(b=>!b.hidden&&!b.disabled); }
 function scrHL(id){ const B=scrBtns(id); if(!B.length) return; SCR[id]=clamp(SCR[id],0,B.length-1); B.forEach((b,i)=>b.classList.toggle('sel',i===SCR[id]));
-  const b=B[SCR[id]]; if(b&&b.scrollIntoView&&!$(id).hidden) b.scrollIntoView({block:'nearest'}); } // short windows: keep the picked button on screen
+  const b=B[SCR[id]]; if(b&&b.scrollIntoView&&!$(id).hidden) b.scrollIntoView({block:'nearest'}); menuTip(id); } // short windows: keep the picked button on screen
 function scrNav(id,d){ const B=scrBtns(id); if(!B.length) return; SCR[id]=(SCR[id]+d+B.length)%B.length; scrHL(id); blip(700,.03,'sine',.05); }
+// up / down / left / right on the title and pause screens, where buttons sit side by side: the nearest one that way
+function scrMove(id,dx,dy){ const B=scrBtns(id), c=B[SCR[id]]; if(!c) return scrNav(id,dx+dy>0?1:-1); const R=B.map(b=>{ const r=b.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2,l:r.left,r:r.right}; }), a=R[SCR[id]]; let bi=-1, bd=1e9;
+  R.forEach((r,i)=>{ if(i===SCR[id]) return; const ox=r.x-a.x, oy=r.y-a.y; if(dx){ if(Math.abs(oy)>8||ox*dx<=0) return; const d=Math.abs(ox); if(d<bd){ bd=d; bi=i; } } else { if(oy*dy<=8) return; const d=Math.abs(oy)*10+Math.max(0,r.l-a.x,a.x-r.r)+Math.abs(r.l-a.l)*.01; if(d<bd){ bd=d; bi=i; } } });
+  if(bi<0){ if(dx) return; bi=dy>0?0:B.length-1; } SCR[id]=bi; scrHL(id); blip(700,.03,'sine',.05); }
 function scrPick(id){ const B=scrBtns(id), b=B[SCR[id]]||B[0]; if(b) b.click(); }
 function scrStick(id,ly){ SCR.navT-=1/60; if(Math.abs(ly)>.55){ if(SCR.navT<=0){ scrNav(id,ly>0?1:-1); SCR.navT=.22; } } else SCR.navT=0; }
 for(const id of ['start','pause']) $(id).addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns(id).indexOf(b); if(i>=0&&i!==SCR[id]){ SCR[id]=i; scrHL(id); } });
@@ -380,8 +393,9 @@ function titleReady(){ const has=SV.list.some(Boolean);
   let k=null; if(SV.boot&&/^load:\d+$/.test(SV.boot)&&SV.list[+SV.boot.slice(5)]) k=+SV.boot.slice(5);
   if(k==null) k=svNewest(); SV.cont=k;
   $('play').textContent=has?'Continue':'Hit the streets'; $('newgame').hidden=!has; $('loadgame').hidden=!has;
-  const ci=$('contInfo'); ci.hidden=!has; if(has){ const S=SV.list[k]; ci.textContent='Continue: '+svName(k)+' · '+svProg(S)+' · '+(S.where||'Toronto')+' · '+money(+S.cash||0); }
-  if(ONL.on){ $('play').textContent='Play online'; $('newgame').hidden=$('loadgame').hidden=ci.hidden=true; } // (the story's buttons would mix up the two characters)
+  $('stSaves').hidden=$('newgame').hidden; $('intro').hidden=has||ONL.on;
+  const ci=$('contInfo'); ci.hidden=!has; if(has){ const S=SV.list[k]; ci.textContent=svName(k)+' · '+svProg(S)+' · '+(S.where||'Toronto')+' · '+money(+S.cash||0); }
+  if(ONL.on){ $('play').textContent='Play online'; $('newgame').hidden=$('loadgame').hidden=$('stSaves').hidden=ci.hidden=true; } // (the story's buttons would mix up the two characters)
   SCR.start=has&&SV.boot==='new'?1:0; scrHL('start'); }
 function titleContinue(){ if(state!=='start'||$('play').disabled) return; if(!ONL.on&&SV.cont!=null&&SV.list[SV.cont]) applySave(SV.list[SV.cont]); startGame(); }
 
@@ -430,8 +444,8 @@ mod({ update(dt){ SV.play+=dt; // play time, and the autosave after a mission pa
 
 // ================= display: fullscreen and screen edges =================
 // Screen edges pull the HUD, menus, map and phone in from the sides (like a console's "adjust screen area"), for TVs and
-// windows that cut the edges off. They're saved with the other settings. Open from Display on the title or pause screen.
-const DSP={from:'start',sel:0,navT:0,cal:false,old:[0,0]};
+// windows that cut the edges off. They're saved with the other settings. Both are in Settings → Screen (37-settings-menus.js).
+const DSP={navT:0,cal:false,old:[0,0]};
 function applyEdges(){ const r=document.documentElement.style; r.setProperty('--sx',(+SETT.sx||0)+'vw'); r.setProperty('--sy',(+SETT.sy||0)+'vh'); }
 applyEdges();
 const edgesLabel=()=>(+SETT.sx||+SETT.sy)?`in ${+SETT.sx||0}% from the sides · ${+SETT.sy||0}% from top and bottom`:'Full screen (no gap)';
@@ -440,31 +454,14 @@ function fsOn(){ return !!(document.fullscreenElement||document.webkitFullscreen
 function fsToggle(){ try{
     if(fsOn()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); return ''; }
     const el=document.documentElement, f=el.requestFullscreen||el.webkitRequestFullscreen; if(!f) return 'This browser has no fullscreen button. Press F11 instead.';
-    const pr=f.call(el); if(pr&&pr.then) pr.then(()=>{ if(state==='disp') dpMsg(escLockable()?'Fullscreen on. To leave it, hold Esc for 2 seconds. A quick tap only closes menus.':'Fullscreen on. Esc leaves it in this browser (Chrome and Edge let you hold Esc instead).'); },()=>dpMsg(FSNO,true));
-    setTimeout(()=>{ if(!fsOn()&&state==='disp') dpMsg(FSNO,true); },1500); // some embedded browsers just ignore the request
+    const pr=f.call(el); if(pr&&pr.then) pr.then(()=>{ if(state==='set') setMsg(escLockable()?'Fullscreen on. To leave it, hold Esc for 2 seconds. A quick tap only closes menus.':'Fullscreen on. Esc leaves it in this browser (Chrome and Edge let you hold Esc instead).'); },()=>setMsg(FSNO,true));
+    setTimeout(()=>{ if(!fsOn()&&state==='set') setMsg(FSNO,true); },1500); // some embedded browsers just ignore the request
     return ''; }catch(e){ return FSNO; } }
 // In fullscreen, Chrome and Edge can "lock" the Esc key: a tap goes to the game (closing menus, pausing), and leaving
 // fullscreen takes holding Esc down (the browser shows its own "Press and hold Esc" notice). Other browsers ignore this.
 const escLockable=()=>!!(navigator.keyboard&&navigator.keyboard.lock);
 function escLock(on){ if(!escLockable()) return; try{ if(on){ const p=navigator.keyboard.lock(['Escape']); if(p&&p.catch) p.catch(()=>{}); } else navigator.keyboard.unlock(); }catch(e){} }
-document.addEventListener('fullscreenchange',()=>{ escLock(fsOn()); if(state==='disp') dpRender(); });
-const DPI=[
-  {t:'Fullscreen',v:()=>fsOn()?'On':'Off',f(){ return fsToggle(); }},
-  {t:'Adjust screen edges',v:()=>(+SETT.sx||+SETT.sy)?(+SETT.sx||0)+'% · '+(+SETT.sy||0)+'%':'Full',f(){ openCal(); return null; }},
-  {t:'Reset screen edges',f(){ SETT.sx=0; SETT.sy=0; applyEdges(); saveSett(); return 'Screen edges reset: the game uses the whole screen again.'; }}];
-function dpMsg(t,bad){ const m=$('dpMsg'); m.textContent=t||''; m.classList.toggle('svbad',!!bad); }
-function openDisp(from){ if(state!==from) return; DSP.from=from; DSP.sel=0; state='disp'; $(from).hidden=true; $('dispm').hidden=false;
-  $('dpH').textContent=inputMode==='pad'?'D-pad to pick, A to choose, B to go back.':'Arrow keys to pick, Enter to choose, Esc to go back. Or just click.';
-  dpMsg(''); dpRender(); }
-function dpRender(){ const L=$('dpL'); L.innerHTML='';
-  DPI.forEach((it,i)=>{ const b=document.createElement('button'); b.className='dv'+(i===DSP.sel?' sel':''); b.tabIndex=-1; b.dataset.i=i;
-    const sp=document.createElement('span'); sp.textContent=it.t; const v=it.v?it.v():''; const rt=document.createElement('b'); rt.textContent=v; if(v==='On') rt.className='on'; else if(v==='Off') rt.className='no';
-    b.append(sp,rt); L.appendChild(b); }); }
-function dpNav(d){ DSP.sel=(DSP.sel+d+DPI.length)%DPI.length; [...$('dpL').children].forEach((b,i)=>b.classList.toggle('sel',i===DSP.sel)); blip(700,.03,'sine',.05); }
-function dpPick(){ const m=DPI[DSP.sel].f(); if(m!=null) dpMsg(m,m===FSNO||/^This browser/.test(m)); dpRender(); }
-function dpClose(){ if(state!=='disp') return; $('dispm').hidden=true; state=DSP.from; $(DSP.from).hidden=false; scrHL(DSP.from); }
-$('dpL').addEventListener('click',e=>{ const b=e.target.closest('.dv'); if(!b) return; DSP.sel=+b.dataset.i; dpPick(); });
-$('dpL').addEventListener('mousemove',e=>{ const b=e.target.closest('.dv'); if(b&&+b.dataset.i!==DSP.sel){ DSP.sel=+b.dataset.i; dpNav(0); } });
+document.addEventListener('fullscreenchange',()=>{ escLock(fsOn()); if(state==='set') setRender(); });
 // the screen-edge check: gold corners mark where the game's edges are; move them until all four are on screen
 function openCal(){ DSP.cal=true; DSP.old=[+SETT.sx||0,+SETT.sy||0]; $('safem').hidden=false; calText(); }
 function calText(){ const pad=inputMode==='pad';
@@ -472,25 +469,16 @@ function calText(){ const pad=inputMode==='pad';
     (pad?'D-pad ◀ narrower · ▶ wider · ▼ shorter · ▲ taller<br>A done · B cancel · Y reset':'Arrow keys ◀ narrower · ▶ wider · ▼ shorter · ▲ taller<br>Enter done · Esc cancel · R reset')+
     '<br><span style="opacity:.7">Now: '+edgesLabel()+'</span><br><button data-a="l">◀</button><button data-a="r">▶</button><button data-a="d">▼</button><button data-a="u">▲</button><button data-a="ok">Done</button><button data-a="no">Cancel</button>'; }
 function calAdj(dx,dy){ SETT.sx=clamp(Math.round(((+SETT.sx||0)+dx)*2)/2,0,15); SETT.sy=clamp(Math.round(((+SETT.sy||0)+dy)*2)/2,0,15); applyEdges(); calText(); blip(700,.03,'sine',.05); }
-function calDone(keep){ if(keep) saveSett(); else { SETT.sx=DSP.old[0]; SETT.sy=DSP.old[1]; applyEdges(); } DSP.cal=false; $('safem').hidden=true; dpMsg(keep?'Screen edges saved.':''); dpRender(); }
+function calDone(keep){ if(keep) saveSett(); else { SETT.sx=DSP.old[0]; SETT.sy=DSP.old[1]; applyEdges(); } DSP.cal=false; $('safem').hidden=true; setRender(); setMsg(keep?'Screen edges saved.':''); }
 function calReset(){ SETT.sx=0; SETT.sy=0; applyEdges(); calText(); }
 $('sfT').addEventListener('click',e=>{ const a=e.target.closest('button')?.dataset.a; if(!a) return;
   if(a==='l') calAdj(.5,0); else if(a==='r') calAdj(-.5,0); else if(a==='d') calAdj(0,.5); else if(a==='u') calAdj(0,-.5); else calDone(a==='ok'); });
-function dpKey(e){ const c=e.code;
-  if(DSP.cal){ if(c==='ArrowLeft') calAdj(.5,0); else if(c==='ArrowRight') calAdj(-.5,0); else if(c==='ArrowDown') calAdj(0,.5); else if(c==='ArrowUp') calAdj(0,-.5);
-    else if(c==='Enter'||c==='NumpadEnter'||c==='Space') calDone(true); else if(c==='Escape'||c==='Backspace') calDone(false); else if(c==='KeyR') calReset(); return; }
-  if(e.repeat) return;
-  if(c==='ArrowUp'||c==='KeyW') dpNav(-1); else if(c==='ArrowDown'||c==='KeyS') dpNav(1);
-  else if(c==='Enter'||c==='NumpadEnter'||c==='Space'||c==='KeyE') dpPick(); else if(c==='Escape'||c==='Backspace'||c==='KeyP') dpClose(); }
-function dpPad(edge,lx,ly){
-  if(DSP.cal){ if(edge(14)) calAdj(.5,0); if(edge(15)) calAdj(-.5,0); if(edge(13)) calAdj(0,.5); if(edge(12)) calAdj(0,-.5);
+function calKey(c){ if(c==='ArrowLeft') calAdj(.5,0); else if(c==='ArrowRight') calAdj(-.5,0); else if(c==='ArrowDown') calAdj(0,.5); else if(c==='ArrowUp') calAdj(0,-.5);
+    else if(c==='Enter'||c==='NumpadEnter'||c==='Space') calDone(true); else if(c==='Escape'||c==='Backspace') calDone(false); else if(c==='KeyR') calReset(); }
+function calPad(edge,lx,ly){ if(edge(14)) calAdj(.5,0); if(edge(15)) calAdj(-.5,0); if(edge(13)) calAdj(0,.5); if(edge(12)) calAdj(0,-.5);
     DSP.navT-=1/60; const ax=Math.abs(lx)>.55?Math.sign(lx):0, ay=Math.abs(ly)>.55?Math.sign(ly):0; // hold the stick to keep moving
     if(ax||ay){ if(DSP.navT<=0){ calAdj(-ax*.5,ay*.5); DSP.navT=.12; } } else DSP.navT=0;
-    if(edge(0)) calDone(true); else if(edge(1)) calDone(false); else if(edge(3)) calReset(); return; }
-  if(edge(12)) dpNav(-1); if(edge(13)) dpNav(1); if(edge(0)) dpPick(); else if(edge(1)||edge(9)) dpClose();
-  DSP.navT-=1/60; if(Math.abs(ly)>.55){ if(DSP.navT<=0){ dpNav(ly>0?1:-1); DSP.navT=.2; } } else DSP.navT=0; }
-$('dispbtn').addEventListener('click',()=>openDisp('pause'));
-$('dispbtn1').addEventListener('click',()=>openDisp('start'));
+    if(edge(0)) calDone(true); else if(edge(1)) calDone(false); else if(edge(3)) calReset(); }
 
 // ================= online saves: sign in with an email code; cloud.js (window.HSCloud) talks to Appwrite =================
 // Signed in, every save also goes to the player's account, and signing in on another computer brings the slots along
@@ -506,7 +494,7 @@ function acRender(){ const C=HSC(), u=C&&C.user(); const s=ACT.step=u?'in':ACT.s
   $('acAlt').hidden=s==='email'; $('acAlt').textContent=s==='in'?'Sign out':'Use a different email';
   $('acGo').disabled=ACT.busy; scrHL('acctm'); }
 function acTitle(){ const C=HSC(), u=C&&C.user(); $('acctbtn').textContent=u?'Online saves':'Sign in';
-  $('acctInfo').textContent=u?'Signed in as '+u.email+' · your saves are online':'Sign in with your email to keep your saves online and play on any computer.'; }
+  MTIP.acctbtn=u?'Signed in as '+u.email+'. Your saves are online.':'Sign in with your email to keep your saves online and play on any computer.'; menuTip('start'); }
 function openAcct(from){ if(state!==from) return; ACT.from=from; state='acct'; $(from).hidden=true; $('acctm').hidden=false; SCR.acctm=0; acMsg(''); acRender();
   if(!HSC()) acMsg("Online saves aren't available here. They work on the Heat Six website: thereal2025.github.io/heat-six",true);
   const f=ACT.step==='code'?$('acCode'):$('acEmail'); if(!f.hidden) setTimeout(()=>f.focus(),50); }
@@ -537,7 +525,7 @@ $('acAlt').addEventListener('click',async()=>{ const C=HSC(); if(ACT.busy||!C) r
   if(ACT.step==='in'){ ACT.busy=true; acRender(); await C.signOut(); ACT.busy=false; ACT.step='email'; acRender(); acTitle(); acMsg('Signed out. Your saves are still on this computer too.'); }
   else { ACT.step='email'; acMsg(''); acRender(); setTimeout(()=>$('acEmail').focus(),50); } });
 $('acctbtn').addEventListener('click',()=>openAcct('start'));
-$('ctrlbtn').addEventListener('click',()=>openBinds('start')); $('ctrlbtn2').addEventListener('click',()=>openBinds('pause')); // the Controls screen: see every control and change it
+
 $('acctm').addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns('acctm').indexOf(b); if(i>=0&&i!==SCR.acctm){ SCR.acctm=i; scrHL('acctm'); } });
 function acPad(edge){ if(edge(12)||edge(14)) scrNav('acctm',-1); else if(edge(13)||edge(15)) scrNav('acctm',1); else if(edge(0)) scrPick('acctm'); else if(edge(1)) acClose(); }
 // (still signed in from last time? 19-online-life.js checks, then brings the story saves and the online character up to date)

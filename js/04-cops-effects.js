@@ -10,10 +10,10 @@ function spawnOfficer(x,z,h,car,kind){
   let o=officers.find(q=>!q.active&&!!q.thug===thug);
   if(!o){ if(officers.length>=20) return null;
     let pr;
-    if(thug){ pr=makePerson('#151515','#1d1d1d',pick(SKINS)); scene.add(pr.g);
+    if(thug){ pr=makePerson('#151515','#1d1d1d',pick(SKINS),{thug:true,male:true,wear:'jacket',shades:true}); scene.add(pr.g);
       const sh=new THREE.Mesh(new THREE.BoxGeometry(.38,.07,.06),lam('#050505')); sh.position.set(0,1.86,.2); pr.g.add(sh);
       const gun=makeGun('smg'); gun.position.set(0,-.72,.02); pr.AR.add(gun); }
-    else { pr=makePerson('#1d2c4f','#151923',pick(SKINS)); scene.add(pr.g);
+    else { pr=makePerson('#1d2c4f','#151923',pick(SKINS),{cop:true}); scene.add(pr.g);
       const cap=new THREE.Mesh(new THREE.BoxGeometry(.48,.14,.5),lam('#16213b')); cap.position.set(0,2.0,.04); pr.g.add(cap);
       const gun=makeGun('pistol'); gun.position.set(0,-.72,.02); pr.AR.add(gun); }
     o=Object.assign(pr,{active:false,thug}); officers.push(o); }

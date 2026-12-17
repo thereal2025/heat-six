@@ -1,7 +1,7 @@
 // Heat Six · Shops: buildings, counters, robberies, clubs, the garage; ambulances and fire trucks.
 // ================= shop buildings =================
 MAT.inner=new THREE.MeshLambertMaterial({vertexColors:true});                                      // interiors: lit from inside at night
-MAT.sglass=new THREE.MeshLambertMaterial({color:'#bcdbe8',transparent:true,opacity:.28,depthWrite:false});
+MAT.sglass=new THREE.MeshLambertMaterial({color:'#bcdbe8',transparent:true,opacity:.28,depthWrite:false}); MAT.sglass.userData.surf='glassy'; MAT.innerF=MAT.inner; MAT.sglassF=MAT.sglass;
 const SIGNR=Math.ceil(SHOPS.length/2), signCan=document.createElement('canvas'); signCan.width=1024; signCan.height=SIGNR*128; // two signs a row
 const signTex=new THREE.CanvasTexture(signCan); signTex.anisotropy=MAXANI;
 MAT.signs=new THREE.MeshLambertMaterial({map:signTex,emissiveMap:signTex,emissive:0x000000});
@@ -82,7 +82,7 @@ function lbox(S,u0,u1,v0,v1,y0,y1,mat,col,coll){
   return coll?addCollider(x0,x1,z0,z1,coll===true?y1:coll):null;
 }
 function ceil(S,y,col){ const A=toW(S,-S.W/2,0), B=toW(S,S.W/2,S.D), x0=Math.min(A[0],B[0]), x1=Math.max(A[0],B[0]), z0=Math.min(A[1],B[1]), z1=Math.max(A[1],B[1]);
-  const b=batchFor((x0+x1)/2,(z0+z1)/2,'inner'); TC.set(col); tri(b,x0,y,z0,x1,y,z1,x0,y,z1,TC); tri(b,x0,y,z0,x1,y,z0,x1,y,z1,TC); } // facing down
+  const b=batchFor((x0+x1)/2,(z0+z1)/2,'innerF'); TC.set(col); tri(b,x0,y,z0,x1,y,z1,x0,y,z1,TC); tri(b,x0,y,z0,x1,y,z0,x1,y,z1,TC); } // facing down
 function signQuad(S,slot,u0,u1,y0,y1,v){ // a sign on the shop front, from the atlas
   const b=batchFor(S.fx,S.fz,'signs'), P0=toW(S,u0,v), P1=toW(S,u1,v), n=S.n, col=TC.set('#ffffff');
   const cu=slot%2*.5, rv=1-(slot>>1)/SIGNR, U0=cu+.01, U1=cu+.49, V1=rv-.04/SIGNR, V0=rv-.96/SIGNR;
@@ -109,15 +109,17 @@ function buildShop(S,slot){
       S.walls.push(addCollider(...(()=>{ const A=toW(S,u0,0),B=toW(S,u1,T); return [Math.min(A[0],B[0]),Math.max(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[1],B[1])]; })(),H)); }
     lbox(S,s<0?-dw-.15:dw,s<0?-dw:dw+.15,-.05,T+.05,0,dh,'plain','#222'); } // door frame
   lbox(S,-dw,dw,0,T,dh,H,'plain',K.wall); lbox(S,-hw,hw,0,D,H,H+.3,'roof','#5e5b58');
-  if(!gar){ const A=toW(S,-hw,0), B=toW(S,hw,D); TC.set(pick(S.k==='club'||S.k==='bar'?['#2a2a2e','#3b2f2f','#4b3b47']:BRICK.concat(CONC))); TC2.set(pick(ROOFC)); wallsBox(S.x,S.z,Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),H+.3,rnd(4.5,9),'res',TC,'roof',TC2); } // flats upstairs, like every main street in town lbox(S,-hw-.1,hw+.1,-.15,0,H-.05,H+.35,'plain',K.trim);
+  if(!gar){ const A=toW(S,-hw,0), B=toW(S,hw,D), RM=Math.random; { let a=(Math.round(S.x)*7919+Math.round(S.z)*104729)|0; Math.random=()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; } TC.set(pick(S.k==='club'||S.k==='bar'?['#2a2a2e','#3b2f2f','#4b3b47']:BRICK.concat(CONC))); TC2.set(pick(ROOFC)); wallsBox(S.x,S.z,Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),H+.3,rnd(4.5,9),'res',TC,'roof',TC2); Math.random=RM; } // flats upstairs, like every main street (the same ones every visit)
+  lbox(S,-hw-.1,hw+.1,-.15,0,H-.05,H+.35,'plain',K.trim);
   // inside: floor, lined walls, ceiling
-  lbox(S,-hw+T,hw-T,T,D-T,0,.03,'inner',K.floor); ceil(S,H-.02,K.lin);
-  lbox(S,-hw+T,-hw+T+.02,T,D-T,0,H,'inner',K.lin); lbox(S,hw-T-.02,hw-T,T,D-T,0,H,'inner',K.lin); lbox(S,-hw+T,hw-T,D-T-.02,D-T,0,H,'inner',K.lin);
-  lbox(S,-hw+T,-dw,T,T+.02,.9,H,'inner',K.lin); lbox(S,dw,hw-T,T,T+.02,.9,H,'inner',K.lin);
+  // (everything in here is the Classic look: materials ending in F are hidden when js/39-gfx-inside.js furnishes the place instead)
+  lbox(S,-hw+T,hw-T,T,D-T,0,.03,'innerF',K.floor); ceil(S,H-.02,K.lin);
+  lbox(S,-hw+T,-hw+T+.02,T,D-T,0,H,'innerF',K.lin); lbox(S,hw-T-.02,hw-T,T,D-T,0,H,'innerF',K.lin); lbox(S,-hw+T,hw-T,D-T-.02,D-T,0,H,'innerF',K.lin);
+  for(const [a,b] of [[-hw+T,-dw],[dw,hw-T]]) if(gar) lbox(S,a,b,T,T+.02,.9,H,'innerF',K.lin); else lbox(S,a,b,T,T+.02,.9,H,'innerF',K.lin);
   signQuad(S,slot,-hw+.5,hw-.5,gar?4.85:3.32,H-.1,-.03);
-  if(!gar&&S.k!=='gun'){ lbox(S,-hw+.4,hw-.4,-1.6,-.05,2.75,2.95,'plain',K.trim); // awning
+  if(!gar&&S.k!=='gun'){ lbox(S,-hw+.4,hw-.4,-1.6,-.05,2.75,2.95,'awnF',K.trim); AWNL.push([S.fx,S.fz,2*hw-.8,S.n,K.trim,2.75,1]); // awning
     const A=toW(S,-hw+.4,-1.6), B=toW(S,hw-.4,-.05); AWN.push({minx:Math.min(A[0],B[0]),maxx:Math.max(A[0],B[0]),minz:Math.min(A[1],B[1]),maxz:Math.max(A[1],B[1]),y0:2.75,y1:2.95}); }
-  const box=(u0,u1,v0,v1,y0,y1,col,mat,coll)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'inner',col,coll);
+  const box=(u0,u1,v0,v1,y0,y1,col,mat,coll)=>lbox(S,u0,u1,v0,v1,y0,y1,mat==='neon'?'neonF':mat||'innerF',col,coll);
   const table=(u,v,cloth)=>{ box(u-.55,u+.55,v-.55,v+.55,.72,.78,cloth||'#6b4a2f',null,.8); box(u-.06,u+.06,v-.06,v+.06,0,.72,'#333');
     for(const [du,dv] of [[-.9,0],[.9,0]]) box(u+du-.2,u+du+.2,v+dv-.2,v+dv+.2,0,.46,'#4a3a2c'); };
   const g=S.k;
@@ -158,8 +160,8 @@ function buildShop(S,slot){
     for(const u of [-4,0,4]) box(u-.3,u+.3,2,D-2,H-.3,H-.25,'#fff6dd','neon');
   }
   // people: the clerk (or bartender), a bouncer at clubs
-  if(S.cl){ const p=makePerson(K.shirt,'#2b3440',pick(SKINS)); const w=toW(S,S.cl[0],S.cl[1]); p.g.position.set(w[0],0,w[1]); p.g.rotation.y=S.h; p.g.visible=false; scene.add(p.g); S.clerk=p; personCol(p,w); }
-  if(g==='club'){ const b=makePerson('#0d0d0d','#141414',pick(SKINS)), w=toW(S,dw+.9,-.9); b.g.position.set(w[0],0,w[1]); b.g.rotation.y=S.h; b.g.scale.setScalar(1.12); b.g.visible=false; scene.add(b.g); S.bouncer=b; personCol(b,w);
+  if(S.cl){ const p=makePerson(K.shirt,'#2b3440',pick(SKINS),{wear:'tee',apron:g==='bar'||g==='club'?null:'#22262d',legs:'long'}); p.staff=true; const w=toW(S,S.cl[0],S.cl[1]); p.g.position.set(w[0],0,w[1]); p.g.rotation.y=S.h; p.g.visible=false; scene.add(p.g); S.clerk=p; personCol(p,w); }
+  if(g==='club'){ const b=makePerson('#0d0d0d','#141414',pick(SKINS),{male:true,wear:'suit',shades:true,bulk:1.14,hair:['#101010','bald']}), w=toW(S,dw+.9,-.9); b.g.position.set(w[0],0,w[1]); b.g.rotation.y=S.h; b.g.scale.setScalar(1.12); b.g.visible=false; scene.add(b.g); S.bouncer=b; personCol(b,w);
     const A=toW(S,-dw,0), B=toW(S,dw,T); S.gate=addCollider(Math.min(A[0],B[0]),Math.max(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[1],B[1]),H);
     facadeSign(...toW(S,-hw+.2,-.02),3.6,.3,S.f,K.trim); }
   if(g==='bar'||g==='club'){ S.crowd=[]; const n=g==='club'?6:3; for(let k=0;k<n;k++){ const p=makePerson(pick(SHIRTS),pick(PANTS),pick(SKINS)); const w=g==='club'?toW(S,-dw-1.2-k*.9,-1.6-(k%2)*.3):toW(S,dw+1.5+k*1.1,-1.4); p.g.position.set(w[0],0,w[1]); p.g.rotation.y=g==='club'?S.h+Math.PI/2:S.h+rnd(-1,1); p.g.visible=false; scene.add(p.g); p.ph=Math.random()*6; S.crowd.push(p); personCol(p,w); } }

@@ -49,7 +49,7 @@ const RADIO = [
 ];
 
 // ================= renderer & scene =================
-const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+const renderer = new THREE.WebGLRenderer({antialias:GFX.aa>0||GFX.light===0, powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -57,7 +57,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('game').appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.3, 2800);
-addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); });
+addEventListener('resize', () => { gfxResize(); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); });
 
 function canvasTex(w,h,draw,repeat){
   const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h);
@@ -96,7 +96,7 @@ const MAT={
   roof:new THREE.MeshLambertMaterial({vertexColors:true}),
   plain:new THREE.MeshLambertMaterial({vertexColors:true}),
   neon:new THREE.MeshBasicMaterial({vertexColors:true})            // signs and string lights: brighter at night
-};
+}; MAT.neonF=MAT.neon; MAT.awnF=MAT.plain;
 const TW={glass:[51.2,57.6],res:[48,48]}; // world size of one texture repeat (16 windows each way)
 
 // ================= colliders =================
@@ -152,13 +152,18 @@ R(-560,-560,1200,816,'#bdb7ad');
 // ================= batched geometry =================
 // Walls, roofs and props are merged per 160 m chunk and per material: the whole city is a couple of hundred draw calls.
 const BATCH=new Map();
-function batchFor(x,z,mat){ const k=Math.floor(x/160)+','+Math.floor(z/160)+'|'+mat; let b=BATCH.get(k); if(!b){ b={mat,p:[],n:[],u:[],c:[]}; BATCH.set(k,b); } return b; }
+function batchFor(x,z,mat){ const k=Math.floor(x/160)+','+Math.floor(z/160)+'|'+mat; let b=BATCH.get(k); if(!b){ b={mat,p:[],n:[],u:[],c:[]}; if(mat==='glass'||mat==='res'){ b.f=[]; b.s=[]; } BATCH.set(k,b); } return b; }
 const TC=new THREE.Color(), TC2=new THREE.Color();
 function quad(b,ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,u0,v0,u1,v1,col){
   b.p.push(ax,ay,az,bx,by,bz,cx,cy,cz, ax,ay,az,cx,cy,cz,dx,dy,dz);
   for(let k=0;k<6;k++){ b.n.push(nx,ny,nz); b.c.push(col.r,col.g,col.b); }
   b.u.push(u0,v0,u1,v0,u1,v1, u0,v0,u1,v1,u0,v1);
 }
+// for the new look: which window of the wall a point is in (a whole number of windows and floors per wall), the wall's own number, window size, and whether it stands on the ground
+function facade(b,w,h,y0,sd){ const gl=b.mat==='glass', n=Math.max(1,Math.round(w/(gl?1.6:3))), m=Math.max(1,Math.round(h/(gl?3.6:3.1)));
+  b.f.push(0,0,n,m, n,0,n,m, n,m,n,m, 0,0,n,m, n,m,n,m, 0,m,n,m); for(let k=0;k<6;k++) b.s.push(sd,w/n,h/m,y0<1?1:0); }
+const OLDF=[], SIGNL=[], AWNL=[]; // plain signs, awnings and window linings that the new look swaps for better ones
+const WALLS=[], GABLES=[]; // every walled box and pitched roof in the city, for the extra detail in 34-gfx-city.js
 function tri(b,ax,ay,az,bx,by,bz,cx,cy,cz,col){ // flat-shaded triangle, normal from the winding
   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az; let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx; const l=Math.hypot(nx,ny,nz)||1; nx/=l; ny/=l; nz/=l;
   b.p.push(ax,ay,az,bx,by,bz,cx,cy,cz); for(let k=0;k<3;k++){ b.n.push(nx,ny,nz); b.c.push(col.r,col.g,col.b); b.u.push(0,0); }
@@ -169,7 +174,9 @@ function wallsBox(x,z,w,d,y0,h,mat,col,topMat,topCol){
   for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){
     const tx=nz, tz=-nx, ht=nx?hd:hw, fx=x+nx*hw, fz=z+nz*hd, ax=fx-tx*ht, az=fz-tz*ht, bx=fx+tx*ht, bz=fz+tz*ht;
     quad(b, ax,y0,az, bx,y0,bz, bx,y1,bz, ax,y1,az, nx,0,nz, uo,vo, uo+2*ht/t[0], vo+sv, col);
+    if(b.f) facade(b,2*ht,h,y0,Math.abs(Math.sin(x*12.9898+z*78.233)*43758.5453)%1);
   }
+  if(b.f) WALLS.push({x,z,w,d,y0,h,mat,c:col.getHex()});
   if(topMat){ const r=batchFor(x,z,topMat); quad(r, x-hw,y1,z+hd, x+hw,y1,z+hd, x+hw,y1,z-hd, x-hw,y1,z-hd, 0,1,0, 0,0,1,1, topCol||col); }
 }
 const RESERVE=[]; // footprints kept clear of generated buildings (shops, station entrances...)
@@ -236,9 +243,9 @@ function addRound(x,z,r,h,see,ri,out){ // a disc (or a ring from ri out to r) as
     for(const ax of [0,1]){ const add=(a0,a1)=>{ const b=ax?addCollider(x+s0,x+s1,z+a0,z+a1,h,see):addCollider(x+a0,x+a1,z+s0,z+s1,h,see); if(out) out.push(b); };
       if(hi>0){ add(hi,ho); add(-ho,-hi); } else add(-ho,ho); } } }
 function pbox(x,y0,z,w,h,d,color,mat,col){ // a plain prop box; col: add a collider of this height
-  TC.set(color); wallsBox(x,z,w,d,y0,h,mat||'plain',TC,mat==='neon'?'neon':'plain',TC); if(col) addCollider(x-w/2,x+w/2,z-d/2,z+d/2,col); }
+  TC.set(color); wallsBox(x,z,w,d,y0,h,mat||'plain',TC,mat==='neon'||mat==='neonF'||mat==='awnF'?mat:'plain',TC); if(col) addCollider(x-w/2,x+w/2,z-d/2,z+d/2,col); }
 function gable(x,z,w,d,y0,rh,color){ // pitched roof along the longer side
-  const b=batchFor(x,z,'roof'); TC.set(color); const hw=w/2, hd=d/2, y1=y0+rh;
+  GABLES.push([x,z,y0]); const b=batchFor(x,z,'roof'); TC.set(color); const hw=w/2, hd=d/2, y1=y0+rh;
   if(w>=d){ tri(b,x-hw,y0,z+hd,x+hw,y0,z+hd,x+hw,y1,z,TC); tri(b,x-hw,y0,z+hd,x+hw,y1,z,x-hw,y1,z,TC); tri(b,x+hw,y0,z-hd,x-hw,y0,z-hd,x-hw,y1,z,TC); tri(b,x+hw,y0,z-hd,x-hw,y1,z,x+hw,y1,z,TC);
     tri(b,x+hw,y0,z+hd,x+hw,y0,z-hd,x+hw,y1,z,TC); tri(b,x-hw,y0,z-hd,x-hw,y0,z+hd,x-hw,y1,z,TC); }
   else { tri(b,x+hw,y0,z+hd,x+hw,y0,z-hd,x,y1,z-hd,TC); tri(b,x+hw,y0,z+hd,x,y1,z-hd,x,y1,z+hd,TC); tri(b,x-hw,y0,z-hd,x-hw,y0,z+hd,x,y1,z+hd,TC); tri(b,x-hw,y0,z-hd,x,y1,z+hd,x,y1,z-hd,TC);
@@ -248,7 +255,8 @@ function flushBatches(){
   for(const b of BATCH.values()){ if(!b.p.length) continue;
     const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3)); geo.setAttribute('normal',new THREE.Float32BufferAttribute(b.n,3));
     geo.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2)); geo.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3)); geo.computeBoundingSphere();
-    const m=new THREE.Mesh(geo,MAT[b.mat]); m.castShadow=b.mat!=='neon'&&b.mat!=='sglass'&&b.mat!=='signs'; m.receiveShadow=b.mat!=='neon'; scene.add(m); }
+    if(b.f&&b.f.length===b.p.length/3*4){ geo.setAttribute('hsF',new THREE.Float32BufferAttribute(b.f,4)); geo.setAttribute('hsS',new THREE.Float32BufferAttribute(b.s,4)); }
+    const m=new THREE.Mesh(geo,MAT[b.mat]); m.castShadow=!/^(neon|sglass|signs)/.test(b.mat); m.receiveShadow=b.mat!=='neon'&&b.mat!=='neonF'; scene.add(m); if(/F$/.test(b.mat)) OLDF.push(m); }
   BATCH.clear();
 }
 

@@ -1,13 +1,21 @@
 // Heat Six · People and vehicles: models, traffic, AI, driving physics, stunt jumps, streetcars and pedestrians.
 // ================= people =================
 const PG = { leg:new THREE.BoxGeometry(.26,.82,.26).translate(0,-.41,0), torso:new THREE.BoxGeometry(.62,.78,.36), head:new THREE.SphereGeometry(.22,10,8), arm:new THREE.BoxGeometry(.18,.74,.18).translate(0,-.37,0) };
-function makePerson(shirt,pants,skin){
+// the body is a little tree: g > legs (with knees and feet) and an upper body > head and arms (with elbows). The plain look only turns the
+// hips and shoulders; 32-gfx-models.js hangs a smooth skin on the same joints. look: who they are (clothes, hair), for that skin
+const PEOPLE=[];
+function makePerson(shirt,pants,skin,look){
   const g=new THREE.Group(), pm=lam(pants), sm=lam(shirt), km=lam(skin);
   const L=new THREE.Mesh(PG.leg,pm), Rr=new THREE.Mesh(PG.leg,pm); L.position.set(-.16,.82,0); Rr.position.set(.16,.82,0);
   const T=new THREE.Mesh(PG.torso,sm); T.position.y=1.21; T.castShadow=true;
   const H=new THREE.Mesh(PG.head,km); H.position.y=1.82; H.castShadow=true;
   const AL=new THREE.Mesh(PG.arm,sm), AR=new THREE.Mesh(PG.arm,sm); AL.position.set(-.41,1.56,0); AR.position.set(.41,1.56,0);
-  g.add(L,Rr,T,H,AL,AR); return {g,L,R:Rr,AL,AR,H};
+  const G=(par,y)=>{ const o=new THREE.Group(); o.position.y=y; par.add(o); return o; }, B={PV:G(g,.97),U:G(g,0)};
+  for(const [m,k] of [[L,'L'],[Rr,'R']]){ B['K'+k]=G(m,-.43); B['F'+k]=G(B['K'+k],-.41); }
+  for(const [m,k] of [[AL,'L'],[AR,'R']]){ B['E'+k]=G(m,-.35); B['H'+k]=G(B['E'+k],.35); m.add=function(...a){ B['H'+k].add(...a); return this; }; } // what a hand holds follows the forearm
+  B.U.add(T,H,AL,AR); g.add(L,Rr);
+  g.add=function(...a){ for(const o of a){ if(o.isMesh&&o.position.y>1.72){ o.position.y-=1.82; H.add(o); } else if(o.isGroup||o.position.y>.9) B.U.add(o); else THREE.Object3D.prototype.add.call(g,o); } return g; }; // hats and glasses go with the head, bags and belts with the chest
+  const p={g,L,R:Rr,AL,AR,H,T,B,dye:[shirt,pants,skin||"#c68642"],look:look||null}; PEOPLE.push(p); return p;
 }
 function animLimbs(p,ph,amp){ const s=Math.sin(ph)*amp; p.L.rotation.x=s; p.R.rotation.x=-s; p.AL.rotation.x=-s*.8; p.AR.rotation.x=s*.8; }
 
@@ -169,8 +177,8 @@ function carMesh(type,color,role){
   const b=new THREE.Mesh(gg.body,body); b.position.y=CLR+s.bh/2; b.castShadow=true; g.add(b);
   const cabM=[GLASSW,GLASSW,NOMAT,NOMAT,GLASSW,s.cargo?NOMAT:GLASSW]; // one material per box face, so each window can break on its own
   const cab=new THREE.Mesh(gg.cab,cabM); cab.position.set(0,CLR+s.bh+s.ch/2,s.cz); g.add(cab);
-  const r=new THREE.Mesh(gg.roof,body); r.position.set(0,CLR+s.bh+s.ch,s.cz); g.add(r);
-  if(gg.cargo){ const cg=new THREE.Mesh(gg.cargo,body); cg.position.set(0,CLR+s.bh+s.ch/2,(s.cz-s.cl/2-s.L/2)/2); cg.castShadow=true; g.add(cg); }
+  const r=new THREE.Mesh(gg.roof,body); r.position.set(0,CLR+s.bh+s.ch,s.cz); g.add(r); let cargo=null;
+  if(gg.cargo){ const cg=cargo=new THREE.Mesh(gg.cargo,body); cg.position.set(0,CLR+s.bh+s.ch/2,(s.cz-s.cl/2-s.L/2)/2); cg.castShadow=true; g.add(cg); }
   // the driver, visible through the glass
   const d=s.drv, dg=new THREE.Group(), up=new THREE.Group(); dg.position.set(d.x,d.hips,d.z); dg.scale.setScalar(d.k); dg.visible=false; dg.add(up); g.add(dg);
   const T=new THREE.Mesh(DG.torso,lam('#888888')), A=new THREE.Mesh(DG.arms,lam('#888888')), H=new THREE.Mesh(DG.head,lam('#c68642')), C=new THREE.Mesh(DG.cap,lam('#16213b'));
@@ -178,7 +186,8 @@ function carMesh(type,color,role){
   const wheels=[];
   for(const sx of [-1,1]) for(const sz of [-1,1]){ const w=new THREE.Mesh(WHEEL,TIRE); w.position.set(sx*(s.w/2-.06),.4*(s.ws||1),sz*s.L*.32); if(s.ws) w.scale.setScalar(s.ws); g.add(w); wheels.push(w); }
   for(const sx of [-1,1]){ const h=new THREE.Mesh(LAMP,HEAD); h.position.set(sx*s.w*.32,CLR+(s.lampY!=null?s.lampY:s.bh*.62),s.L/2+.02); g.add(h); const t=new THREE.Mesh(LAMP,TAIL); t.position.set(sx*s.w*.32,CLR+s.bh*.62,-s.L/2-.02); g.add(t); }
-  if(VX[type]) VX[type](g,s,body,b,color,gg); // the newer rides' own shapes and details
+  const n0=g.children.length; if(VX[type]) VX[type](g,s,body,b,color,gg); // the newer rides' own shapes and details
+  const vx=g.children.slice(n0), lamps=g.children.filter(m=>m.geometry===LAMP);
   let bar=null;
   if(role==='cop'||role==='ems'||role==='fire'){ // stripe and light bar (cops: red/blue · paramedics: red/white · fire: red/white)
     const st=new THREE.Mesh(new THREE.BoxGeometry(s.w+.04,.22,s.L*.8),lam(role==='cop'?'#1f3f8f':role==='ems'?'#c8102e':'#f2f2f2')); st.position.y=CLR+s.bh*.5; g.add(st);
@@ -193,7 +202,7 @@ function carMesh(type,color,role){
     bar={rm,bm,on,off,st};
   }
   const hl=addHeadlights(g,s.L,s.w);
-  return {g,body,bar,color,cabM,wheels,hl,drv:{g:dg,up,T,A,H,C}};
+  return {g,body,bar,color,cabM,wheels,hl,drv:{g:dg,up,T,A,H,C},type,role,hd:{b,cab,r,cargo,vx,lamps}};
 }
 // ---- motorcycles ----
 const BKG={wheel:new THREE.CylinderGeometry(.33,.33,.13,14).rotateZ(Math.PI/2), frame:new THREE.BoxGeometry(.24,.3,1.2), eng:new THREE.BoxGeometry(.34,.32,.46),
@@ -272,7 +281,7 @@ function snapRoad(v){
 const START={x:276,z:148.6,h:Math.PI/2}, CAR0={x:284,z:150.5};
 const POLICE={x:-40,z:-90,h:Math.PI}, HOSP={x:-90,z:-120,h:Math.PI/2};
 const KENS={x:-240,z:-120};
-const dev=makePerson('#d9a227','#2b3440','#6b4423'); scene.add(dev.g); dev.g.rotation.order='YXZ';
+const dev=makePerson('#d9a227','#2b3440','#6b4423',{dev:true,male:true,wear:'hoodie',hair:['#17110e','short'],cap:'#1e1e1e',shoes:'#f1efe9',beard:'#1b130f',stubble:true}); scene.add(dev.g); dev.g.rotation.order='YXZ';
 { const fm=new THREE.MeshBasicMaterial({color:'#15110e'}), eg=new THREE.BoxGeometry(.055,.05,.04); for(const sx of [-.075,.075]){ const e=new THREE.Mesh(eg,fm); e.position.set(sx,1.87,.195); dev.g.add(e); } const mo=new THREE.Mesh(new THREE.BoxGeometry(.1,.022,.04),fm); mo.position.set(0,1.755,.2); dev.g.add(mo); } // a face, so selfies know which way is front
 { const cap=new THREE.Mesh(new THREE.BoxGeometry(.48,.14,.5),lam('#1e1e1e')); cap.position.set(0,2.0,.06); dev.g.add(cap); const brim=new THREE.Mesh(new THREE.BoxGeometry(.46,.05,.25),lam('#1e1e1e')); brim.position.set(0,1.95,.36); dev.g.add(brim); }
 const P={x:START.x,z:START.z,h:START.h,mode:'foot',car:null,hp:100,cash:500,lock:0,koKind:'',respawned:true,punchT:0,hurtT:9,hurtCD:0,ph:0,in:{thr:0,st:0,hb:false}};
@@ -293,7 +302,7 @@ const BAG={where:'car',m:new THREE.Group()};
 const strap=new THREE.Mesh(new THREE.BoxGeometry(.07,.95,.03),lam('#c9b27a')); strap.position.set(0,1.27,.195); strap.rotation.z=.78; strap.visible=false; dev.g.add(strap);
 function bagSync(){
   const m=BAG.m, w=BAG.where; if(w==='anim') return;
-  const car=w==='car'?devCar:(w==='held'&&P.car)?P.car:null, par=w==='locker'?scene:car?car.mesh:dev.g;
+  const car=w==='car'?devCar:(w==='held'&&P.car)?P.car:null, par=w==='locker'?scene:car?car.mesh:dev.B.U;
   if(m.parent!==par){ par.add(m);
     if(!car){ m.position.set(0,1.32,-.37); m.rotation.set(0,0,.12); }        // on Dev's back
     else if(car.s.bike){ m.position.set(0,1.08,-.72); m.rotation.set(0,0,0); } // strapped behind the seat

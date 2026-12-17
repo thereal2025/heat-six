@@ -35,7 +35,7 @@ function netSafe(id){ const rp=NET.rp.get(id); return NET.passive||!!(rp&&rp.s&&
 // ---- other players: a person in their colour, the car they're driving, a name tag ----
 const NETCAP=new THREE.BoxGeometry(.48,.14,.5), NV3=new THREE.Vector3();
 function rpGet(id){ let rp=NET.rp.get(id); if(rp) return rp; const pl=netPl(id); if(!pl) return null;
-  const col=NETPAL[pl.col%8], skin=SKINS[(id*3)%SKINS.length], pr=makePerson(col,'#22262d',skin); pr.g.rotation.order='YXZ'; pr.g.visible=false; scene.add(pr.g);
+  const col=NETPAL[pl.col%8], skin=SKINS[(id*3)%SKINS.length], pr=makePerson(col,'#22262d',skin,{cap:col,wear:'hoodie',shoes:'#f1efe9'}); pr.g.rotation.order='YXZ'; pr.g.visible=false; scene.add(pr.g);
   const cap=new THREE.Mesh(NETCAP,lam(col)); cap.position.set(0,2.0,.04); pr.g.add(cap);
   const guns={}; for(const k of WORDER.slice(1)){ const g=makeGun(k); g.position.set(0,-.72,.02); g.visible=false; pr.AR.add(g); guns[k]=g; }
   const tag=document.createElement('div'); tag.className='ntag'; tag.style.setProperty('--c',col); tag.innerHTML='<b></b><small></small><i><u></u></i>'; tag.hidden=true; $('ntags').appendChild(tag);
@@ -363,28 +363,34 @@ function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
   if(NET.view==='jobs'){
     if(j&&j.ph==='lobby'){ L.push([j.kind==='race'?'Waypoint to the start line':'Waypoint to the arena',netGoJob]); if(j.by===N.me||N.host){ L.push(['Start now',()=>N.toHost({t:'jq',cmd:'now'})]); L.push(['Call it off',()=>N.toHost({t:'jq',cmd:'cancel'})]); } }
     else if(j){ if(j.by===N.me||N.host) L.push(['Call it off',()=>N.toHost({t:'jq',cmd:'cancel'})]); }
-    else { NRACE.forEach((r,i)=>L.push(['Race: '+r.nm,()=>netStartJob('race',i)])); NDM.forEach((a,i)=>L.push(['Deathmatch: '+a.nm,()=>netStartJob('dm',i)])); }
+    else { NRACE.forEach((r,i)=>L.push([r.nm,()=>netStartJob('race',i),'Races'])); NDM.forEach((a,i)=>L.push([a.nm,()=>netStartJob('dm',i),'Deathmatches'])); }
     L.push(['Back',()=>{ NET.view='main'; netRender(); }]); return L; }
   L.push([NET.from==='start'?'Play':'Back to the game',netPlay]);
-  if(ONL.on&&ONL.act){ const A=ONL.act; L.push(['Call off: '+A.nm,()=>{ actAbort('Called off.'); netRender(); }]); }
-  const I=heistInv(); if(I) L.push([`Join ${netName(I.from)}'s crew: ${I.nm}`,()=>netGame(heistJoin)]);
-  L.push(['Heists',()=>netGame(heistMenu)]);
-  L.push(['Car exports',()=>netGame(()=>openMenu({title:'Car exports',sub:'Dockside Exports at the Port Lands. They spot a car, you steal that one and bring it in. Clean ones pay more.',build:exMenu}))]);
-  L.push(['My property',()=>netGame(onlPropMenu)]);
-  L.push([j?(j.ph==='lobby'?'Job starting: '+jobName(j):'Job on: '+jobName(j)):'Races and deathmatches',()=>{ NET.view='jobs'; SCR.netm=0; netRender(); }]);
-  L.push(['Find a player',()=>{ NET.view='meet'; SCR.netm=0; netRender(); }]);
-  L.push(['Copy invite link',netCopy]);
-  L.push(['Passive mode: '+(NET.passive?'On':'Off'),netPassive]);
-  if(!onlSignedIn()&&HSC()) L.push(['Save it to my account',netSignIn]);
-  L.push(['Leave online game',()=>{ N.leave(); ntMsg('You left the online game. Your online character is still here: host or join again, or go back to story mode.'); }]);
-  if(ONL.on) L.push(devBtn());
-  L.push(['Back to story mode',onlExit]);
+  const add=(g,t,f)=>L.push([t,f,g]);
+  if(ONL.on&&ONL.act){ const A=ONL.act; add('Right now','Call off: '+A.nm,()=>{ actAbort('Called off.'); netRender(); }); }
+  const I=heistInv(); if(I) add('Right now',`Join ${netName(I.from)}'s crew: ${I.nm}`,()=>netGame(heistJoin));
+  add('Make money','Heists',()=>netGame(heistMenu));
+  add('Make money','Car exports',()=>netGame(()=>openMenu({title:'Car exports',sub:'Dockside Exports at the Port Lands. They spot a car, you steal that one and bring it in. Clean ones pay more.',build:exMenu})));
+  add('Make money','My property',()=>netGame(onlPropMenu));
+  add('With friends',j?(j.ph==='lobby'?'Job starting: '+jobName(j):'Job on: '+jobName(j)):'Races and deathmatches',()=>{ NET.view='jobs'; SCR.netm=0; netRender(); });
+  add('With friends','Find a player',()=>{ NET.view='meet'; SCR.netm=0; netRender(); });
+  add('With friends','Copy invite link',netCopy);
+  add('With friends','Passive mode: '+(NET.passive?'On':'Off'),netPassive);
+  if(!onlSignedIn()&&HSC()) add('Options','Save it to my account',netSignIn);
+  if(ONL.on){ const d=devBtn(); add('Options',d[0],d[1]); }
+  add('Options','Leave online game',()=>{ N.leave(); ntMsg('You left the online game. Your online character is still here: host or join again, or go back to story mode.'); });
+  add('Options','Back to story mode',onlExit);
   return L; }
+// the first button is the big one; the rest go in rows of two or three, under a small heading when they have one
+function netRows(box,L){ let g=null, Q=[]; const btn=(it,main)=>{ const b=document.createElement('button'); b.className=main?'play main':'play'; b.textContent=it[0]; b.addEventListener('click',it[1]); return b; };
+  const flush=()=>{ if(!Q.length) return; const w=document.createElement('div'); w.className='mgrp'; if(g){ const h=document.createElement('h3'); h.textContent=g; w.appendChild(h); }
+    const n=Q.length<=3&&Q.every(q=>q[0].length<15)?3:2; for(let i=0;i<Q.length;i+=n){ const r=document.createElement('div'); r.className='mrow'; for(const it of Q.slice(i,i+n)) r.appendChild(btn(it)); w.appendChild(r); } box.appendChild(w); Q=[]; };
+  L.forEach((it,i)=>{ if(!i&&NET.view!=='meet'&&!(NET.view==='jobs'&&!NET.job)){ box.appendChild(btn(it,true)); return; } if((it[2]||null)!==g){ flush(); g=it[2]||null; } Q.push(it); }); flush(); }
 // sign in from the Online screen, and come straight back to it
 function netSignIn(){ const from=NET.from; netClose(); ACT.back='net'; if(state===from) openAcct(from); }
 function netGame(fn){ netPlay(); setTimeout(()=>{ if(state==='play') fn(); },80); } // close the Online screen, then open a menu in the game
 function netRender(){ const N=HN(), on=netOn(), box=$('ntB'), L=netBtns(); box.innerHTML='';
-  L.forEach(([t,f],i)=>{ const b=document.createElement('button'); b.className=i?'play alt':'play'; b.textContent=t; b.addEventListener('click',f); box.appendChild(b); });
+  netRows(box,L);
   $('ntNameW').hidden=on||NET.busy||NET.view==='dev'; $('ntCodeW').hidden=on||NET.busy||NET.view==='dev'; $('ntDevW').hidden=NET.view!=='dev';
   const H=$('ntH');
   if(!N) H.textContent='Online play needs the Heat Six website: thereal2025.github.io/heat-six';
@@ -392,7 +398,7 @@ function netRender(){ const N=HN(), on=netOn(), box=$('ntB'), L=netBtns(); box.i
   else if(!on) H.innerHTML=ONL.on?'You\'re playing as your online character. Host a game or join one to play with friends.':'<b>Heat Six Online</b> uses its own character, apart from your story: you start with '+money(3000)+' at rank 1. Heists, businesses, car exports, races and fights with friends. Your story save stays exactly as it is. One of you hosts, the others join with the code.';
   else { const me=netPl(N.me); H.innerHTML=(NET.view==='jobs'?'<b>Online jobs.</b> Anyone can start one. Everybody gets two minutes to get to the start (follow the waypoint), then it begins. Races pay $2,000 / $1,000 / $500; deathmatches pay '+money(NETDM)+' a kill and '+money(NETDMWIN)+' to the winner. With fewer than three players, the prizes are smaller.':NET.view==='meet'?'Set a waypoint to another player. No teleporting: you drive there.':
     `<div class="ncode">${nesc(N.code)}</div>${N.host?'You are hosting. ':''}${N.roster.size} player${N.roster.size===1?'':'s'} · you're <b style="color:${netCol(N.me)}">${NETPN[(me?me.col:0)%8]}</b> to the others.<br>Friends join with this link: <span class="nlink">${nesc(netLink())}</span>`); }
-  $('ntP').innerHTML=on&&NET.view==='main'?netSBHtml():'';
+  $('ntP').innerHTML=on&&NET.view==='main'?netSBHtml():''; $('ntPw').hidden=!$('ntP').innerHTML;
   scrHL('netm'); }
 function openNet(from){ if(state!==from) return; onlPrep(); NET.from=from; NET.view='main'; state='net'; $(from).hidden=true; $('netm').hidden=false; SCR.netm=0;
   $('ntName').value=netMyName(); if(NET.code&&!$('ntCode').value) $('ntCode').value=NET.code; ntMsg(''); netRender();
@@ -444,10 +450,10 @@ function netKey(e){ const a=document.activeElement, typing=a&&(a.id==='ntName'||
   if(typing){ if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); a.blur(); if(a.id==='ntDev') devTry(); else if(a.id==='ntCode'&&a.value.trim()) netJoin(); else netRender(); }
     else if(e.code==='ArrowDown'||e.code==='ArrowUp'||e.code==='Tab'){ e.preventDefault(); a.blur(); netRender(); } return; }
   if(e.repeat) return;
-  if(/^Arrow/.test(e.code)){ e.preventDefault(); scrNav('netm',e.code==='ArrowUp'||e.code==='ArrowLeft'?-1:1); }
+  if(/^Arrow/.test(e.code)){ e.preventDefault(); scrMove('netm',e.code==='ArrowLeft'?-1:e.code==='ArrowRight'?1:0,e.code==='ArrowUp'?-1:e.code==='ArrowDown'?1:0); }
   else if(e.code==='Enter'||e.code==='NumpadEnter'||e.code==='Space'){ e.preventDefault(); scrPick('netm'); }
   else if(e.code==='Backspace'){ e.preventDefault(); netBack(); } }
-function netPad(edge,ly){ scrStick('netm',ly); if(edge(12)||edge(14)) scrNav('netm',-1); else if(edge(13)||edge(15)) scrNav('netm',1); else if(edge(0)) scrPick('netm'); else if(edge(1)||edge(9)) netBack(); }
+function netPad(edge,ly){ scrStick('netm',ly); if(edge(12)) scrMove('netm',0,-1); else if(edge(13)) scrMove('netm',0,1); else if(edge(14)) scrMove('netm',-1,0); else if(edge(15)) scrMove('netm',1,0); else if(edge(0)) scrPick('netm'); else if(edge(1)||edge(9)) netBack(); }
 $('ntCode').addEventListener('input',()=>{ const v=$('ntCode').value.toUpperCase().replace(/[^A-Z0-9]/g,''); if(v!==$('ntCode').value) $('ntCode').value=v; if(!netOn()&&!NET.busy) netRender(); });
 $('netm').addEventListener('mouseover',e=>{ const b=e.target.closest('button.play'); if(!b) return; const i=scrBtns('netm').indexOf(b); if(i>=0&&i!==SCR.netm){ SCR.netm=i; scrHL('netm'); } });
 $('netbtn1').addEventListener('click',()=>openNet('start'));
@@ -463,7 +469,7 @@ $('newgame').addEventListener('click',()=>{ SV.cont=null; startGame(); });
 $('loadgame').addEventListener('click',()=>openSaves('load','start'));
 $('savebtn').addEventListener('click',()=>openSaves('save','pause'));
 $('loadbtn').addEventListener('click',()=>openSaves('load','pause'));
-function startGame(){ if(state!=='start') return; state='play'; $('start').hidden=true; $('hud').hidden=false; initAudio(); camA=P.h; renderer.domElement.focus?.();
+function startGame(){ if(state!=='start') return; state='play'; skyT=0; $('fade').style.opacity=0; $('start').hidden=true; $('hud').hidden=false; initAudio(); camA=P.h; renderer.domElement.focus?.();
   if(SV.loaded){ if(!modAny('skipIntro')) banner('Back Seat','Picking up where you saved. The duffel is in your car on Front St.','gold'); }
   else if(!modAny('skipIntro')) introCut(); }
 

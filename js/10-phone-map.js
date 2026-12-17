@@ -208,7 +208,7 @@ const PHONE_API={
     {id:'custom',name:'Lose the heat: new paint',desc:'Cops look for the car they saw. A respray makes you much harder to spot. Marks the nearest garage.',state:'available',reward:null}].concat(modAny('jobs')||[]); },
   taxiStatus(){ const v=TAXI.v, pp=playerPos(), d=v?hyp(v.pos.x-pp.x,v.pos.z-pp.z):0;
     return {state:TAXI.st,text:TAXI.st==='coming'?'Yellow sedan, roof light on':TAXI.st==='waiting'?'Get in: walk up and press '+(inputMode==='pad'?'Y':'E'):TAXI.st==='riding'?'Sit back.':'',eta:TAXI.st==='coming'?Math.max(5,d/9):null}; },
-  takePhoto(){ try{ renderer.render(scene,camera); return renderer.domElement.toDataURL('image/jpeg',.85); }catch(e){ return null; } },
+  takePhoto(){ try{ gfxRender(); return renderer.domElement.toDataURL('image/jpeg',.85); }catch(e){ return null; } },
   settings(){ return [
     {id:'daylen',label:'Length of a day',type:'choice',value:CLOCK.len,options:[{value:300,label:'5 min'},{value:600,label:'10 min'},{value:1200,label:'20 min'},{value:1800,label:'30 min'},{value:2880,label:'48 min'}]},
     {id:'freeze',label:'Freeze the clock',type:'toggle',value:!!CLOCK.frozen},
@@ -220,14 +220,14 @@ const PHONE_API={
   setSetting(id,v){ if(id==='daylen') CLOCK.len=+v||600; else if(id==='freeze') CLOCK.frozen=!!v; else if(id==='mute') muted=!!v;
     else if(id==='vol'||id==='radio'){ SETT[id]=+v; applyVolume(); saveSett(); }
     else if(id==='voices'){ SETT.voices=!!v; saveSett(); if(!v&&window.HSAudio&&HSAudio.say) try{ HSAudio.say('',{}); }catch(e){} }
-    else if(id==='render'&&RDIST[v]){ SETT.render=v; saveSett(); toast('Render distance: '+RDIST[v].lb,''); } },
+    else if(id==='render'&&RDIST[v]){ if(typeof gfxSet==='function') gfxSet('draw',v); else SETT.render=v; saveSett(); toast('Render distance: '+RDIST[v].lb,''); } },
   sports(){ return spApi(); },                              // LongShot betting app: games, odds, your bets
   placeBet(id,side,stake){ return spBet(id,side,stake); },
   bank(){ return {locked:true,msg:(stAllDone()?'Still verifying a few things. Any day now.':'Online banking unlocks later in the story.')+' Until then, your money lives in your pocket.'}; }
 };
 const SETT=Object.assign({vol:80,radio:70,render:'normal'},(()=>{ try{ return JSON.parse(localStorage.getItem('heatsix-settings')||'{}'); }catch(e){ return {}; } })());
 function saveSett(){ try{ localStorage.setItem('heatsix-settings',JSON.stringify(SETT)); }catch(e){} }
-function applyVolume(){ if(window.HSAudio){ try{ HSAudio.setVolume('master',SETT.vol/100); HSAudio.setVolume('radio',SETT.radio/100); }catch(e){} } }
+function applyVolume(){ if(window.HSAudio){ try{ HSAudio.setVolume('master',SETT.vol/100); HSAudio.setVolume('radio',SETT.radio/100); for(const [k,b] of [['sfx','sfx'],['amb','ambience'],['ui','ui']]) if(SETT[k]!=null) HSAudio.setVolume(b,SETT[k]/100); }catch(e){} } }
 if(window.HSPhone) try{ HSPhone.init(PHONE_API); }catch(e){ console.warn('phone failed to start',e); }
 
 // ================= the full map: pan, zoom, places, a waypoint anywhere =================

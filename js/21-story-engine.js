@@ -63,7 +63,7 @@ function stHead(H,L,k){ // hair, hat and face on a head (k: 1 standing, smaller 
   if(L.cap){ add(SELB,L.cap,0,.18,.02,.48,.14,.5); add(SELB,L.cap,0,.13,.33,.4,.04,.24); } if(L.wrap) add(SELB,L.wrap,0,.13,0,.47,.1,.47);
   if(L.shades) add(SELB,'#050505',0,.045,.2,.38,.08,.06); if(L.glasses){ add(SELB,'#2b2b2b',-.08,.045,.215,.12,.09,.02); add(SELB,'#2b2b2b',.08,.045,.215,.12,.09,.02); } }
 const SELB=new THREE.BoxGeometry(1,1,1);
-function stBody(key){ const L=CAST[key], p=makePerson(L.s,L.p,L.k), add=(col,x,y,z,w,h,d)=>{ const m=new THREE.Mesh(SELB,lam(col)); m.position.set(x,y,z); m.scale.set(w,h,d); p.g.add(m); return m; };
+function stBody(key){ const L=CAST[key], p=makePerson(L.s,L.p,L.k,L), add=(col,x,y,z,w,h,d)=>{ const m=new THREE.Mesh(SELB,lam(col)); m.position.set(x,y,z); m.scale.set(w,h,d); p.g.add(m); return m; };
   stHead(p.H,L,1);
   if(L.apron) add(L.apron,0,1.1,.19,.46,.62,.03); if(L.chain) add(L.chain,0,1.5,.19,.26,.04,.03); if(L.tie) add(L.tie,0,1.32,.19,.08,.46,.03);
   if(L.stripe) for(const s of [-1,1]) add(L.stripe,s*.315,1.21,0,.02,.78,.1); if(L.band) add(L.band,0,1.12,0,.64,.1,.38); if(L.scarf) add(L.scarf,0,1.58,.04,.46,.13,.4);

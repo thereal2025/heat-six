@@ -687,7 +687,7 @@ function lkResetVehicle(v){
 }
 function lkRespawnTick(){
   const pp=playerPos();
-  for(const v of LK_CUST){ if(v.isPlayer){ v.awayT=0; continue; }
+  for(const v of LK_CUST){ if(v.isPlayer||v.busy){ v.awayT=0; continue; } // (busy: it belongs to a mission)
     const atHome=hyp(v.pos.x-v.home.x,v.pos.z-v.home.z)<3, bad=v.wrecked||v.sunk||(v.loop?!v.driver:!atHome);
     if(!bad){ v.awayT=0; continue; } v.awayT+=1;
     if(v.awayT>20&&(v.sunk||hyp(v.pos.x-pp.x,v.pos.z-pp.z)>120)&&hyp(v.home.x-pp.x,v.home.z-pp.z)>40) lkResetVehicle(v); } // a fresh one is waiting at home once the old one is gone or far away

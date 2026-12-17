@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/game.css?v=2026-12-17">
 </head>
 <body>
 <!-- ===== "Closed for repairs" cover for the public site (see the note in the script below) ===== -->
@@ -141,6 +141,7 @@
   <div id="kfeed"></div>
   <div id="jobhud" class="panel" hidden></div>
 </div>
+<div id="fps" hidden></div>
 <div id="hurt"></div>
 <div id="fade"></div>
 <div id="scope" hidden></div>
@@ -148,28 +149,42 @@
 <div id="sub"><b id="subw"></b><span id="subt"></span></div>
 <div id="menu" hidden><div class="mcard panel"><h2 id="menuT"></h2><p id="menuS"></p><div id="menuL"></div><p id="menuH"></p></div></div>
 
-<div class="screen" id="start">
-  <div class="card">
+<div class="screen mn" id="start">
+  <div class="mcol">
     <h1 class="title">Heat<br>Six</h1>
     <p class="tag">Toronto. One duffel bag. Zero good options.</p>
-    <p class="who">You're <b>Dev Okafor</b>, 29. You drive rideshare out of Scarborough and owe money to everyone. Tonight a passenger left a bag of cash in your back seat and never came back for it.</p>
+    <p class="who" id="intro">You're <b>Dev Okafor</b>, 29. You drive rideshare out of Scarborough and owe money to everyone. Tonight a passenger left a bag of cash in your back seat and never came back for it.</p>
+    <div class="mlist">
+      <button class="play main" id="play" disabled>Loading the city…</button>
+      <p class="mnote" id="contInfo" hidden></p>
+      <div class="mrow" id="stSaves"><button class="play" id="newgame" hidden>New game</button><button class="play" id="loadgame" hidden>Load game</button></div>
+      <div class="mrow"><button class="play" id="netbtn1">Play online</button></div>
+      <div class="mrow"><button class="play" id="setbtn1">Settings</button><button class="play" id="acctbtn">Sign in</button></div>
+    </div>
+    <p class="mtip" id="stTip">&nbsp;</p>
     <p class="padst" id="padst">Got an Xbox or Switch Pro controller? Plug it in and press any button.</p>
-    <button class="play" id="play" disabled>Loading the city…</button><button class="play alt" id="newgame" hidden>New game</button><button class="play alt" id="loadgame" hidden>Load game</button><button class="play alt" id="netbtn1">Play online</button><button class="play alt" id="dispbtn1">Display</button><button class="play alt" id="acctbtn">Sign in</button><button class="play alt" id="ctrlbtn">Controls</button>
-    <p class="fine" id="contInfo" hidden></p>
-    <p class="fine" id="netInfo">Online: your own character. Heists, businesses, car exports, races and fights with friends.</p>
-    <p class="fine" id="acctInfo">Sign in with your email to keep your saves online and play on any computer.</p>
-    <p class="fine"><kbd style="font-size:11px">P</kbd> pause · <kbd style="font-size:11px">N</kbd> mute · keyboard, Xbox or Switch Pro controller. Follow the gold line on the map: the GPS takes the fastest legal route. A fan-made concept: every brand and business in this city is a parody.</p>
+    <p class="fine">A fan-made concept. Every brand and business in this city is a parody.</p>
   </div>
 </div>
 
-<div class="screen" id="pause" hidden>
-  <div class="card">
-    <h1 class="title" style="font-size:clamp(60px,10vw,110px)">Paused</h1>
-    <p class="who">Take a breath. The cops will wait. (They won't.) Press <kbd class="pad pad-A">A</kbd> or <kbd class="pad">Menu</kbd> on your controller to jump back in.</p>
-    <button class="play" id="resume">Back to it</button><button class="play alt" id="rstbtn" hidden>Restart mission</button><button class="play alt" id="quitbtn" hidden>Quit mission</button><button class="play alt" id="savebtn">Save game</button><button class="play alt" id="loadbtn">Load game</button><button class="play alt" id="netbtn">Online</button><button class="play alt" id="mapbtn">Map</button><button class="play alt" id="dispbtn">Display</button><button class="play alt" id="ctrlbtn2">Controls</button><button class="play alt" id="devbtn">Dev menu</button><button class="play alt" id="newbtn">New game</button>
-    <div id="netsb" hidden></div>
-    <p class="fine">Pick with the <kbd class="pad">D-pad</kbd> or arrow keys, then <kbd class="pad pad-A">A</kbd> or <kbd style="font-size:11px">Enter</kbd> · Map: <kbd class="pad pad-Y">Y</kbd> or <kbd style="font-size:11px">M</kbd> · Dev menu: <kbd class="pad pad-X">X</kbd> or <kbd style="font-size:11px">`</kbd> · Online: <kbd style="font-size:11px">O</kbd></p>
+<div class="screen mn" id="pause" hidden>
+  <div class="mcol">
+    <h1 class="title">Paused</h1>
+    <div class="mlist">
+      <button class="play main" id="resume">Back to it</button>
+      <div class="mgrp" id="pgMis" hidden><h3>This job</h3><div class="mrow"><button class="play" id="rstbtn" hidden>Restart mission</button><button class="play" id="quitbtn" hidden>Quit mission</button></div></div>
+      <div class="mgrp"><h3>The city</h3><div class="mrow"><button class="play" id="mapbtn">Map</button><button class="play" id="netbtn">Online</button></div></div>
+      <div class="mgrp" id="pgSav"><h3>Your game</h3><div class="mrow"><button class="play" id="savebtn">Save</button><button class="play" id="loadbtn">Load</button><button class="play" id="newbtn">New game</button></div></div>
+      <div class="mgrp"><h3>Options</h3><div class="mrow"><button class="play" id="setbtn">Settings</button><button class="play" id="devbtn">Dev menu</button></div></div>
+    </div>
+    <p class="mtip" id="pzTip">&nbsp;</p>
+    <p class="fine mkeys"><span class="kbo"><kbd>Esc</kbd> back · <kbd>M</kbd> map · <kbd>O</kbd> online · <kbd>`</kbd> dev menu</span><span class="pdo"><kbd class="pad pad-B">B</kbd> back · <kbd class="pad pad-Y">Y</kbd> map · <kbd class="pad pad-X">X</kbd> dev menu</span></p>
   </div>
+  <aside class="pinfo" id="pinfo">
+    <small id="piK">Right now</small><h2 id="piT">Free roam</h2><p id="piO"></p>
+    <dl id="piL"></dl>
+    <div id="netsb" hidden></div>
+  </aside>
 </div>
 
 <div class="screen" id="savem" hidden>
@@ -192,14 +207,7 @@
   </div>
 </div>
 
-<div class="screen" id="dispm" hidden>
-  <div class="card">
-    <h1 class="title" style="font-size:clamp(48px,7vw,80px)">Display</h1>
-    <p class="who" id="dpH"></p>
-    <div class="devl" id="dpL"></div>
-    <p class="fine" id="dpMsg"></p>
-  </div>
-</div>
+<div class="screen" id="setm" hidden></div>
 <div class="screen" id="bindm" hidden>
   <div class="card">
     <h1 class="title" style="font-size:clamp(48px,7vw,80px)">Controls</h1>
@@ -209,17 +217,17 @@
     <p class="fine" id="bdMsg"></p>
   </div>
 </div>
-<div class="screen" id="netm" hidden>
-  <div class="card">
-    <h1 class="title" style="font-size:clamp(48px,7vw,80px)">Online</h1>
+<div class="screen mn" id="netm" hidden>
+  <div class="mcol">
+    <h1 class="title">Online</h1>
     <p class="who" id="ntH"></p>
     <label class="ntl" id="ntNameW"><span>Your name</span><input class="acin" id="ntName" maxlength="16" spellcheck="false" autocomplete="nickname"></label>
     <label class="ntl" id="ntCodeW"><span>Game code</span><input class="acin" id="ntCode" maxlength="6" spellcheck="false" autocomplete="off" placeholder="ABCD"></label>
     <label class="ntl" id="ntDevW" hidden><span>Dev code</span><input class="acin" id="ntDev" type="password" maxlength="32" spellcheck="false" autocomplete="off"></label>
-    <div id="ntB"></div>
-    <p class="fine" id="ntMsg"></p>
-    <div id="ntP"></div>
+    <div id="ntB" class="mlist"></div>
+    <p class="mtip" id="ntMsg"></p>
   </div>
+  <aside class="pinfo" id="ntPw" hidden><small>In this game</small><div id="ntP"></div></aside>
 </div>
 <div id="safem" hidden><div class="sfr"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i></div><div class="sft" id="sfT"></div></div>
 

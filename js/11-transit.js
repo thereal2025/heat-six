@@ -344,9 +344,11 @@ const RIDEM={wall:ttcBasic({map:tunnelTex})};
   for(let x=-7;x<=7;x+=2) for(const sz of [-1,1]) P2.push([tbx(.25,.9,.07,x,-58.75,Z+sz*1.45),'#b8bdc3']);
   for(let x=-4.5;x<=4.5;x+=3) for(const sz of [-1,1]) P2.push([new THREE.CylinderGeometry(.03,.03,2.7,6).translate(x,-58.9,Z+sz*.55),'#f2c230']);
   for(const sz of [-1,1]) P2.push([new THREE.CylinderGeometry(.025,.025,15,6).rotateZ(Math.PI/2).translate(0,-57.75,Z+sz*.55),'#d8dadd']);
+  RIDEG.old=[]; { const a=RIDEG.add; RIDEG.add=function(m){ RIDEG.old.push(m); return a.call(this,m); }; RIDEG.plain=()=>{ delete RIDEG.add; }; } // the plain train car (put away when the detailed one is on)
   RIDEG.add(new THREE.Mesh(ttcGeo(P2),ttcBasic({vertexColors:true})));
   RIDEG.add(new THREE.Mesh(mergeGeos([tbx(14,.04,.3,0,-57.56,Z-.6),tbx(14,.04,.3,0,-57.56,Z+.6)]),ttcBasic({color:'#ffffff'})));
   RIDEG.add(new THREE.Mesh(mergeGeos([tbx(16,.9,.02,0,-58.75,Z-1.47),tbx(16,.9,.02,0,-58.75,Z+1.47)]),new THREE.MeshBasicMaterial({color:'#9fb7c9',transparent:true,opacity:.16,depthWrite:false,fog:false})));
+  RIDEG.plain();
   const sit=(x,sz,shirt,pants,skin)=>{ const p=makePerson(shirt,pants,skin); p.g.position.set(x,-60.55,Z+sz*1.08); p.g.rotation.y=sz<0?0:Math.PI; p.L.rotation.x=p.R.rotation.x=-Math.PI/2; RIDEG.add(p.g); };
   sit(-3,-1,'#3fb5a3','#2b3440','#c68642'); sit(3,-1,'#222','#4a5a7a','#f1c27d'); sit(-2.6,1,'#e85d75','#1d1d1d','#8d5524'); sit(6.2,1,'#f2b134','#3b3b3b','#5c3a21'); sit(6,-1,'#6c7ae0','#6b5a45','#ffdbac');
   const st=makePerson('#ececec','#2b3440','#e0ac69'); st.g.position.set(3,-60.2,Z+.2); st.g.rotation.y=-Math.PI/2; st.AR.rotation.x=-2.6; RIDEG.add(st.g);
@@ -450,7 +452,7 @@ for(let x=-54;x<=54;x+=12) HALL.boxes.push({minx:x-.45,maxx:x+.45,minz:2599.55,m
 for(const x of [-36,-12,12,36]) HALL.boxes.push({minx:x-1.5,maxx:x+1.5,minz:2599.72,maxz:2600.28});
 HALL.boxes.push({minx:-62,maxx:-60,minz:2590,maxz:2610},{minx:60,maxx:62,minz:2590,maxz:2598.8},{minx:60,maxx:62,minz:2601.2,maxz:2610});
 function ttcDown(s,L){ L=L||s.lines[0];
-  ttcRelabel(L,s.idx[L.id]); P.zone='subway'; P.yo=HALL.yP; P.x=-52; P.z=HALL.cz+2.2; P.h=Math.PI/2; // beside the row of columns, so the camera has a clear view camA=P.h; P.aimHit=null; TTC.leaving=false;
+  ttcRelabel(L,s.idx[L.id]); P.zone='subway'; P.yo=HALL.yP; P.x=-52; P.z=HALL.cz+2.2; P.h=Math.PI/2; /* beside the row of columns, so the camera has a clear view */ camA=P.h; P.aimHit=null; TTC.leaving=false;
   HALLG.visible=true; RIDEG.visible=false; TTC.city.x=s.x; TTC.city.z=s.z; ttcHallUpdate(); door();
   toast(s.name+' Station · '+s.lines.map(l=>l.short).join(' & '),''); }
 function ttcLeftUnder(){ const s=(SUBW&&SUBW.s)||(TTC.plat&&TTC.plat.s)||TTC.lastSt; twLeft(); HALLG.visible=false; RIDEG.visible=false; TTC.plat=null; TTC.leaving=false; if(P.zone==='subway'){ P.zone=null; P.yo=null; }

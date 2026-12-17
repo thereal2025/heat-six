@@ -20,6 +20,7 @@ Then open http://localhost:8000.
 | `phone.js` | The in-game phone |
 | `cloud.js` | Online saves (email codes, Appwrite) |
 | `net.js` | The connection between players (PeerJS) |
+| `00-gfx-settings.js` | The list of graphics settings and the five quality levels |
 | `01-core.js` | Setup, map layout, shop list, collisions |
 | `02-world.js` | Streets, buildings, parks, weather, time of day |
 | `03-people-vehicles.js` | People, cars, driving, traffic |
@@ -45,11 +46,22 @@ Then open http://localhost:8000.
 | `23-story-crew.js` | Story chapter 3, The Crew, with the Red Rocket heist |
 | `24-story-line.js` | Story chapter 4, The Line, with the Relief Line heist, both endings and the credits |
 | `25-side-jobs.js` | Repeatable side jobs, phone calls, Becky's Variety |
-| `30-camera-hud-loop.js` | Camera, HUD, the main loop |
+| `30-gfx-materials.js` | The detailed look: brick, road, paint, water, sky and lighting |
+| `31-gfx-post.js` | Screen effects (glow, soft shadows, anti-aliasing, brightness) and the automatic quality check |
+| `32-gfx-models.js` | Rounder shapes and the detailed people |
+| `33-gfx-cars.js` | Detailed cars, trucks and bikes |
+| `34-gfx-city.js` | Street details: fire escapes, awnings, trees, wires, traffic lights |
+| `35-gfx-effects.js` | Particles, blood, bullet marks, tire marks, rain |
+| `36-gfx-anim.js` | How people move (loads before 35) |
+| `37-settings-menus.js` | The Settings screen, the start menu and the pause menu |
+| `38-gfx-craft.js` | Detailed boats, planes, helicopters, buses, streetcars and trains |
+| `39-gfx-inside.js` | Rooms, shops, the bank, the subway and heist loot |
+| `40-camera-hud-loop.js` | Camera, HUD, the main loop |
 
 ## Good to know
 
-- **Publishing:** change `VERSION` in `js/boot.js` every time, so players get the new files instead of saved old ones.
+- **Publishing:** change `VERSION` in `js/boot.js` and the `?v=` on the `game.css` line in `index.html` every time, so players get the new files instead of saved old ones.
+- **Graphics:** every quality level is one line in `GFXP` at the top of `js/00-gfx-settings.js`. **Classic** is the original look, so nothing from before was thrown away: each detailed model keeps its old one and swaps back.
 - **Closing the site:** set `HSC_ON=true` in `index.html` to bring back the "Closed for repairs" cover. `false` means open.
 - **Adding a mission:** copy the pattern in `js/22-story-phone.js`. The top of `js/21-story-engine.js` explains every part of a mission.
 - **The city layout:** buildings come from the number `CITY` at the top of `js/02-world.js`. The same number always gives the same city. If you change it, check that the doors, parking lots and job spots are still clear.

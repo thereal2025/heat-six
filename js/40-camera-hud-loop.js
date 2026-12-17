@@ -52,6 +52,8 @@ function updateCamera(dt){
   if(mcam&&mcam.pos){ camera.position.set(mcam.pos[0],mcam.pos[1],mcam.pos[2]); camera.lookAt(mcam.look[0],mcam.look[1],mcam.look[2]);
     const f=mcam.fov||60; if(Math.abs(camera.fov-f)>.05){ camera.fov=f; camera.updateProjectionMatrix(); }
     sun.position.set(mcam.look[0]+SUNDIR.x*260,SUNDIR.y*260,mcam.look[2]+SUNDIR.z*260); sun.target.position.set(mcam.look[0],0,mcam.look[2]); return; }
+  if(state==='set'&&SET.from==='start'){ setCam(dt); return; }
+  if(GFX.light&&(state==='start'||$('hud').hidden)){ titleCam(dt); return; }
   if(state==='start'||$('hud').hidden){ const a=time*.05; camera.position.set(-60+Math.sin(a)*250,105,70+Math.cos(a)*250); camera.lookAt(-90,40,60);
     sun.position.set(-100+SUNDIR.x*300,SUNDIR.y*300,60+SUNDIR.z*300); sun.target.position.set(-100,0,60); return; }
   let tx,tz,ty,head,dist,ht;
@@ -73,7 +75,7 @@ function updateCamera(dt){
     camA+=angDiff(camA,head+lookOff)*Math.min(1,dt*(P.dbAim?10:P.mode==='car'?3.2:P.aiming?12:5));
   }
   if(drunk()) camA+=Math.sin(time*.9)*.25*dt;
-  const sh=shakeAmt; shakeAmt*=Math.exp(-6*dt);
+  const sh=shakeAmt*GFX.shake*.01; shakeAmt*=Math.exp(-6*dt);
   const fx=Math.sin(camA), fz=Math.cos(camA), side=1.05*ab, look=4+21*ab+14*db;
   camera.position.set(tx-fx*dist-fz*side+(Math.random()-.5)*sh, ty+ht+(Math.random()-.5)*sh, tz-fz*dist+fx*side+(Math.random()-.5)*sh);
   if(Math.abs(camera.position.z-240)<9.5&&camera.position.y>9.4&&ty<9) camera.position.y=9.4; // stay under the Gardiner deck
@@ -87,7 +89,7 @@ function updateCamera(dt){
       c.x=q.x; c.z=q.z; }
     const c=camera.position, dr=awnDrop(tx,hy,tz,c.x,c.y,c.z); camDrop=camDrop<0?dr:camDrop+(dr-camDrop)*Math.min(1,dt*(dr>camDrop?14:4)); c.y-=camDrop; } // duck under awnings
   camera.lookAt(tx+fx*look-fz*side, (ty+1)*(1-ab)+ab*(1.75+pY()+Math.tan(P.pitch)*look)+db*Math.tan(P.dbPitch||0)*look, tz+fz*look+fx*side); // the aim view tilts with your aim
-  const fov=60-12*ab; if(Math.abs(camera.fov-fov)>.05){ camera.fov=fov; camera.updateProjectionMatrix(); }
+  const fov=GFX.fov-GFX.fov*.2*ab; if(Math.abs(camera.fov-fov)>.05){ camera.fov=fov; camera.updateProjectionMatrix(); }
   sun.position.set(tx+SUNDIR.x*260,SUNDIR.y*260,tz+SUNDIR.z*260); sun.target.position.set(tx,0,tz);
 }
 
@@ -184,17 +186,20 @@ function respawnTick(dt){
     if(!popKeep(v.pos.x,v.pos.z,pp,rdist().r)){ if(v.role==='parked'&&!v.wrecked) continue; if(v.s.armored){ removeVehicle(v); continue; } repair(v); v.out=false; if(v.role!=='ems'&&v.role!=='fire') v.role='traffic'; else v.siren=false; placeOnRoad(v,pp.x,pp.z,rdist().r*.58,rdist().r*.96); } } // (the armoured truck never turns into traffic)
   for(const p of peds) if(!popKeep(p.x,p.z,pp,rdist().r*.8)) placePed(p,pp.x,pp.z,45,rdist().r*.62);
 }
+let hudFor='';
 function frame(now){
   requestAnimationFrame(frame);
-  step(Math.min(.05,(now-last)/1000)); last=now;
+  if(hudFor!==state){ hudFor=state; document.body.classList.toggle('inmenu',['pause','set','binds','saves','acct','net','dev'].includes(state)); } // the in-game display steps aside for menus
+  if(GFX.fps&&now-last<1000/GFX.fps-1.5) return; // frame rate limit
+  gfxTick((now-last)/1000); step(Math.min(.05,(now-last)/1000)); last=now;
 }
 function step(dt,noRender){
   readPad(); updateWheel();
   if(wheel.open) dt*=.2; // slow motion while choosing a weapon
-  if(state==='menu'){ if(MENU.o&&MENU.o.cam) MENU.o.cam(dt); renderer.render(scene,camera); return; }
+  if(state==='menu'){ if(MENU.o&&MENU.o.cam) MENU.o.cam(dt); gfxRender(); return; }
   if(state==='map'){ bigMapTick(dt); return; }
-  if(state==='pause'||state==='dev'){ renderer.render(scene,camera); return; }
-  time+=dt;
+  if(state==='pause'||state==='dev'||menuStill()){ if(state==='set') gfxStill(); gfxRender(); return; }
+  gfxPre(); time+=dt;
   if(state==='play'){ if(CUT.on) updateCut(dt); else playerControl(dt); }
   updateVehicles(dt); collideVehicles(); updateTrams(dt); updatePeds(dt);
   if(state==='play'){
@@ -214,9 +219,12 @@ function step(dt,noRender){
   { const glow=M.phase===3?.5+.5*Math.sin(time*4):0; lockDoorMat.emissive.setRGB(.23+.3*glow,.15+.2*glow,0); }
   updateCamera(dt);
   if(state==='play') hud(dt);
-  updateAudio();
-  if(!noRender) renderer.render(scene,camera);
+  for(const g of gunPickups) if(g.cd<=0) g.outer.visible=g.ring.visible=!CUT.on; // no floating guns in the middle of a scene
+  updateAudio(); gfxPost(dt);
+  if(!noRender) gfxRender();
 }
 flushBatches(); flushTrees(); for(const t of GT) if(t.tex) t.tex.needsUpdate=true;
+gfxTag(); if(GFX.auto&&!localStorage.getItem('heatsix-graphics')){ gfxSetPreset(gfxGuess(renderer.getContext())); gfxSave(); }
+gfxApply(true); try{ renderer.compile(scene,camera); }catch(e){}
 requestAnimationFrame(frame);
 $('play').disabled=false; $('play').textContent='Hit the streets'; titleReady(); padStatus();
