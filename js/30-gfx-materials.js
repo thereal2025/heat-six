@@ -353,7 +353,8 @@ void hRoom(inout HS s,int K,vec2 u,vec3 T,vec3 B,vec4 c,vec3 col){ vec2 f=max(fw
   else if(K==27){ float q=u.x/.076, w=f.x/.076; float a=q*6.2832, k=1.-smoothstep(.3,1.,w); s.alb*=(.82+.30*c.z)*(1.+.16*sin(a)*k); s.N=hBump(s.N,T,B,vec2(cos(a)*.55*k,0.)); s.ro=.45; s.metal=.35; s.refl=.2; } // corrugated sheet
   else { vec2 q=vec2(u.x*1.6,u.y*1.1); float t=hT*1.6, b=0.; float x=floor(u.x/.11); float lv=.35+.65*abs(sin(x*1.7+floor(t*5.)*2.3)*sin(x*.6+t*2.)); vec2 e=vec2(fract(u.x/.11),fract(u.y/.11)); float cell=step(.14,e.x)*step(.14,e.y)*(1.-smoothstep(.35,1.2,max(f.x,f.y)/.11)*.0); float y=clamp((u.y-col.r*0.-1.5)/1.9,0.,1.); vec3 c1=mix(vec3(.10,.55,1.4),vec3(1.5,.12,.75),y); s.alb=vec3(.02); s.emi=c1*cell*step(y,lv)*1.5+c1*cell*.03; s.ro=.4; } } // the wall of lights behind the DJ
 #endif
-void hMulti(inout HS s,vec3 col){ int K=int(hKi+.5); s.alb=hLin(col); vec2 u; vec3 T,B; hTri(u,T,B); float far=length(hCam-hWP);
+// kind 40 is awning cloth: it fades away when it hangs right in front of the camera
+void hMulti(inout HS s,vec3 col){ int K=int(hKi+.5); if(K==40){ K=0; if(smoothstep(4.2,6.,length(hCam-hWP))<=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))) discard; } s.alb=hLin(col); vec2 u; vec3 T,B; hTri(u,T,B); float far=length(hCam-hWP);
   #if HTX>0
   vec4 c=hTexN(hCon,u*1.3);
   #else
