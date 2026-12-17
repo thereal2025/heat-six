@@ -1,0 +1,30 @@
+// Heat Six · starts the game: waits for the fonts (signs are painted with them), then loads the files below in order.
+// The game files are plain scripts that share one set of names, so the order matters: later ones use and extend earlier ones.
+// Change VERSION whenever you publish, so nobody's browser mixes old and new files.
+(function () {
+  const VERSION = '2026-12-16';
+  const FILES = [
+    'audio', 'phone', 'cloud', 'net',
+    '01-core', '02-world', '03-people-vehicles', '04-cops-effects', '05-weapons', '06-wanted-mission-gps', '07-dev-menu',
+    '08-hooks-cutscenes', '09-shops', '10-phone-map', '11-transit', '12-lake-air-tower', '13-streets-sports', '14-subway-walk',
+    '15-police-more', '16-story', '17-input-saves', '18-online', '19-online-life', '20-heists',
+    '21-story-engine', '22-story-phone', '23-story-crew', '24-story-line', '25-side-jobs', '30-camera-hud-loop'
+  ];
+  const btn = document.getElementById('play');
+  if (!window.THREE) { btn.textContent = 'Could not load the 3D engine. Check your connection and reload.'; return; }
+  const fonts = Promise.race([
+    Promise.all([document.fonts.load('40px Anton'), document.fonts.load('800 20px Archivo')]),
+    new Promise(r => setTimeout(r, 2000))
+  ]);
+  const load = () => {
+    for (const f of FILES) {
+      const s = document.createElement('script');
+      s.src = 'js/' + f + '.js?v=' + VERSION;
+      s.async = false; // download together, run in order
+      s.onerror = () => { btn.disabled = true; btn.textContent = 'Part of the game did not load. Reload the page.'; };
+      document.head.appendChild(s);
+    }
+  };
+  const go = () => fonts.then(load, load);
+  if (window.HSCOVER) window.HSCOVER.then(go); else go(); // with the cover up, wait until "play" is typed on it
+})();

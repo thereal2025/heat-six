@@ -33,6 +33,10 @@
   // remembers that this browser is signed in, so signed-out players don't trigger a "who am I?" request on every load
   function hint(v){ try{ if(v===undefined) return localStorage.getItem('heatsix-cloud')==='1'; if(v) localStorage.setItem('heatsix-cloud','1'); else localStorage.removeItem('heatsix-cloud'); }catch(e){} return false; }
 
+  // One thing at a time: the story saves and the online character share the account's preferences, and each write sends all of them,
+  // so two writes at once could put back an old copy of the other. Everything that touches the account waits its turn here.
+  let turn=Promise.resolve();
+  const inTurn=f=>{ const p=turn.then(f,f); turn=p.catch(()=>{}); return p; };
   // newest save wins, slot by slot, so two computers never wipe out each other's progress
   function merge(a,b){ const out=[]; for(let i=0;i<SLOTS;i++){ const x=a&&a[i]||null, y=b&&b[i]||null; out[i]=!x?y:!y?x:((+y.t||0)>=(+x.t||0)?y:x); } return out; }
   async function readCloud(){ const p=await acc.getPrefs(); let list=null; try{ list=p&&p[KEY]?JSON.parse(p[KEY]):null; }catch(e){} return {prefs:p||{},list:Array.isArray(list)?list:[]}; }
@@ -50,13 +54,15 @@
     async signOut(){ if(await ready) try{ await acc.deleteSession({sessionId:'current'}); }catch(e){} me=null; tokenId=null; hint(false); },
     // merge this computer's saves with the account's, store the result online, and hand it back
     async sync(local){ if(!await ready) throw offline(); if(!me) throw offline();
-      const {prefs,list}=await readCloud(), merged=merge(list,local);
-      if(JSON.stringify(merged)!==JSON.stringify(list)){ const p=Object.assign({},prefs); p[KEY]=JSON.stringify(merged); await acc.updatePrefs({prefs:p}); }
-      return merged; },
-    // the online character (kept apart from the story saves): whichever copy is newer, this computer's or the account's, wins
-    async syncOnline(local){ if(!await ready) throw offline(); if(!me) throw offline();
-      const p=await acc.getPrefs(); let cur=null; try{ cur=p&&p[OKEY]?JSON.parse(p[OKEY]):null; }catch(e){}
-      if(local&&(!cur||(+local.t||0)>(+cur.t||0))){ const q=Object.assign({},p||{}); q[OKEY]=JSON.stringify(local); await acc.updatePrefs({prefs:q}); return local; }
-      return cur||local; }
+      return inTurn(async()=>{ const {prefs,list}=await readCloud(), merged=merge(list,local);
+        if(JSON.stringify(merged)!==JSON.stringify(list)){ const p=Object.assign({},prefs); p[KEY]=JSON.stringify(merged); await acc.updatePrefs({prefs:p}); }
+        return merged; }); },
+    // The online character (kept apart from the story saves). better(a,b) picks the copy to keep: the one that has got further, never just
+    // the newest, so a blank character made on a new computer can't replace the real one. The copy it replaces is kept as a spare.
+    async syncOnline(local,better){ if(!await ready) throw offline(); if(!me) throw offline();
+      return inTurn(async()=>{ const p=await acc.getPrefs(); let cur=null; try{ cur=p&&p[OKEY]?JSON.parse(p[OKEY]):null; }catch(e){}
+        const best=!cur?local:!local?cur:better(local,cur);
+        if(best&&best!==cur){ const q=Object.assign({},p||{}); q[OKEY]=JSON.stringify(best); if(cur&&cur.cid!==best.cid&&(+cur.rp||0)>0) q[OKEY+'b']=JSON.stringify(cur); await acc.updatePrefs({prefs:q}); }
+        return best; }); }
   };
 })();
