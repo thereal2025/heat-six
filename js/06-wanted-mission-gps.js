@@ -171,6 +171,10 @@ function resetMission(){
 // a time cost for every turn, and quick roads (Lake Shore) preferred over the streetcar streets (Queen, King).
 // It re-plans four times a second from wherever you are, so missing a turn just gives you a new route.
 const GH=JMAX-JMIN+1, GN=(IMAX-IMIN+1)*GH*4, gDist=new Float64Array(GN), gPrev=new Int32Array(GN), gDone=new Uint8Array(GN);
+// the queue of crossings still to look at, nearest first (a tie goes to the lower number, the order the plain search used, so the route comes out exactly the same)
+const gHK=new Float64Array(GN*4+8), gHI=new Int32Array(GN*4+8); let gHN=0;
+function gPush(c,q){ let i=gHN++; while(i>0){ const p=(i-1)>>1; if(gHK[p]<c||gHK[p]===c&&gHI[p]<q) break; gHK[i]=gHK[p]; gHI[i]=gHI[p]; i=p; } gHK[i]=c; gHI[i]=q; }
+function gPop(){ const c=gHK[--gHN], q=gHI[gHN]; let i=0; for(;;){ let l=2*i+1; if(l>=gHN) break; const r=l+1; if(r<gHN&&(gHK[r]<gHK[l]||gHK[r]===gHK[l]&&gHI[r]<gHI[l])) l=r; if(gHK[l]>c||gHK[l]===c&&gHI[l]>q) break; gHK[i]=gHK[l]; gHI[i]=gHI[l]; i=l; } gHK[i]=c; gHI[i]=q; }
 const sid=(i,j,d)=>((i-IMIN)*GH+(j-JMIN))*4+d;      // search state: intersection + the direction you arrived in
 const dirIx=(dx,dz)=>dx>0?0:dx<0?1:dz>0?2:3;        // index into DIRS; d^1 is the opposite direction
 const roadSpeed=(i,j,d)=>d>1?(i===5?1.5:1):j===JMAX?1.3:(j===0||j===1||j===-2)?.8:1; // Lake Shore and the DVP are quick; streetcar streets are slow
@@ -192,11 +196,12 @@ function gpsRoute(sx,sz,hd,tx,tz,car){
   const sd=dirIx(S.b[0]-S.a[0],S.b[1]-S.a[1]);
   for(const [n,d] of [[S.b,sd],[S.a,sd^1]]){ if(car&&!legalDir(n[0],n[1],d)) continue;
     const k=sid(n[0],n[1],d), c=hyp(n[0]*CELL-S.x,n[1]*CELL-S.z)+pen(d); if(c<gDist[k]) gDist[k]=c; }
-  for(;;){ let k=-1, b=1e9; for(let q=0;q<GN;q++) if(!gDone[q]&&gDist[q]<b){ b=gDist[q]; k=q; } if(k<0) break; gDone[k]=1;
+  gHN=0; for(let q=0;q<GN;q++) if(gDist[q]<1e9) gPush(gDist[q],q);
+  for(;;){ let k=-1, b=1e9; while(gHN){ const q=gHI[0], c=gHK[0]; gPop(); if(gDone[q]||c!==gDist[q]) continue; k=q; b=c; break; } if(k<0) break; gDone[k]=1;
     const din=k&3, nn=k>>2, i=Math.floor(nn/GH)+IMIN, j=nn%GH+JMIN;
     for(let d=0;d<4;d++){ if(car&&d===(din^1)) continue; const ni=i+DIRS[d][0], nj=j+DIRS[d][1];
       if(!validNode(ni,nj)||(car&&!legalDir(i,j,d))) continue;
-      const c=b+CELL/roadSpeed(i,j,d)+(d!==din?TURN:0)+tieBias(i,j,d), q=sid(ni,nj,d); if(c<gDist[q]){ gDist[q]=c; gPrev[q]=k; } } }
+      const c=b+CELL/roadSpeed(i,j,d)+(d!==din?TURN:0)+tieBias(i,j,d), q=sid(ni,nj,d); if(c<gDist[q]){ gDist[q]=c; gPrev[q]=k; gPush(c,q); } } }
   const td=dirIx(T.b[0]-T.a[0],T.b[1]-T.a[1]); let best=1e9, bestK=-1, direct=-1;
   for(const [n,d] of [[T.a,td],[T.b,td^1]]){ if(car&&!legalDir(n[0],n[1],d)) continue; const leg=hyp(n[0]*CELL-T.x,n[1]*CELL-T.z);
     for(let din=0;din<4;din++){ if(car&&din===(d^1)) continue; const k=sid(n[0],n[1],din), c=gDist[k]+leg+(din!==d?TURN:0); if(c<best){ best=c; bestK=k; } } }

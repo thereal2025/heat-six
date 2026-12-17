@@ -39,9 +39,10 @@ function batLoose(cam,sc,M){ const p=M._bat; for(let k=0;k<p.n;k++){ const o=p.o
 
 { const draw=renderer.renderBufferDirect, sm=renderer.shadowMap, sr=sm.render, rt=renderer.setRenderTarget; let scam=null, dep=0;
   renderer.renderBufferDirect=function(cam,sc,geo,mat,o,grp){ if(BAT.sh&&!grp&&o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&!batFlip(o.matrixWorld.elements)){ scam=cam; BAT.q.push({g:geo,o,m:mat,s:mat.side}); return; }
-    try{ draw(cam,sc,geo,mat,o,grp); } catch(e){ if(e!==GP.WAIT) throw e; mat.needsUpdate=true; if(o._bat) batLoose(cam,sc,o); } };
+    const ck=geo._ck; if(ck&&CUL.ready&&!o.isInstancedMesh){ const n=ckPick(ck,cam,o,mat); if(n===0) return; MD.n=n; } // only the pieces that show (29-gfx-cull.js)
+    try{ draw(cam,sc,geo,mat,o,grp); MD.n=-1; } catch(e){ MD.n=-1; if(e!==GP.WAIT) throw e; mat.needsUpdate=true; if(o._bat) batLoose(cam,sc,o); } };
   renderer.setRenderTarget=function(){ if(BAT.sh&&BAT.q.length) batShadow(scam); return rt.apply(this,arguments); };
-  sm.render=function(L,sc,cam){ if(BAT.on&&sc===scene&&!dep){ const R=renderer.renderLists.get(sc,0); batList(R.opaque); batGlass(R.transparent); BAT.sh=L.length>0&&sm.enabled&&(sm.autoUpdate||sm.needsUpdate); } dep++; try{ sr.call(sm,L,sc,cam); if(BAT.sh&&BAT.q.length) batShadow(scam); } finally { dep--; BAT.sh=false; BAT.q.length=0; } }; }
+  sm.render=function(L,sc,cam){ if(BAT.on&&sc===scene&&!dep){ const R=renderer.renderLists.get(sc,0); culList(R.opaque); batList(R.opaque); batGlass(R.transparent); BAT.sh=L.length>0&&sm.enabled&&(sm.autoUpdate||sm.needsUpdate); } dep++; try{ sr.call(sm,L,sc,cam); if(BAT.sh&&BAT.q.length) batShadow(scam); } finally { dep--; BAT.sh=false; BAT.q.length=0; } }; }
 
 // ================= things that stand still =================
 // three.js works out where every object is each frame, even the ones that never move (nearly all of them). Remember the last place and skip those.

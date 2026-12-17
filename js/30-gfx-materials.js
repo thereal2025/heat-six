@@ -8,10 +8,10 @@
 const V4=THREE.Vector4, HLMAX=14, GU={ // GU: one object per value, shared by every material, filled in once a frame by gfxLight()
   hCam:{value:new THREE.Vector3()}, hT:{value:0}, hNight:{value:0}, hOut:{value:1}, hWet:{value:0}, hRain:{value:0}, hExpo:{value:1}, hLampI:{value:0}, hWind:{value:.4}, hCloud:{value:0}, hSunD:{value:new THREE.Vector3(0,1,0)}, hDay:{value:1},
   hSunC:{value:new THREE.Vector3()}, hTop:{value:new THREE.Vector3()}, hMid:{value:new THREE.Vector3()}, hHor:{value:new THREE.Vector3()}, hFogC:{value:new THREE.Vector3()}, hAU:{value:new THREE.Vector3()}, hAD:{value:new THREE.Vector3()}, hGrd:{value:new THREE.Vector3()},
-  hGr:{value:new THREE.Vector4(1,1,1,0)}, hGt:{value:new THREE.Vector3(1,1,1)}, hFlash:{value:0},
+  hGr:{value:new THREE.Vector4(1,1,1,0)}, hGt:{value:new THREE.Vector3(1,1,1)}, hFlash:{value:0}, hShw0:{value:null}, hShw1:{value:null},
   hNoi:{value:null}, hAsp:{value:null}, hCon:{value:null}, hGrs:{value:null}, hIsl:{value:null},
   hLP:{value:Array.from({length:HLMAX},()=>new THREE.Vector4())}, hLC:{value:Array.from({length:HLMAX},()=>new THREE.Vector4())}, hLD:{value:Array.from({length:HLMAX},()=>new THREE.Vector4(0,-1,0,0))} };
-const GQ={light:0,tex:0,lamps:0,refl:0,wet:0,water:0,shadow:1,inline:false,key:''}; // the quality the shaders are compiled for right now
+const GQ={shw:false,light:0,tex:0,lamps:0,refl:0,wet:0,water:0,shadow:1,inline:false,key:''}; // the quality the shaders are compiled for right now
 
 // ================= textures, painted by the graphics card at start-up (nothing is downloaded) =================
 const HBAKE={done:0,size:0};
@@ -415,9 +415,24 @@ uniform sampler2D hIsl;
 #endif
 float hIGN(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
 #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+#ifdef HSHW
+// the graphics chip compares the four nearest shadow dots and blends them itself (same sums, one lookup instead of four)
+#define HSM highp sampler2DShadow
+#define HMAP0 hShw0
+#define HMAP1 hShw1
+uniform HSM hShw0;
+#if NUM_DIR_LIGHT_SHADOWS>1
+uniform HSM hShw1;
+#endif
+float hBil(HSM m,vec2 u,float z,vec2 ms){ return textureLod(m,vec3(u,z),0.); }
+#else
+#define HSM sampler2D
+#define HMAP0 directionalShadowMap[0]
+#define HMAP1 directionalShadowMap[1]
 float hCmp(sampler2D m,vec2 u,float z){ return step(z,unpackRGBAToDepth(texture2D(m,u))); }
 float hBil(sampler2D m,vec2 u,float z,vec2 ms){ vec2 p=u*ms-.5,f=fract(p); vec2 b=(floor(p)+.5)/ms,e=1./ms; return mix(mix(hCmp(m,b,z),hCmp(m,b+vec2(e.x,0.),z),f.x),mix(hCmp(m,b+vec2(0.,e.y),z),hCmp(m,b+e,z),f.x),f.y); }
-float hSh(sampler2D m,vec3 c,vec2 ms,float r){
+#endif
+float hSh(HSM m,vec3 c,vec2 ms,float r){
   #if HSHD<3
   vec2 e=r/ms; return (hBil(m,c.xy,c.z,ms)*2.+hBil(m,c.xy+vec2(e.x,e.y*.4),c.z,ms)+hBil(m,c.xy+vec2(-e.x*.4,e.y),c.z,ms)+hBil(m,c.xy+vec2(-e.x,-e.y*.4),c.z,ms)+hBil(m,c.xy+vec2(e.x*.4,-e.y),c.z,ms))/6.;
   #else
@@ -427,11 +442,11 @@ float hSh(sampler2D m,vec3 c,vec2 ms,float r){
 }
 float hSun(vec3 N,float nl){ vec3 c=vDirectionalShadowCoord[0].xyz; c.z+=directionalLightShadows[0].shadowBias; vec2 e=abs(c.xy-.5); float k=max(e.x,e.y), s=1.;
   #if NUM_DIR_LIGHT_SHADOWS>1
-  vec3 d=vDirectionalShadowCoord[1].xyz; d.z+=directionalLightShadows[1].shadowBias; float fa=1.; if(k>.46&&max(abs(d.x-.5),abs(d.y-.5))<.495&&d.z<1.) fa=hSh(directionalShadowMap[1],d,directionalLightShadows[1].shadowMapSize,1.4);
+  vec3 d=vDirectionalShadowCoord[1].xyz; d.z+=directionalLightShadows[1].shadowBias; float fa=1.; if(k>.46&&max(abs(d.x-.5),abs(d.y-.5))<.495&&d.z<1.) fa=hSh(HMAP1,d,directionalLightShadows[1].shadowMapSize,1.4);
   #else
   float fa=1.;
   #endif
-  if(k<.5&&c.z<1.) s=hSh(directionalShadowMap[0],c,directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowRadius);
+  if(k<.5&&c.z<1.) s=hSh(HMAP0,c,directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowRadius);
   return mix(s,fa,smoothstep(.46,.495,k)); }
 #else
 float hSun(vec3 N,float nl){ return 1.; }
@@ -624,7 +639,7 @@ const HMATS=new Set(); // every material that has been compiled, so a settings c
 const hsDrop=e=>{ HMATS.delete(e.target); };
 function hsTrack(m){ if(!HMATS.has(m)){ HMATS.add(m); m.addEventListener('dispose',hsDrop); } }
 function hsKey(){ const s=this.userData.surf||'', gl=this.userData.glow||0; return GQ.light?'hs'+GQ.key+'|'+s+'|'+gl+'|'+(this.transparent?1:0):'classic'; }
-function hsDef(m){ const s=GSURFID[m.userData.surf]||0; return `#define SURF ${s}\n#define HSQ ${GQ.light}\n#define HTX ${GQ.tex}\n#define HLN ${GQ.lamps}\n#define HREF ${GQ.refl}\n#define HWET ${GQ.wet}\n#define HWAT ${GQ.water}\n#define HSHD ${GQ.shadow}\n#define HSSR ${GQ.refl>1?'1.':'0.'}\n`+(GQ.inline?'#define HINL\n':'')+(m.transparent?'':'#define HOPAQ\n')+(m.userData.surf==='glassy'||(m.isMeshPhongMaterial&&m.transparent)?'#define HGLASS\n':'')+(m.userData.surf==='glassy'?'#define HPANE\n':'')+(m.userData.decal?'#define HDEC\n':''); }
+function hsDef(m){ const s=GSURFID[m.userData.surf]||0; return `#define SURF ${s}\n#define HSQ ${GQ.light}\n#define HTX ${GQ.tex}\n#define HLN ${GQ.lamps}\n#define HREF ${GQ.refl}\n#define HWET ${GQ.wet}\n#define HWAT ${GQ.water}\n#define HSHD ${GQ.shadow}\n#define HSSR ${GQ.refl>1?'1.':'0.'}\n`+(GQ.shw?'#define HSHW\n':'')+(GQ.inline?'#define HINL\n':'')+(m.transparent?'':'#define HOPAQ\n')+(m.userData.surf==='glassy'||(m.isMeshPhongMaterial&&m.transparent)?'#define HGLASS\n':'')+(m.userData.surf==='glassy'?'#define HPANE\n':'')+(m.userData.decal?'#define HDEC\n':''); }
 function hsLit(sh){ hsTrack(this); Object.assign(sh.uniforms,GU); if(!GQ.light) return; const d=hsDef(this); sh.vertexShader=d+GLVERT; sh.fragmentShader=d+GLFRAG; }
 function hsFlat(sh){ hsTrack(this); Object.assign(sh.uniforms,GU); if(!GQ.light) return; const d=hsDef(this)+`#define HGLOW ${(this.userData.glow||(this.blending===THREE.AdditiveBlending?.9:1.05)).toFixed(2)}\n`;
   sh.vertexShader=d+'varying vec3 hWP;\n'+sh.vertexShader.replace('#include <fog_vertex>','#include <fog_vertex>\n hWP=(inverse(viewMatrix)*mvPosition).xyz;');
