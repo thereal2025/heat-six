@@ -9,10 +9,10 @@ const GCOST={scale:3,aa:2,light:3,tex:1,model:2,city:2,veg:2,shadow:3,lamps:2,sk
 function gfxSet(k,v){ if(!GFXO[k]||!gfxOk(k,v)) return ''; let m=''; GFX[k]=v;
   if(GNEED.has(k)&&v&&!GFX.light){ GFX.light=1; m='Lighting went up to Simple, because this needs it.'; }
   if(GFXKEYS.includes(k)){ GFX.preset=gfxPresetOf(); GFX.auto=false; } else if(k==='fps') GFX.auto=false;
-  if(GLOOK.has(k)&&GFX.light&&k!=='smart') { gfxRefresh(); $('fps').hidden=!GFX.showfps; } else gfxApply();
+  if(GLOOK.has(k)&&GFX.light&&k!=='smart') { gfxRefresh(); stillDirty(); $('fps').hidden=!GFX.showfps; } else gfxLater();
   gfxSave(); if(k==='draw') saveSett(); return m; }
-function gfxPick(n){ gfxSetPreset(n); GFX.auto=false; gfxApply(); gfxSave(); saveSett(); }
-function gfxAuto(){ const n=gfxGuess(renderer.getContext()); gfxSetPreset(n); GFX.auto=true; FPS.drops=0; FPS.auto=0; GWA.k=0; GWA.w=2; gfxApply(); gfxSave(); saveSett(); return n; }
+function gfxPick(n){ gfxSetPreset(n); GFX.auto=false; gfxLater(); gfxSave(); saveSett(); }
+function gfxAuto(){ const n=gfxGuess(renderer.getContext()); gfxSetPreset(n); GFX.auto=true; FPS.drops=0; FPS.auto=0; GWA.k=0; GWA.w=2; gfxLater(); gfxSave(); saveSett(); return n; }
 
 // ================= what's on each tab =================
 // kinds: {g} a heading · {pre} the quality presets · {o} a graphics option · {c} choices · {s} a slider · {a} a button
@@ -23,7 +23,7 @@ const grp=n=>Object.keys(GFXO).filter(k=>GFXO[k][0]===n).map(o=>({o}));
 const SETTABS=[
   {n:'Graphics',rows:()=>[{g:'Quality'},{pre:1},{t:'Pick for me',a:()=>'This computer looks like '+GFXP[gfxAuto()].lb+'.',d:'Looks at this computer and picks the quality that should run smoothly on it.'},
     {g:'Picture'},...grp('Picture'),{g:'World'},...grp('World'),{g:'Effects'},...grp('Effects'),
-    {g:'Start over'},{t:'Reset picture settings',a(){ for(const k of ['bright','contrast','sat','tone','fov','shake']) GFX[k]=GFXDEF[k]; gfxApply(); gfxSave(); return 'Brightness, colour, field of view and camera shake are back to normal.'; },d:'Puts brightness, contrast, colour, field of view and camera shake back to normal.'}]},
+    {g:'Start over'},{t:'Reset picture settings',a(){ for(const k of ['bright','contrast','sat','tone','fov','shake']) GFX[k]=GFXDEF[k]; gfxLater(); gfxSave(); return 'Brightness, colour, field of view and camera shake are back to normal.'; },d:'Puts brightness, contrast, colour, field of view and camera shake back to normal.'}]},
   {n:'Screen',rows:()=>[{g:'Window'},
     {t:'Fullscreen',c:stOO,get:()=>fsOn(),set(v){ return v===fsOn()?'':fsToggle(); },d:'Fills the whole screen. Holding Esc leaves it; a quick tap only closes menus.'},
     {t:'Adjust screen edges',a(){ openCal(); return ''; },v:()=>(+SETT.sx||+SETT.sy)?(+SETT.sx||0)+'% · '+(+SETT.sy||0)+'%':'Full',d:'For TVs that cut off the sides. Moves the map, money and menus in from the edges.'},

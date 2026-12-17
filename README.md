@@ -46,6 +46,8 @@ Then open http://localhost:8000.
 | `23-story-crew.js` | Story chapter 3, The Crew, with the Red Rocket heist |
 | `24-story-line.js` | Story chapter 4, The Line, with the Relief Line heist, both endings and the credits |
 | `25-side-jobs.js` | Repeatable side jobs, phone calls, Becky's Variety |
+| `29-gfx-build.js` | Gets the graphics ready in the background, so nothing freezes, and lets menus rest the city |
+| `29-gfx-batch.js` | Draws matching things together, so the game runs faster |
 | `30-gfx-materials.js` | The detailed look: brick, road, paint, water, sky and lighting |
 | `31-gfx-post.js` | Screen effects (glow, soft shadows, anti-aliasing, brightness) and the automatic quality check |
 | `32-gfx-models.js` | Rounder shapes and the detailed people |
@@ -63,5 +65,6 @@ Then open http://localhost:8000.
 - **Publishing:** change `VERSION` in `js/boot.js` and the `?v=` on the `game.css` line in `index.html` every time, so players get the new files instead of saved old ones.
 - **Graphics:** every quality level is one line in `GFXP` at the top of `js/00-gfx-settings.js`. **Classic** is the original look, so nothing from before was thrown away: each detailed model keeps its old one and swaps back.
 - **Closing the site:** set `HSC_ON=true` in `index.html` to bring back the "Closed for repairs" cover. `false` means open.
+- **Speed:** when you add a new kind of material, use it once in `gfxWarm()` (in `js/39-gfx-inside.js`) so it gets ready while the game loads instead of during play.
 - **Adding a mission:** copy the pattern in `js/22-story-phone.js`. The top of `js/21-story-engine.js` explains every part of a mission.
 - **The city layout:** buildings come from the number `CITY` at the top of `js/02-world.js`. The same number always gives the same city. If you change it, check that the doors, parking lots and job spots are still clear.

@@ -289,6 +289,7 @@ body.padmode.nsw .mn .play.sel::after{background:#3a3d44}
 #setK{font-size:13px;opacity:.75}
 .setv{position:absolute;right:calc(18px + var(--sx));top:calc(16px + var(--sy));text-align:right;text-shadow:0 1px 4px #000}.setv b{font:24px/1 Anton,Impact,sans-serif;font-variant-numeric:tabular-nums}
 #fps{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:18;padding:2px 9px;border-radius:6px;background:rgba(16,17,21,.7);font:800 13px/1.5 Archivo,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}#fps[hidden]{display:none}
+#gpn{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:90;padding:8px 18px;border-radius:8px;background:rgba(16,17,21,.88);color:#f7f3ea;font:800 15px/1.4 Archivo,sans-serif;font-variant-numeric:tabular-nums;pointer-events:none}#gpn[hidden]{display:none}
 /* Settings → Game → On-screen info, Subtitles */
 .hud.hless #gps,.hud.hless #rankw,.hud.hless #weap,.hud.hless #radio,.hud.hless #bagp,.hud.hless #street,.hud.hless #carw{display:none!important}
 .hud.hoff>*:not(#banner):not(#wheel):not(#hint):not(#ret){opacity:0!important}.nosubs #sub{display:none}

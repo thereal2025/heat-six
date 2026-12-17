@@ -49,7 +49,10 @@ const RADIO = [
 ];
 
 // ================= renderer & scene =================
-const renderer = new THREE.WebGLRenderer({antialias:GFX.aa>0||GFX.light===0, powerPreference:'high-performance'});
+if(GFX.auto&&!localStorage.getItem('heatsix-graphics')){ // first visit: look at the graphics card before the screen is set up
+  const gl=document.createElement('canvas').getContext('webgl'); if(gl){ gfxSetPreset(gfxGuess(gl)); gfxSave(); const e=gl.getExtension('WEBGL_lose_context'); if(e) e.loseContext(); } }
+// with screen effects on, edges are smoothed in their own picture: doing it again on the screen would be wasted work
+const renderer = new THREE.WebGLRenderer({antialias:(GFX.aa>0||GFX.light===0)&&!(GFX.bloom||GFX.ao||GFX.blur||GFX.lens||(GFX.light&&GFX.refl>1)), powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.6));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;

@@ -25,7 +25,7 @@ function gfxBake(size){
   vec3 wor(vec2 u,float per,float s){ vec2 x=u*per,i=floor(x),f=fract(x); float d=9.,d2=9.,id=0.; for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++){ vec2 o=vec2(float(a),float(b)),c=mod(i+o,per); float q=length(o+h2(c+s)-f); if(q<d){ d2=d; d=q; id=h1(c+s+3.1); } else if(q<d2) d2=q; } return vec3(d,d2,id); }`;
   const bake=(sz,body)=>{ const rt=new THREE.WebGLRenderTarget(sz,sz,{wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:true,depthBuffer:false,stencilBuffer:false});
     rt.texture.anisotropy=MAXANI; const m=new THREE.RawShaderMaterial({vertexShader:'precision highp float; attribute vec3 position; varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }',fragmentShader:'precision highp float; varying vec2 u; '+N+body,depthTest:false,depthWrite:false});
-    gfxQuad(m,rt); m.dispose(); return rt.texture; };
+    if(GP.ext) GP.bakes.push({m,rt}); else { gfxQuad(m,rt); m.dispose(); } return rt.texture; };
   const nrm=(k)=>`void main(){ float e=1./${size}.; vec4 c=H(u); float x=H(u+vec2(e,0.)).w-H(u-vec2(e,0.)).w, y=H(u+vec2(0.,e)).w-H(u-vec2(0.,e)).w; vec2 n=clamp(-vec2(x,y)*${k},-1.,1.); gl_FragColor=vec4(n*.5+.5,c.x,c.w); }`; // rg normal, b shade, a height
   for(const k of ['hNoi','hAsp','hCon','hGrs']) if(GU[k].value) GU[k].value.dispose();
   GU.hNoi.value=bake(512,`void main(){ gl_FragColor=vec4(fbm(u,4.,0.),fbm(u+.37,8.,31.),1.-wor(u,14.,5.).x,fbm(u,64.,77.)); }`);
@@ -37,7 +37,7 @@ function gfxBake(size){
 }
 const FSQ=(()=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3)); g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e9);
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial()); m.frustumCulled=false; const s=new THREE.Scene(); s.add(m); s.autoUpdate=false; return {m,s,c:new THREE.Camera()}; })();
-function gfxQuad(mat,target){ const sh=renderer.shadowMap.autoUpdate, ac=renderer.autoClear; renderer.shadowMap.autoUpdate=false; renderer.autoClear=false; FSQ.m.material=mat; renderer.setRenderTarget(target||null); renderer.render(FSQ.s,FSQ.c); renderer.shadowMap.autoUpdate=sh; renderer.autoClear=ac; }
+function gfxQuad(mat,target){ const sh=renderer.shadowMap.autoUpdate, ac=renderer.autoClear; renderer.shadowMap.autoUpdate=false; renderer.autoClear=false; FSQ.m.material=mat; renderer.setRenderTarget(target||null); GP.must=true; renderer.render(FSQ.s,FSQ.c); GP.must=false; renderer.shadowMap.autoUpdate=sh; renderer.autoClear=ac; }
 
 // ================= the shader =================
 const GLCOM=`
@@ -421,7 +421,8 @@ float hSh(sampler2D m,vec3 c,vec2 ms,float r){
   #if HSHD<3
   vec2 e=r/ms; return (hBil(m,c.xy,c.z,ms)*2.+hBil(m,c.xy+vec2(e.x,e.y*.4),c.z,ms)+hBil(m,c.xy+vec2(-e.x*.4,e.y),c.z,ms)+hBil(m,c.xy+vec2(-e.x,-e.y*.4),c.z,ms)+hBil(m,c.xy+vec2(e.x*.4,-e.y),c.z,ms))/6.;
   #else
-  float a=hIGN(gl_FragCoord.xy)*6.2831,s=0.; for(int i=0;i<8;i++){ float q=sqrt((float(i)+.5)/8.), t=float(i)*2.39996+a; s+=hBil(m,c.xy+vec2(cos(t),sin(t))*q*r/ms,c.z,ms); } return s/8.;
+  // the middle and the rim first: when those all agree (full sun or full shade, so nearly everywhere) the rest would say the same
+  float a=hIGN(gl_FragCoord.xy)*6.2831,s=0.; for(int i=0;i<8;i++){ if(i==5&&(s<.001||s>4.999)) return s/5.; int j=i==0?0:8-i; float q=sqrt((float(j)+.5)/8.), t=float(j)*2.39996+a; s+=hBil(m,c.xy+vec2(cos(t),sin(t))*q*r/ms,c.z,ms); } return s/8.;
   #endif
 }
 float hSun(vec3 N,float nl){ vec3 c=vDirectionalShadowCoord[0].xyz; c.z+=directionalLightShadows[0].shadowBias; vec2 e=abs(c.xy-.5); float k=max(e.x,e.y), s=1.;

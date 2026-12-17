@@ -194,12 +194,12 @@ function frame(now){
   gfxTick((now-last)/1000); step(Math.min(.05,(now-last)/1000)); last=now;
 }
 function step(dt,noRender){
-  readPad(); updateWheel();
+  readPad(); updateWheel(); if(gfxWait(dt)) return;
   if(wheel.open) dt*=.2; // slow motion while choosing a weapon
-  if(state==='menu'){ if(MENU.o&&MENU.o.cam) MENU.o.cam(dt); gfxRender(); return; }
-  if(state==='map'){ bigMapTick(dt); return; }
-  if(state==='pause'||state==='dev'||menuStill()){ if(state==='set') gfxStill(); gfxRender(); return; }
-  gfxPre(); time+=dt;
+  if(state==='menu'){ const c=MENU.o&&MENU.o.cam; if(c) c.call(MENU.o,dt); if(c||stillDraw(dt,true)) gfxRender(); return; }
+  if(state==='map'){ STL.on=false; bigMapTick(dt); return; }
+  if(state==='pause'||state==='dev'||menuStill()){ if(stillDraw(dt,state==='dev')){ if(state==='set') gfxStill(); gfxRender(); } return; }
+  STL.on=false; gfxPre(); time+=dt;
   if(state==='play'){ if(CUT.on) updateCut(dt); else playerControl(dt); }
   updateVehicles(dt); collideVehicles(); updateTrams(dt); updatePeds(dt);
   if(state==='play'){
@@ -225,6 +225,6 @@ function step(dt,noRender){
 }
 flushBatches(); flushTrees(); for(const t of GT) if(t.tex) t.tex.needsUpdate=true;
 gfxTag(); if(GFX.auto&&!localStorage.getItem('heatsix-graphics')){ gfxSetPreset(gfxGuess(renderer.getContext())); gfxSave(); }
-gfxApply(true); try{ renderer.compile(scene,camera); }catch(e){}
+gfxApply(true);
+const gpOpen=()=>{ $('play').disabled=false; $('play').textContent='Hit the streets'; titleReady(); padStatus(); }; if(GP.busy) GP.after.push(gpOpen); else gpOpen();
 requestAnimationFrame(frame);
-$('play').disabled=false; $('play').textContent='Hit the streets'; titleReady(); padStatus();

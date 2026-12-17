@@ -32,7 +32,7 @@ const SKYD=new THREE.Mesh(new THREE.SphereGeometry(1500,24,16),SKYM); SKYD.frust
 const POST={on:false,rt:null,w:0,h:0,dyn:1,ms:16,bl:[],ao:null,ao2:null,sr:null,need:'',speed:0,hdr:true};
 const PVS='varying vec2 u; void main(){ u=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }';
 const pmat=(fs,un,def)=>new THREE.ShaderMaterial({vertexShader:PVS,fragmentShader:fs,uniforms:un,defines:def||{},depthTest:false,depthWrite:false});
-const PU={tC:{value:null},tD:{value:null},tA:{value:null},tB:{value:null},tS:{value:null},px:{value:new THREE.Vector2()},dir:{value:new THREE.Vector2()},nf:{value:new THREE.Vector2(.3,2800)},ip:{value:new THREE.Vector2(1,1)},iv:{value:new THREE.Matrix4()},vm:{value:new THREE.Matrix4()},pm:{value:new THREE.Matrix4()},camP:{value:new THREE.Vector3()},
+const PU={tC:{value:null},tD:{value:null},tA:{value:null},tB:{value:null},tS:{value:null},tR:{value:null},px:{value:new THREE.Vector2()},dir:{value:new THREE.Vector2()},nf:{value:new THREE.Vector2(.3,2800)},ip:{value:new THREE.Vector2(1,1)},iv:{value:new THREE.Matrix4()},vm:{value:new THREE.Matrix4()},pm:{value:new THREE.Matrix4()},camP:{value:new THREE.Vector3()},
   thr:{value:1},amt:{value:.1},sunS:{value:new THREE.Vector3()},ray:{value:0},spd:{value:0},vig:{value:0},grain:{value:0},hurt:{value:0},aoK:{value:1},srK:{value:1},hdr:{value:1}};
 const DEPTHF=`uniform sampler2D tD; uniform vec2 nf,ip; float vz(vec2 q){ float d=texture2D(tD,q).x; return nf.x*nf.y/(nf.y-d*(nf.y-nf.x)); } vec3 vp(vec2 q){ float z=vz(q); return vec3((q*2.-1.)*ip*z,-z); }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }`;
@@ -55,7 +55,9 @@ const PM={
   pre:pmat(`varying vec2 u; uniform sampler2D tC; uniform vec2 px; uniform float thr; vec3 g(vec2 o){ vec3 c=min(texture2D(tC,u+o*px).rgb,vec3(24.)); return c/(1.+max(c.r,max(c.g,c.b))*.35); } void main(){ vec3 c=(g(vec2(-.5,-.5))+g(vec2(.5,-.5))+g(vec2(-.5,.5))+g(vec2(.5,.5)))*.25; c=c/(1.-min(max(c.r,max(c.g,c.b))*.35,.95)); float l=max(c.r,max(c.g,c.b)); float k=clamp(l-thr*.6,0.,thr*.8); k=k*k/(1.6*thr); c*=max(k,l-thr)/max(l,1e-4); gl_FragColor=vec4(c,1.); }`,PU),
   dn:pmat(`varying vec2 u; uniform sampler2D tC; uniform vec2 px; void main(){ vec3 c=texture2D(tC,u).rgb*.25; c+=(texture2D(tC,u+px*vec2(-1.,-1.)).rgb+texture2D(tC,u+px*vec2(1.,-1.)).rgb+texture2D(tC,u+px*vec2(-1.,1.)).rgb+texture2D(tC,u+px*vec2(1.,1.)).rgb)*.125; c+=(texture2D(tC,u+px*vec2(0.,-1.6)).rgb+texture2D(tC,u+px*vec2(0.,1.6)).rgb+texture2D(tC,u+px*vec2(-1.6,0.)).rgb+texture2D(tC,u+px*vec2(1.6,0.)).rgb)*.0625; gl_FragColor=vec4(c,1.); }`,PU),
   up:pmat(`varying vec2 u; uniform sampler2D tC,tB; uniform vec2 px; uniform float amt; void main(){ vec3 c=vec3(0.); for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++){ float w=(x==0?2.:1.)*(y==0?2.:1.)/16.; c+=texture2D(tC,u+px*vec2(float(x),float(y))).rgb*w; } gl_FragColor=vec4(texture2D(tB,u).rgb+c*amt,1.); }`,PU),
-  fin:pmat(GLCOM+`varying vec2 u; uniform sampler2D tC,tA,tB,tS; uniform vec2 px,ip; uniform float amt,ray,spd,vig,grain,aoK,srK,hdr; uniform vec3 sunS;
+  // sun rays: smear the bright parts away from the sun (soft, so half size is plenty)
+  ray:pmat(GLCOM+`varying vec2 u; uniform sampler2D tB; uniform vec3 sunS; void main(){ vec2 d=(sunS.xy-u)/14.; vec3 a=vec3(0.); vec2 p=u+d*hH(gl_FragCoord.xy); float w=1.; for(int i=0;i<14;i++){ a+=min(texture2D(tB,p).rgb,vec3(1.6))*w; w*=.93; p+=d; } gl_FragColor=vec4(a,1.); }`,Object.assign({},GU,PU)),
+  fin:pmat(GLCOM+`varying vec2 u; uniform sampler2D tC,tA,tB,tS,tR; uniform vec2 px,ip; uniform float amt,ray,spd,vig,grain,aoK,srK,hdr; uniform vec3 sunS;
     vec3 col(vec2 q){ return texture2D(tC,q).rgb; }
     void main(){ vec2 q=u-.5; float r2=dot(q*vec2(ip.x/ip.y*.75,1.),q*vec2(ip.x/ip.y*.75,1.)); vec3 c;
     #ifdef SPB
@@ -72,30 +74,34 @@ const PM={
     #ifdef BLM
      c+=texture2D(tB,u).rgb*amt;
      #ifdef RAY
-     if(ray>.01){ vec2 d=(sunS.xy-u)/14.; vec3 a=vec3(0.); vec2 p=u+d*hH(gl_FragCoord.xy); float w=1.; for(int i=0;i<14;i++){ a+=min(texture2D(tB,p).rgb,vec3(1.6))*w; w*=.93; p+=d; } c+=a*ray*.018*(hSunC/(hLum(hSunC)+.2)); }
+     if(ray>.01) c+=texture2D(tR,u).rgb*ray*.018*(hSunC/(hLum(hSunC)+.2));
      #endif
     #endif
     #ifdef LEN
      c*=1.-vig*smoothstep(.08,.62,r2);
     #endif
     if(hdr>.5) c=hTone(c); else { c=clamp((c-.5)*hGr.y+.5,0.,1.)*hGt; c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,hGr.z); c=clamp(pow(max(c,0.),vec3(1./hGr.x)),0.,1.); }
-    float n=hH(gl_FragCoord.xy+fract(hT*7.)*113.)-.5; c+=n*(grain*(1.-.6*hLum(c))+1./255.); gl_FragColor=vec4(c,1.); }`,Object.assign({},GU,PU))
+    #ifndef PLN
+     float n=hH(gl_FragCoord.xy+fract(hT*7.)*113.)-.5; c+=n*(grain*(1.-.6*hLum(c))+1./255.);
+    #endif
+    gl_FragColor=vec4(c,1.); }`,Object.assign({},GU,PU))
 };
-function postFree(){ for(const k of ['rt','ao','ao2','sr','sr2']) if(POST[k]){ if(POST[k].depthTexture) POST[k].depthTexture.dispose(); POST[k].dispose(); POST[k]=null; } for(const b of POST.bl) b.dispose(); POST.bl=[]; }
+function postFree(){ if(POST.ao1===POST.ao) POST.ao1=null; for(const k of ['rt','ao','ao1','ao2','sr','sr2','ry']) if(POST[k]){ if(POST[k].depthTexture) POST[k].depthTexture.dispose(); POST[k].dispose(); POST[k]=null; } for(const b of POST.bl) b.dispose(); POST.bl=[]; }
 function postSize(){ // (re)make the off-screen pictures for the current window and settings
-  const v=renderer.getDrawingBufferSize(new THREE.Vector2()), w=v.x|0, h=v.y|0, key=[w,h,GFX.aa,GFX.bloom>0,GFX.ao,GFX.refl>1,GFX.light>0].join(); if(POST.need===key) return; POST.need=key; postFree(); POST.w=w; POST.h=h;
-  const hf=POST.hdr?THREE.HalfFloatType:THREE.UnsignedByteType, o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:hf,depthBuffer:true,stencilBuffer:false};
+  const v=renderer.getDrawingBufferSize(new THREE.Vector2()), w=v.x|0, h=v.y|0, key=[w,h,GFX.aa,GFX.bloom>0,GFX.ao,GFX.refl>1,GFX.light>0,GFX.lens>1,POST.plain].join(); if(POST.need===key) return; POST.need=key; postFree(); POST.w=w; POST.h=h;
+  const hf=POST.hdr&&!POST.plain?THREE.HalfFloatType:THREE.UnsignedByteType, o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:hf,depthBuffer:true,stencilBuffer:false};
   const ms=GFX.aa>1&&renderer.capabilities.isWebGL2; POST.rt=ms?new THREE.WebGLMultisampleRenderTarget(w,h,o):new THREE.WebGLRenderTarget(w,h,o); if(ms) POST.rt.samples=Math.min(GFX.aa,renderer.getContext().getParameter(renderer.getContext().MAX_SAMPLES)||4);
   if(GFX.ao||GFX.refl>1){ const d=new THREE.DepthTexture(w,h); d.type=THREE.UnsignedIntType; d.format=THREE.DepthFormat; d.minFilter=d.magFilter=THREE.NearestFilter; POST.rt.depthTexture=d; }
   const p={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:hf,depthBuffer:false,stencilBuffer:false}, hw=Math.max(1,w>>1), hh=Math.max(1,h>>1);
-  if(GFX.ao){ const q=Object.assign({},p,{type:THREE.UnsignedByteType}); const f=GFX.ao>1?1:2; POST.ao=new THREE.WebGLRenderTarget((w/f)|0,(h/f)|0,q); POST.ao2=new THREE.WebGLRenderTarget((w/f)|0,(h/f)|0,q); }
+  if(GFX.ao){ const q=Object.assign({},p,{type:THREE.UnsignedByteType}), f=GFX.ao>1?1:2; POST.ao2=new THREE.WebGLRenderTarget(hw,hh,q); POST.ao=new THREE.WebGLRenderTarget((w/f)|0,(h/f)|0,q); if(f===1) POST.ao1=new THREE.WebGLRenderTarget(hw,hh,q); else POST.ao1=POST.ao; } // High: worked out at half size, sharpened back up along the edges in the last step
+  if(GFX.lens>1&&GFX.bloom&&GFX.light) POST.ry=new THREE.WebGLRenderTarget(hw,hh,p);
   if(GFX.refl>1){ POST.sr=new THREE.WebGLRenderTarget(hw,hh,p); POST.sr2=new THREE.WebGLRenderTarget(hw,hh,p); }
   if(GFX.bloom){ let a=hw,b=hh; for(let k=0;k<6&&a>7&&b>7;k++){ POST.bl.push([new THREE.WebGLRenderTarget(a,b,p),k?new THREE.WebGLRenderTarget(a,b,p):new THREE.WebGLRenderTarget(a,b,p)]); a>>=1; b>>=1; } POST.bl=POST.bl.flat(); }
 }
 const SV3=new THREE.Vector3();
 function postRun(){
   const U=PU, W=POST.w, H=POST.h, rt=POST.rt; U.nf.value.set(camera.near,camera.far); const t=Math.tan(camera.fov*Math.PI/360); U.ip.value.set(t*camera.aspect,t); U.tD.value=rt.depthTexture||null; U.hdr.value=GFX.light?1:0;
-  if(GFX.ao){ U.px.value.set(1/W,1/H); gfxQuad(PM.ao,POST.ao); U.tA.value=POST.ao.texture; U.dir.value.set(1.2/POST.ao.width,0); gfxQuad(PM.aob,POST.ao2); U.tA.value=POST.ao2.texture; U.dir.value.set(0,1.2/POST.ao.height); gfxQuad(PM.aob,POST.ao); U.tA.value=POST.ao.texture; }
+  if(GFX.ao){ U.px.value.set(1/W,1/H); gfxQuad(PM.ao,POST.ao1); U.tA.value=POST.ao1.texture; const k=GFX.ao>1?.8:1.2; U.dir.value.set(k/POST.ao1.width,0); gfxQuad(PM.aob,POST.ao2); U.tA.value=POST.ao2.texture; U.dir.value.set(0,k/POST.ao1.height); gfxQuad(PM.aob,POST.ao); U.tA.value=POST.ao.texture; }
   if(GFX.refl>1&&GFX.light){ U.tC.value=rt.texture; U.iv.value.copy(camera.matrixWorld); U.vm.value.copy(camera.matrixWorldInverse); U.pm.value.copy(camera.projectionMatrix); U.camP.value.copy(camera.position); gfxQuad(PM.sr,POST.sr); U.tC.value=POST.sr.texture; U.px.value.set(1/POST.sr.width,1/POST.sr.height); gfxQuad(PM.srb,POST.sr2); U.tS.value=POST.sr2.texture; }
   if(GFX.bloom&&POST.bl.length){ const B=POST.bl, n=B.length/2; U.thr.value=GFX.light?1.15/Math.max(.5,GU.hExpo.value):.82; U.tC.value=rt.texture; U.px.value.set(1/W,1/H); gfxQuad(PM.pre,B[0]);
     for(let k=1;k<n;k++){ U.tC.value=B[(k-1)*2].texture; U.px.value.set(1/B[(k-1)*2].width,1/B[(k-1)*2].height); gfxQuad(PM.dn,B[k*2]); }
@@ -103,6 +109,7 @@ function postRun(){
     U.tB.value=last.texture; U.amt.value=GFX.bloom>1?.2:.1; }
   // the sun on the screen, for the rays
   SV3.copy(SUNDIR).multiplyScalar(900).add(camera.position).project(camera); const vis=SV3.z<1&&Math.abs(SV3.x)<1.5&&Math.abs(SV3.y)<1.5; U.sunS.value.set(SV3.x*.5+.5,SV3.y*.5+.5,0); U.ray.value=vis&&GU.hOut.value>.5?Math.max(0,1-NIGHT*1.6)*(1-WX.cloud*.8)*clamp(1.6-Math.max(Math.abs(SV3.x),Math.abs(SV3.y)),0,1):0;
+  if(POST.ry&&U.ray.value>.01){ gfxQuad(PM.ray,POST.ry); U.tR.value=POST.ry.texture; }
   U.spd.value=POST.speed; U.vig.value=GFX.lens>1?.42:GFX.lens?.24:0; U.grain.value=GFX.lens>1?.035:0; U.aoK.value=GFX.ao>1?.95:.85; U.srK.value=1; U.px.value.set(1/W,1/H); U.tC.value=rt.texture;
   gfxQuad(PM.fin,null);
 }
@@ -123,30 +130,34 @@ function shadowAim(dt){ // look a little ahead of the camera, and move in whole 
 let gfxBusy=false;
 function gfxRender(){ camera.updateMatrixWorld(); GU.hCam.value.setFromMatrixPosition(camera.matrixWorld); if(SKYD.visible){ SKYD.matrix.makeTranslation(camera.position.x,camera.position.y,camera.position.z); SKYD.matrixWorldNeedsUpdate=true; } if(POST.on){ postSize(); renderer.setRenderTarget(POST.rt); renderer.render(scene,camera); postRun(); } renderer.setRenderTarget(null); if(!POST.on) renderer.render(scene,camera); }
 function gfxPR(){ return Math.min(window.devicePixelRatio||1,1.6)*GFX.scale*(GFX.smart?POST.dyn:1); }
-function gfxResize(){ const r=gfxPR(); if(Math.abs(renderer.getPixelRatio()-r)>.001) renderer.setPixelRatio(r); }
+function gfxResize(){ if(GP.busy) return; const r=gfxPR(); if(Math.abs(renderer.getPixelRatio()-r)>.001) renderer.setPixelRatio(r); }
 function gfxApply(first){ // make the screen match GFX
   const G=GFX, hd=G.light>0; POST.hdr=renderer.capabilities.isWebGL2&&!!renderer.getContext().getExtension('EXT_color_buffer_float');
-  const fx=(G.bloom||G.ao||G.blur||G.lens||(hd&&G.refl>1)); POST.on=!!fx&&POST.hdr; if(hd&&!POST.on&&G.aa<2&&renderer.getContextAttributes().antialias&&POST.hdr) POST.on=true; // (edges off: draw through a picture without them)
+  const fx=(G.bloom||G.ao||G.blur||G.lens||(hd&&G.refl>1)); POST.on=!!fx&&POST.hdr; POST.plain=!hd&&!fx; const ca=renderer.getContextAttributes().antialias; if(!POST.on&&POST.hdr&&(hd&&G.aa<2&&ca||G.aa>1&&!ca)) POST.on=true; // (edges off, or on when the screen itself can't: draw through a picture that does it right)
   gfxResize(); SETT.render=G.draw;
   GQ.light=G.light; GQ.tex=hd?G.tex:0; GQ.lamps=hd?G.lamps:0; GQ.refl=hd?(G.refl>1&&!POST.on?1:G.refl):0; GQ.wet=hd?Math.max(0,G.wet-0):0; GQ.water=hd?G.water:0; GQ.shadow=G.shadow; GQ.inline=hd&&!POST.on;
   const key=[GQ.light,GQ.tex,GQ.lamps,GQ.refl,GQ.wet,GQ.water,GQ.shadow<3?2:3,GQ.inline?1:0].join('.');
   if(hd&&(HBAKE.size!==[256,256,512,1024][GQ.tex])) gfxBake([256,256,512,1024][GQ.tex]);
   GU.hIsl.value=ISLE.tex; shadowSet();
   const skyOn=hd&&G.sky>0; SKYD.visible=skyOn; scene.background=skyOn?null:skyTex; moon.material.visible=sunDisc.material.visible=stars.material.visible=!skyOn; SKYM.defines={HSKY:G.sky}; if(GQ.inline) SKYM.defines.HINL=1; SKYM.needsUpdate=true;
-  const D=PM.fin.defines={}; if(G.blur) D.SPB=1; if(G.ao) D.AOO=1; if(G.bloom) D.BLM=1; if(G.lens) D.LEN=1; if(G.lens>1&&G.bloom&&hd) D.RAY=1; if(hd&&G.refl>1&&POST.on) D.SRR=1; PM.fin.needsUpdate=true; PM.ao.defines={AON:G.ao>1?18:10,AOK:G.ao>1?'6.0':'5.2'}; PM.ao.needsUpdate=true;
+  const D=PM.fin.defines={}; if(POST.plain) D.PLN=1; if(G.blur) D.SPB=1; if(G.ao) D.AOO=1; if(G.bloom) D.BLM=1; if(G.lens) D.LEN=1; if(G.lens>1&&G.bloom&&hd) D.RAY=1; if(hd&&G.refl>1&&POST.on) D.SRR=1; PM.fin.needsUpdate=true; PM.ao.defines={AON:G.ao>1?18:10,AOK:G.ao>1?'6.0':'5.2'}; PM.ao.needsUpdate=true;
   if(GQ.key!==key){ GQ.key=key; for(const m of HMATS) m.needsUpdate=true; }
   if(!POST.on) postFree(), POST.need='';
   // brightness and so on: worked into the picture by the new renderer, a simple filter on the old one
   const st=GTONE[G.tone]||GTONE.natural; renderer.domElement.style.filter=hd||POST.on?'':[G.bright!==100?`brightness(${G.bright}%)`:'',G.contrast!==100?`contrast(${G.contrast}%)`:'',G.sat!==100?`saturate(${G.sat}%)`:'',st.css].join(' ').trim();
-  if(!hd&&POST.on) GU.hGr.value.set(G.bright/100,G.contrast/100*st.c,G.sat/100*st.s,0), GU.hGt.value.set(...st.m);
+  if(!hd&&POST.on) GU.hGr.value.set(G.bright/100,G.contrast/100*st.c,G.sat/100*(POST.plain&&st===GTONE.natural?1:st.s),0), GU.hGt.value.set(...st.m);
   if(typeof gfxModels==='function') gfxModels(first); if(typeof gfxCity==='function') gfxCity(first); if(typeof fxSetup==='function') fxSetup(first);
   if(hd){ gfxRefresh(); } else { skyT=0; updateSky(0); }
-  $('fps').hidden=!G.showfps;
+  if(typeof gfxWarm==='function') gfxWarm();
+  $('fps').hidden=!G.showfps; gpBuild(POST.on?[SKYM,PM.fin,...(G.ao?[PM.ao,PM.aob]:[]),...(hd&&G.refl>1?[PM.sr,PM.srb]:[]),...(G.bloom?[PM.pre,PM.dn,PM.up]:[]),...(D.RAY?[PM.ray]:[])]:[]);
 }
+function gfxLater(){ GP.want=true; stillDirty(); } // put the settings into effect with the next frame (so quick changes in the menu don't pile up)
+function gfxWait(dt){ // true while the shaders for new settings are still being built
+  if(!GP.busy){ if(!GP.want) return false; GP.want=false; gfxApply(); } gpTick(); gpNote(); if(!GP.busy&&GP.want) return gfxWait(dt); return GP.busy; }
 function gfxRefresh(){ updateSky(0); modAll('pose'); if(GFX.light) gfxLight(0); } // light it again after a change while the game stands still
 let FPS={t:0,n:0,ms:16.7,slow:0,auto:0,drops:0};
 function gfxTick(real){ // real: seconds since the last frame. Frame counter, smart resolution, and the first-visit check
-  if(document.hidden) return; if(real>.25){ if(real<2&&GFX.auto&&FPS.drops<4&&(state==='start'||state==='play')) gfxWatch(real); return; } FPS.ms+=(real*1000-FPS.ms)*.06; FPS.t+=real; if(FPS.t>.5){ FPS.t=0; const tx=Math.round(1000/FPS.ms)+' FPS'; if(GFX.showfps) $('fps').textContent=tx; if($('stF')) $('stF').textContent=tx;
+  if(document.hidden||GP.busy) return; if(real>.25){ if(real<2&&GFX.auto&&FPS.drops<4&&(state==='start'||state==='play')) gfxWatch(real); return; } FPS.ms+=(real*1000-FPS.ms)*.06; FPS.t+=real; if(FPS.t>.5){ FPS.t=0; const tx=Math.round(1000/FPS.ms)+' FPS'; if(GFX.showfps) $('fps').textContent=tx; if($('stF')) $('stF').textContent=tx;
     if(GFX.smart){ const lim=GFX.fps?1000/GFX.fps+3:19; const d=POST.dyn; if(FPS.ms>lim+4&&d>.55) POST.dyn=Math.max(.55,d-.08); else if(FPS.ms<lim&&d<1) POST.dyn=Math.min(1,d+.04); if(POST.dyn!==d) gfxResize(); } else if(POST.dyn!==1){ POST.dyn=1; gfxResize(); } }
   if(GFX.auto&&FPS.drops<4&&(state==="start"||state==="play")) gfxWatch(real);
 }
