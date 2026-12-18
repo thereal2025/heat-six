@@ -399,7 +399,7 @@ function damage(v,amt,imp){
   v.hp-=amt*(v.armK||1)*(v.isPlayer&&!v.s.air?CARTOUGH:1);
   if(imp>16&&Math.random()<.45&&!v.s.armored){ const f=pick(WINF); breakWindow(v,f,0,0); } // hard crashes can pop a window (not armoured glass)
   if(v.hp<=0&&!v.wrecked){ v.wrecked=true; v.m.body.color.set('#2a2826');
-    if(v.isPlayer) toast(`Engine's dead. Bail out (${KEYL[inputMode].use}) before it blows`,'red');
+    if(v.isPlayer) toast(`Engine's dead and it's catching fire. Bail out (${KEYL[inputMode].use})`,'red');
     else if(v.driver){ ejectDriver(v); v.driver=false; } }
   if(v.hp<=-45&&!v.exploded) explode(v);
 }
@@ -435,10 +435,10 @@ function carMove(v,dt){ // move and slide off walls, in steps of half a metre at
 const GRAV=18;
 function carVertical(v,dt,ox,oz){
   const fx=Math.sin(v.h), fz=Math.cos(v.h), hl=v.s.L*.38, y=v.pos.y;
-  let x=v.pos.x, z=v.pos.z, hf=rampH(x+fx*hl,z+fz*hl), hr=rampH(x-fx*hl,z-fz*hl), gy=(hf+hr)/2;
+  let x=v.pos.x, z=v.pos.z, hf=rampH(x+fx*hl,z+fz*hl,y), hr=rampH(x-fx*hl,z-fz*hl,y), gy=(hf+hr)/2;
   if(!v.air&&gy>y+.6&&ox!==undefined){ // drove into the side of a ramp: that's a wall, not a jump
     const sp=hyp(v.vx,v.vz); v.pos.x=x=ox; v.pos.z=z=oz; v.vx*=-.25; v.vz*=-.25; if(sp>7) damage(v,(sp-7)*1.5,sp);
-    hf=rampH(x+fx*hl,z+fz*hl); hr=rampH(x-fx*hl,z-fz*hl); gy=(hf+hr)/2; }
+    hf=rampH(x+fx*hl,z+fz*hl,y); hr=rampH(x-fx*hl,z-fz*hl,y); gy=(hf+hr)/2; }
   if(v.air){
     v.airT+=dt; v.vy-=GRAV*dt; const ny=y+v.vy*dt; v.pitch=Math.max(-.45,v.pitch-.3*dt); // the nose slowly drops
     if(ny<=gy){ const imp=-v.vy; v.air=false; v.vy=0; v.pos.y=gy; landed(v,imp); } else { v.pos.y=ny; if(v.air0&&ny>v.air0.pk) v.air0.pk=ny; }
@@ -483,7 +483,7 @@ function updateVehicles(dt){
     if(v.s.custom||v.sink){ modAny('vehicle',v,dt); continue; } // boats and aircraft fly and float on their own rules
     let thr=0,st=0,hb=false;
     if(v.isPlayer){ thr=P.in.thr; st=P.in.st; hb=P.in.hb; }
-    else if(v.driver&&!v.wrecked){ [thr,st]= v.ai==='chase'?aiChase(v,dt):v.ai==='road'?aiRoad(v,dt):v.ai==='goto'&&v.goal?aiGoto(v,dt):[0,0]; }
+    else if(v.driver&&!v.wrecked){ [thr,st]= v.ai==='chase'?aiChase(v,dt):v.ai==='road'?aiRoad(v,dt):v.ai==='hw'&&window.aiHw?aiHw(v,dt):v.ai==='goto'&&v.goal?aiGoto(v,dt):[0,0]; }
     else if(Math.abs(v.vx)+Math.abs(v.vz)<.02&&!v.air&&!(v.s.bike&&Math.abs(v.lean-(v.fallen?1.45:-.16))>.01)) continue;
     else if(v.deadDriver) st=v.slump; // body slumped on the wheel: the car drifts off line
     drive(v,thr,st,hb,dt);
@@ -517,7 +517,7 @@ function boxHit(A,B){
 const CC={x:0,z:0};
 function resolveCar(v){
   const fx=Math.sin(v.h), fz=Math.cos(v.h), r=v.s.w/2, off=v.s.L/2-r; let nx=0,nz=0,hit=false; CC.wet=!!(v.isPlayer||v.sink);
-  for(const k of [1,-1,0]){ CC.x=v.pos.x+fx*off*k; CC.z=v.pos.z+fz*off*k; const ox=CC.x, oz=CC.z, n=resolve(CC,r);
+  for(const k of [1,-1,0]){ CC.x=v.pos.x+fx*off*k; CC.z=v.pos.z+fz*off*k; const ox=CC.x, oz=CC.z, n=resolve(CC,r,v.pos.y||0);
     if(n){ v.pos.x+=CC.x-ox; v.pos.z+=CC.z-oz; nx+=n[0]; nz+=n[1]; hit=true; } }
   if(!hit) return null; const l=hyp(nx,nz)||1; return [nx/l,nz/l];
 }

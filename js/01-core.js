@@ -1,15 +1,18 @@
 // Heat Six · Constants, street names, the renderer and scene, colliders, and the batched geometry everything is built from.
 const $ = id => document.getElementById(id);
+const SPK={w:1,s:1,p:1}; // fitness: walking, sprinting and punching speed-ups (44-fitness sets them)
 // ================= constants & helpers =================
-const CELL = 80, SIDE = 30.4, IMIN = -6, IMAX = 7, JMIN = -6, JMAX = 3;
-const BXMIN = -555, BXMAX = 635, BZMIN = -555, BZMAX = 254;
+const CELL = 80, SIDE = 30.4, IMIN = -10, IMAX = 10, JMIN = -9, JMAX = 3;
+// the city's streets fill CITYB; the highways go round it, and Pearson sits out past the north-west corner. You can go anywhere in the B*MIN..B*MAX box.
+const CITYB = {x0:-880, x1:880, z0:-800, z1:256};
+const BXMIN = -2040, BXMAX = 1010, BZMIN = -1840, BZMAX = 254;
 // streets, west to east (x = i*80) and north to south (z = j*80)
-const NSN = ['Dufferin St','Ossington Ave','Bathurst St','Spadina Ave','University Ave','Bay St','Yonge St','Church St','Jarvis St','Sherbourne St','Parliament St','Don Valley Pkwy','Broadview Ave','Pape Ave'];
-const EWN = ['St Clair Ave','Dupont St','Bloor St','Harbord St','College St','Dundas St','Queen St','King St','Front St','Lake Shore Blvd'];
+const NSN = ['Keele St','Parkside Dr','Roncesvalles Ave','Lansdowne Ave','Dufferin St','Ossington Ave','Bathurst St','Spadina Ave','University Ave','Bay St','Yonge St','Church St','Jarvis St','Sherbourne St','Parliament St','Bayview Ave','Broadview Ave','Pape Ave','Jones Ave','Greenwood Ave','Coxwell Ave'];
+const EWN = ['Lawrence Ave','Eglinton Ave','Davisville Ave','St Clair Ave','Dupont St','Bloor St','Harbord St','College St','Dundas St','Queen St','King St','Front St','Lake Shore Blvd'];
 function nsName(i){ return NSN[i-IMIN]||''; }
 function ewName(j,x){ // some streets change name along the way, like the real ones
   if(j===-4&&x>400) return 'Danforth Ave'; if(j===-3&&x>-140) return 'Wellesley St'; if(j===-2&&x>0) return 'Carlton St';
-  const n=EWN[j-JMIN]||''; return (j===-6||j===-4||j===-1||j===0||j===1||j===2||j===-2)&&x!==undefined?n+(x<0?' W':' E'):n; }
+  const n=EWN[j-JMIN]||''; return (j===-9||j===-8||j===-6||j===-4||j===-1||j===0||j===1||j===2||j===-2)&&x!==undefined?n+(x<0?' W':' E'):n; }
 const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
 const rnd = (a,b) => a + Math.random()*(b-a);
 const pick = a => a[Math.random()*a.length|0];
@@ -127,7 +130,7 @@ function resolve(p,r,y){ // y: how high off the ground this thing is (default 0)
   const i0=Math.floor((p.x-r)/CELL),i1=Math.floor((p.x+r)/CELL),j0=Math.floor((p.z-r)/CELL),j1=Math.floor((p.z+r)/CELL);
   for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const arr=COL.get((i+100)*1000+j+100);if(arr)for(const b of arr){ if(b.h<=yy+.3) continue; const n=pushOut(p,r,b);if(n){nx+=n[0];nz+=n[1];hit=true;}}}
   if(yy<3) for(const t of trams){const n=pushOut(p,r,t.box);if(n){nx+=n[0];nz+=n[1];hit=true;}}
-  if(p.x>1000){ if(!hit) return null; const l=hyp(nx,nz)||1; return [nx/l,nz/l]; } // the story's indoor sets are built far east of the city: their own walls hold you in
+  if(p.x>1200){ if(!hit) return null; const l=hyp(nx,nz)||1; return [nx/l,nz/l]; } // the story's indoor sets are built far east of the city: their own walls hold you in
   if(p.x<BXMIN){p.x=BXMIN;nx+=1;hit=true;} if(p.x>BXMAX){p.x=BXMAX;nx-=1;hit=true;}
   if(p.z<BZMIN){p.z=BZMIN;nz+=1;hit=true;}
   if(p.z>BZMAX&&!p.wet&&!isLand(p.x,p.z)){p.z=BZMAX;nz-=1;hit=true;} // the lake: only swimmers and boats past the quay
@@ -140,22 +143,31 @@ function resolve(p,r,y){ // y: how high off the ground this thing is (default 0)
 const GT=[];
 function groundTile(x0,z0,w,h,cw,ch,alpha){ const c=document.createElement('canvas'); c.width=cw; c.height=ch; const ctx=c.getContext('2d'); ctx.setTransform(cw/w,0,0,ch/h,-x0*cw/w,-z0*ch/h); const t={x0,z0,w,h,c,ctx,alpha}; GT.push(t); return t; }
 for(const x0 of [-560,-160,240]) for(const z0 of [-560,-152]) groundTile(x0,z0,400,408,2048,2048);
+{ const GPM=3.2; // pixels a metre in the new parts (the old downtown has 5; these are a lot of ground, and graphics memory is tight on small laptops)
+  for(const [x0,w] of [[-880,320],[640,240]]) for(const [z0,h] of [[-800,240],[-560,408],[-152,408]]) groundTile(x0,z0,w,h,Math.round(w*GPM),Math.round(h*GPM));
+  for(const x0 of [-560,-160,240]) groundTile(x0,-800,400,240,Math.round(400*GPM),Math.round(240*GPM)); }
 const ISLE=groundTile(-560,256,1024,256,4096,1024,true);
-const MAPB={x0:-560,z0:-560,w:1200,h:1200}, MAPK=2048/1200, mapc=document.createElement('canvas'); mapc.width=mapc.height=2048;
+const SHOREW=groundTile(-880,256,320,96,1024,308,true), SHOREE=groundTile(464,256,416,96,1332,308,true); // beaches west and east of the old waterfront
+const MAPB={x0:-880,z0:-800,w:1760,h:1440}, MAPK=3072/1760, mapc=document.createElement('canvas'); mapc.width=3072; mapc.height=Math.round(1440*MAPK); // a small copy of the ground (HD grass reads it)
+const WB={x0:-2100,z0:-1900,w:3150,h:2500}; // the whole world, for the maps
 const mapx=mapc.getContext('2d'); mapx.setTransform(MAPK,0,0,MAPK,-MAPB.x0*MAPK,-MAPB.z0*MAPK);
-mapx.fillStyle='#2f6f96'; mapx.fillRect(-560,256,1200,400); // the lake (the tiles leave it see-through)
+mapx.fillStyle='#2f6f96'; mapx.fillRect(-880,256,1760,400); // the lake (the tiles leave it see-through)
 const CTXS=[...GT.map(t=>t.ctx),mapx];
 const g=new Proxy({},{ get(_,k){ const v=CTXS[0][k]; return typeof v==='function'?(...a)=>{ for(const c of CTXS) c[k](...a); }:v; }, set(_,k,v){ for(const c of CTXS) c[k]=v; return true; } });
-const R = (x,z,w,h,c) => { g.fillStyle=c; g.fillRect(x,z,w,h); };
-const gline = (x1,z1,x2,z2,c,w) => { g.strokeStyle=c; g.lineWidth=w; g.beginPath(); g.moveTo(x1,z1); g.lineTo(x2,z2); g.stroke(); };
-const gpoly = (pts,c) => { g.fillStyle=c; g.beginPath(); g.moveTo(pts[0][0],pts[0][1]); for(let k=1;k<pts.length;k++) g.lineTo(pts[k][0],pts[k][1]); g.closePath(); g.fill(); };
-const gcirc = (x,z,r,c) => { g.fillStyle=c; g.beginPath(); g.arc(x,z,r,0,TAU); g.fill(); };
-R(-560,-560,1200,816,'#bdb7ad');
+// the drawing helpers only touch the tiles a shape lands on (there are a lot of tiles now)
+const GTB=[...GT.map(t=>[t.ctx,t.x0,t.z0,t.x0+t.w,t.z0+t.h]),[mapx,MAPB.x0,MAPB.z0,MAPB.x0+MAPB.w,MAPB.z0+MAPB.h]];
+const gOn=(a,b,c,d,f)=>{ for(const T of GTB) if(c>=T[1]&&a<=T[3]&&d>=T[2]&&b<=T[4]) f(T[0]); };
+const R = (x,z,w,h,c) => { const x1=x+w, z1=z+h; gOn(Math.min(x,x1),Math.min(z,z1),Math.max(x,x1),Math.max(z,z1),q=>{ q.fillStyle=c; q.fillRect(x,z,w,h); }); };
+const gline = (x1,z1,x2,z2,c,w) => { const m=w/2+1; gOn(Math.min(x1,x2)-m,Math.min(z1,z2)-m,Math.max(x1,x2)+m,Math.max(z1,z2)+m,q=>{ q.strokeStyle=c; q.lineWidth=w; q.beginPath(); q.moveTo(x1,z1); q.lineTo(x2,z2); q.stroke(); }); };
+const gpoly = (pts,c) => { let a=1e9,b=1e9,e=-1e9,d=-1e9; for(const p of pts){ if(p[0]<a)a=p[0]; if(p[0]>e)e=p[0]; if(p[1]<b)b=p[1]; if(p[1]>d)d=p[1]; }
+  gOn(a,b,e,d,q=>{ q.fillStyle=c; q.beginPath(); q.moveTo(pts[0][0],pts[0][1]); for(let k=1;k<pts.length;k++) q.lineTo(pts[k][0],pts[k][1]); q.closePath(); q.fill(); }); };
+const gcirc = (x,z,r,c) => { gOn(x-r,z-r,x+r,z+r,q=>{ q.fillStyle=c; q.beginPath(); q.arc(x,z,r,0,TAU); q.fill(); }); };
+R(-880,-800,1760,1056,'#bdb7ad');
 
 // ================= batched geometry =================
 // Walls, roofs and props are merged per 160 m chunk and per material: the whole city is a couple of hundred draw calls.
 const BATCH=new Map();
-function batchFor(x,z,mat){ const k=Math.floor(x/160)+','+Math.floor(z/160)+'|'+mat; let b=BATCH.get(k); if(!b){ b={mat,p:[],n:[],u:[],c:[]}; if(mat==='glass'||mat==='res'){ b.f=[]; b.s=[]; } BATCH.set(k,b); } return b; }
+function batchFor(x,z,mat){ const cs=x<-520||x>600||z<-520?320:160, k=Math.floor(x/cs)+','+Math.floor(z/cs)+'|'+mat+cs; /* the newer parts of town, out past the old streets, in bigger pieces (fewer draws when they're far off) */ let b=BATCH.get(k); if(!b){ b={mat,p:[],n:[],u:[],c:[]}; if(mat==='glass'||mat==='res'){ b.f=[]; b.s=[]; } BATCH.set(k,b); } return b; }
 const TC=new THREE.Color(), TC2=new THREE.Color();
 function quad(b,ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,u0,v0,u1,v1,col){
   b.p.push(ax,ay,az,bx,by,bz,cx,cy,cz, ax,ay,az,cx,cy,cz,dx,dy,dz);
@@ -216,17 +228,31 @@ const SHOPS=[
   {i:-4,j:1,f:'s',o:0,k:'boxoff',nm:'SkyLid Box Office',t:'Tickets · will call · staff only after the first pitch'},
   {i:-6,j:-2,f:'e',o:-8,k:'home',hi:0,nm:'212 Ossington Ave',t:'Basement apartment · ring twice'},
   {i:-6,j:-2,f:'e',o:10,W:16,D:15,wide:true,k:'hgar',hi:0,nm:'Residents Only',t:'Private garage · no parking'},
-  {i:-5,j:1,f:'n',o:-12,k:'home',hi:1,nm:'35 Liberty St',t:'Lofts · unit 4'},
+  {i:-5,j:1,f:'n',o:-13,W:16,D:14,H:5.6,k:'home',hi:1,nm:'35 Liberty St',t:'Lofts · unit 4'},
   {i:-5,j:1,f:'n',o:8,W:16,D:15,wide:true,k:'hgar',hi:1,nm:'Residents Only',t:'Private garage · no parking'},
-  {i:0,j:2,f:'n',o:-12,k:'home',hi:2,nm:'9 Queens Quay',t:'Townhouse'},
-  {i:0,j:2,f:'n',o:8,W:16,D:15,wide:true,k:'hgar',hi:2,nm:'Residents Only',t:'Private garage · no parking'}
+  {i:0,j:2,f:'n',o:-13.5,W:20,D:17,H:5.6,k:'home',hi:2,nm:'9 Queens Quay',t:'Townhouse'},
+  {i:0,j:2,f:'n',o:8,W:16,D:15,wide:true,k:'hgar',hi:2,nm:'Residents Only',t:'Private garage · no parking'},
+  {i:-1,j:-2,f:'s',o:6.5,k:'pharm',nm:'Grange Pharmacy',t:'First aid · vitamins · open late'},
+  {i:1,j:-1,f:'s',o:13,k:'liquor',nm:'Six Spirits',t:'Beer · wine · spirits'},
+  {i:-4,j:-2,f:'n',o:-6.5,k:'bakery',nm:'Augusta Bakery',t:'Butter tarts since 1962'},
+  {i:0,j:1,f:'n',o:-2,W:16,D:14,k:'hotel',nm:'The Harbour Grand',t:'Hotel · rooms by the night'},
+  // style and fitness: clothes, shoes, ink, hair, and gyms around the city
+  {i:-6,j:0,f:'n',o:6.5,k:'cloth',nm:'Queen West Threads',t:'New · vintage · fitting rooms in the back'},
+  {i:0,j:-5,f:'s',o:6.5,k:'cloth',nm:'Maison Bloor',t:'Yorkville · designer · by appointment, or not'},
+  {i:-2,j:0,f:'n',o:-6.5,k:'shoes',nm:'Sole Society',t:'Sneakers · boots · dress shoes'},
+  {i:-4,j:-1,f:'s',o:6.5,k:'tattoo',nm:'Kensington Ink',t:'Tattoos · piercings · walk-ins welcome'},
+  {i:1,j:-1,f:'s',o:-6.5,k:'barber',nm:'Fade Factory',t:'Cuts · fades · colour · hot shaves'},
+  {i:-2,j:1,f:'n',o:8,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'King West · open 24 hours'},
+  {i:1,j:-2,f:'n',o:8,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'Downtown · open 24 hours'},
+  {i:-5,j:-4,f:'s',o:6.5,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'Koreatown · open 24 hours'},
+  {i:6,j:-6,f:'s',o:6.5,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'East End · open 24 hours'}
 ];
 const FACE={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 for(const S of SHOPS){
   const gar=S.k==='garage'||!!S.wide, W=S.W||(gar?16:12), D=S.D||(gar?15:11), cx=(S.i+.5)*CELL, cz=(S.j+.5)*CELL, n=FACE[S.f], a=[-n[1],n[0]];
   const fx=cx+n[0]*27.5+(n[0]?0:S.o), fz=cz+n[1]*27.5+(n[0]?S.o:0); // middle of the shop front, on the sidewalk edge
   const mx=fx-n[0]*D/2, mz=fz-n[1]*D/2, hx=(n[0]?D:W)/2+.4, hz=(n[0]?W:D)/2+.4;
-  Object.assign(S,{W,D,H:gar?6.2:4.8,cx,cz,n,a,fx,fz,x:mx,z:mz,h:Math.atan2(n[0],n[1])});
+  Object.assign(S,{W,D,H:S.H||(gar?6.2:4.8),cx,cz,n,a,fx,fz,x:mx,z:mz,h:Math.atan2(n[0],n[1])});
   RESERVE.push([mx-hx,mx+hx,mz-hz,mz+hz]);
 }
 

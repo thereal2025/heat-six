@@ -9,13 +9,23 @@ function infAmmo(){ return DEV.on&&DEV.ammo; }
 const STEPS=['Get in your car','Drive to Kensington','Shake the crew','Stash the bag','Replay the job'];
 const onOff=b=>b?'On':'Off';
 let devSel=0, devSpawned=null, devRamp=0, devRide=0; const DEVRIDES=['super','muscle','pickup','offroad','armored','sportbike'];
+// ---- an amount of money to add or take away: type any number, or step through round amounts with left and right (both dev menus use it) ----
+const DAMT={v:10000,fresh:true,P:[100,500,1000,5000,10000,25000,50000,100000,250000,500000,1000000,5000000,10000000]};
+function damtStep(d){ const L=DAMT.P; let i=L.findIndex(x=>x>=DAMT.v); if(i<0) i=L.length; i=d>0?(L[i]===DAMT.v?i+1:i):i-1; DAMT.v=L[clamp(i,0,L.length-1)]; DAMT.fresh=true; }
+function damtKey(e){ const c=e.code; // true: the key changed the amount
+  if(/^(Digit|Numpad)[0-9]$/.test(c)){ const d=+c.slice(-1); DAMT.v=DAMT.fresh?d:Math.min(999999999,DAMT.v*10+d); DAMT.fresh=false; return true; }
+  if(c==='Backspace'||c==='Delete'){ DAMT.v=DAMT.fresh?0:Math.floor(DAMT.v/10); DAMT.fresh=false; return true; }
+  if(c==='ArrowLeft'||c==='KeyA'){ damtStep(-1); return true; } if(c==='ArrowRight'||c==='KeyD'){ damtStep(1); return true; } return false; }
+const damtTxt=()=>'$'+DAMT.v.toLocaleString('en-CA')+(DAMT.fresh?'':'_');
 const DEVI=[
   {t:'Dev mode',v:()=>onOff(DEV.on),f(){ DEV.on=!DEV.on; if(DEV.on&&DEV.ghost) clearStars(); return DEV.on?'Dev mode on. Everything below works now.':'Dev mode off. Back to normal rules.'; }},
   {t:'God mode: no damage, no cuffs',v:()=>onOff(DEV.god),f(){ DEV.god=!DEV.god; return 'God mode '+onOff(DEV.god).toLowerCase(); }},
   {t:'Cops ignore you',v:()=>onOff(DEV.ghost),f(){ DEV.ghost=!DEV.ghost; if(DEV.ghost) clearStars(); return DEV.ghost?'Cops will ignore you':'Cops are back on the job'; }},
   {t:'Infinite ammo',v:()=>onOff(DEV.ammo),f(){ DEV.ammo=!DEV.ammo; return 'Infinite ammo '+onOff(DEV.ammo).toLowerCase(); }},
   {t:'Show hitboxes',v:()=>onOff(DEV.boxes),f(){ DEV.boxes=!DEV.boxes; return DEV.boxes?'Hitboxes on: yellow body, cyan glass, orange tires, red people':'Hitboxes off'; }},
-  {t:'Give $10,000',f(){ P.cash+=10000; return '+$10,000. You now have $'+P.cash.toLocaleString('en-CA'); }},
+  {t:'Amount: type a number, or ← →',amt:true,v:damtTxt,f(){ damtStep(1); return null; }},
+  {t:'Add that much money',v:()=>'+$'+DAMT.v.toLocaleString('en-CA'),f(){ P.cash+=DAMT.v; DAMT.fresh=true; return 'Added $'+DAMT.v.toLocaleString('en-CA')+'. You now have $'+P.cash.toLocaleString('en-CA'); }},
+  {t:'Take that much away',v:()=>'−$'+DAMT.v.toLocaleString('en-CA'),f(){ const n=Math.min(P.cash,DAMT.v); P.cash-=n; DAMT.fresh=true; return 'Took away $'+n.toLocaleString('en-CA')+'. You now have $'+P.cash.toLocaleString('en-CA'); }},
   {t:'Give every gun and ammo',f(){ for(const k of WORDER){ if(k==='fists') continue; P.owned[k]=true; if(!melee(k)) P.ammo[k]=Math.max(P.ammo[k]||0,WEAPONS[k].give*4); } if(P.weapon==='fists') setWeapon('pistol'); return 'Every weapon, fully loaded (hold '+KEYL[inputMode].wheel+' for the wheel)'; }},
   {t:'Heal Dev and fix the car',f(){ P.hp=100; if(P.car) repair(P.car); return P.car?'Healed, and the car is like new':'Healed'; }},
   {t:'Add a wanted star',f(){ if(DEV.ghost){ devMsg('Turn off "Cops ignore you" first'); return null; } addStars(1,'Dev: wanted'); return 'Wanted level: '+WA.stars+' star'+(WA.stars>1?'s':''); }},
@@ -34,7 +44,7 @@ function renderDev(){
   devEl.innerHTML=DEVI.map((it,i)=>{ const v=it.v?it.v():''; return `<button class="dv${i===devSel?' sel':''}${i&&!DEV.on?' off':''}" data-i="${i}" tabindex="-1"><span>${it.t}</span>${v?`<b class="${v==='On'?'on':v==='Off'?'no':''}">${v}</b>`:''}</button>`; }).join('');
 }
 function devHL(){ [...devEl.children].forEach((b,i)=>b.classList.toggle('sel',i===devSel)); }
-function devNav(d){ devSel=(devSel+d+DEVI.length)%DEVI.length; devHL(); const b=devEl.children[devSel]; if(b&&b.scrollIntoView) b.scrollIntoView({block:'nearest'}); }
+function devNav(d){ devSel=(devSel+d+DEVI.length)%DEVI.length; if(DEVI[devSel].amt){ DAMT.fresh=true; renderDev(); } devHL(); const b=devEl.children[devSel]; if(b&&b.scrollIntoView) b.scrollIntoView({block:'nearest'}); }
 function devAct(){
   const it=DEVI[devSel]; if(devSel>0&&!DEV.on){ devMsg('Turn dev mode on first (top row)'); return; }
   const msg=it.f(); devSave(); renderDev(); if(msg==null) return; devMsg(msg);

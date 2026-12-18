@@ -26,8 +26,21 @@ const KINDS={
   jewel:{wall:'#1a1a1a',trim:'#c9a227',sign:['#141414','#c9a227'],floor:'#e8e2d6',lin:'#f4efe6',rob:null,label:'Jeweller'},
   boxoff:{wall:'#1f4e8c',trim:'#f2f2f2',sign:['#1f4e8c','#ffffff'],floor:'#bdb7ab',lin:'#e9e4da',rob:null,label:'Box office'},
   home:{wall:'#7a5a48',trim:'#2b2b2b',sign:['#2b2b2b','#f4f1ea'],floor:'#a47c5b',lin:'#efe6d8',rob:null,label:'Home'},
-  hgar:{wall:'#4a4f57',trim:'#2ec4b6',sign:['#15161a','#2ec4b6'],floor:'#8f8f8a',lin:'#9da1a6',rob:null,label:'Private garage'}
+  hgar:{wall:'#4a4f57',trim:'#2ec4b6',sign:['#15161a','#2ec4b6'],floor:'#8f8f8a',lin:'#9da1a6',rob:null,label:'Private garage'},
+  cloth:{wall:'#f1ede6',trim:'#1b1b1f',sign:['#141418','#f6efe2'],floor:'#b89d7d',lin:'#f4f1ea',rob:[400,900],shirt:'#1b1b1f',label:'Clothing',verb:'shop for clothes'},
+  shoes:{wall:'#2b2f36',trim:'#ff5a3c',sign:['#ff5a3c','#ffffff'],floor:'#c9c4bb',lin:'#e9e6df',rob:[300,700],shirt:'#ff5a3c',label:'Shoes',verb:'try on shoes'},
+  tattoo:{wall:'#1c1a1f',trim:'#b31b3a',sign:['#101012','#e9d9b0'],floor:'#2a2628',lin:'#3a3438',rob:[300,600],shirt:'#141416',label:'Tattoos & piercing',verb:'get tattooed or pierced'},
+  barber:{wall:'#e9e2d4',trim:'#c8102e',sign:['#1f2a44','#f4f1ea'],floor:'#e8e4dc',lin:'#f3efe7',rob:[300,600],shirt:'#1f2a44',label:'Barber & salon',verb:'get a cut'},
+  gym:{wall:'#26282d',trim:'#4cd3a5',sign:['#111214','#4cd3a5'],floor:'#2e3034',lin:'#3a3d43',rob:null,shirt:'#111214',label:'Gym',verb:'shakes and coaching'},
+  pharm:{wall:'#f2f4f5',trim:'#1f9a6b',sign:['#1f9a6b','#ffffff'],floor:'#dfe3e4',lin:'#f4f6f7',rob:[400,900],shirt:'#f4f6f7',label:'Pharmacy'},
+  liquor:{wall:'#2b2420',trim:'#b5892f',sign:['#1d1a17','#e6c068'],floor:'#8a7a66',lin:'#e9e1d2',rob:[600,1300],shirt:'#3a2f28',label:'Beer, wine & spirits'},
+  bakery:{wall:'#f3e9d8',trim:'#b5542f',sign:['#f3e9d8','#8a3a1f'],floor:'#c9a27a',lin:'#f7efe2',rob:[250,600],shirt:'#f3e9d8',label:'Bakery'},
+  hotel:{wall:'#1e2a3a',trim:'#c9a227',sign:['#141b26','#e6c068'],floor:'#e8e2d6',lin:'#f4efe6',rob:null,shirt:'#1e2a3a',label:'Hotel'}
 };
+// every gym has the same floor plan. u: across the room, v: from the front window to the back wall, f: which way you face using it
+const GYMEQ=[{k:'tread',u:3.2,v:2.3,f:'f'},{k:'tread',u:5.2,v:2.3,f:'f'},{k:'tread',u:7.2,v:2.3,f:'f'},{k:'bike',u:-3.6,v:6.2,f:'f'},{k:'bike',u:-3.6,v:8.0,f:'f'},
+  {k:'bench',u:0,v:7.4,f:'b'},{k:'bench',u:3.4,v:7.4,f:'b'},{k:'squat',u:7.0,v:9.0,f:'f'},{k:'curl',u:-1.6,v:13.6,f:'b'},{k:'curl',u:1.6,v:13.6,f:'b'},
+  {k:'pull',u:6.6,v:12.8,f:'f'},{k:'bag',u:-6.6,v:11.4,f:'r'},{k:'mat',u:3.0,v:12.8,f:'f'}];
 const FOOD={
   coffee:{name:'Double-double',d:'Two cream, two sugar',p:2,hp:5,st:35,buff:{kind:'regen',k:1.7,dur:150}},
   donut:{name:'Maple dip donut',p:2,hp:12},
@@ -67,11 +80,21 @@ const FOOD={
   nachos:{name:'Nachos',p:14,hp:45},
   vodka:{name:'Vodka soda',d:'Wobbly',p:14,buff:{kind:'drunk',k:1,dur:60}},
   bottle:{name:'Bottle service',d:'The DJ shouts you out',p:500,hp:20,buff:{kind:'drunk',k:1,dur:90}},
+  champ:{name:'Champagne',d:'Bubbly · for the big wins',p:60,hp:15,buff:{kind:'drunk',k:1,dur:60}},
+  beer:{name:'Tall can of lager',d:'Cold from the store fridge',p:4,hp:5,buff:{kind:'drunk',k:1,dur:45}},
+  wine:{name:'Bottle of red',d:'Niagara red · sip it slow',p:19,hp:10,buff:{kind:'drunk',k:1,dur:75}},
+  icewine:{name:'Icewine',d:'Sweet, golden, strong',p:45,hp:15,buff:{kind:'drunk',k:1,dur:60}},
+  vitamins:{name:'Multivitamins',d:'Diet up a little · one a day',p:16,hp:5},
+  protein:{name:'Protein bar',d:'20 g of protein · tastes like chalk',p:4,hp:15},
+  kitp:{name:'First aid kit',d:'+75 health, any time',p:40,hp:75,med:'kit'},
+  croissant:{name:'Croissant',d:'Buttery, flaky, still warm',p:4,hp:15},
+  cinnamon:{name:'Cinnamon bun',d:'Iced, the size of your head',p:5,hp:20},
   clubwater:{name:'Water',d:'Club prices',p:6,st:30}
 };
 const SMENU={conv:['coffee','energy','water','chips','sandwich','scratch'],coffee:['coffee','donut','holes','bagel','icedcap'],burger:['burger','poutine','fries','shake'],
   shawarma:['shawarma','falafel','garlic','water'],pizza:['slice','pie','wings','water'],peameal:['peameal','buttertart','maple'],dumpling:['dumplings','congee','bubble'],
-  souvlaki:['souvlaki','spanak','greek'],trattoria:['pasta','margherita','espresso','tiramisu'],bar:['pint','caesar','wings','nachos','water'],club:['vodka','bottle','energy','clubwater']};
+  souvlaki:['souvlaki','spanak','greek'],trattoria:['pasta','margherita','espresso','tiramisu'],bar:['pint','caesar','wings','nachos','water'],club:['vodka','bottle','energy','clubwater'],
+  pharm:['kitp','vitamins','protein','water','energy'],liquor:['beer','wine','icewine','champ'],bakery:['croissant','cinnamon','buttertart','donut','bagel','coffee','maple']};
 const GUNSHOP=[['stick',250],['pistol',500,60],['revolver',1800,120],['smg',1500,120],['shotgun',2200,100],['rifle',4500,180],['lmg',12000,400],['dmr',9000,300],['sniper',8000,250],['launcher',15000,600],['rpg',25000,1200]]; // [id, price, ammo price] (melee: no ammo)
 // local shop space: u along the front (to the right as you face the door from outside... whichever), v metres in from the front
 const toW=(S,u,v)=>[S.fx+S.a[0]*u-S.n[0]*v, S.fz+S.a[1]*u-S.n[1]*v];
@@ -109,7 +132,7 @@ function buildShop(S,slot){
       S.walls.push(addCollider(...(()=>{ const A=toW(S,u0,0),B=toW(S,u1,T); return [Math.min(A[0],B[0]),Math.max(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[1],B[1])]; })(),H)); }
     lbox(S,s<0?-dw-.15:dw,s<0?-dw:dw+.15,-.05,T+.05,0,dh,'plain','#222'); } // door frame
   lbox(S,-dw,dw,0,T,dh,H,'plain',K.wall); lbox(S,-hw,hw,0,D,H,H+.3,'roof','#5e5b58');
-  if(!gar){ const A=toW(S,-hw,0), B=toW(S,hw,D), RM=Math.random; { let a=(Math.round(S.x)*7919+Math.round(S.z)*104729)|0; Math.random=()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; } TC.set(pick(S.k==='club'||S.k==='bar'?['#2a2a2e','#3b2f2f','#4b3b47']:BRICK.concat(CONC))); TC2.set(pick(ROOFC)); wallsBox(S.x,S.z,Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),H+.3,rnd(4.5,9),'res',TC,'roof',TC2); Math.random=RM; } // flats upstairs, like every main street (the same ones every visit)
+  if(!gar){ const A=toW(S,-hw,0), B=toW(S,hw,D), RM=Math.random; { let a=(Math.round(S.x)*7919+Math.round(S.z)*104729)|0; Math.random=()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; } TC.set(pick(S.k==='club'||S.k==='bar'?['#2a2a2e','#3b2f2f','#4b3b47']:BRICK.concat(CONC))); TC2.set(pick(ROOFC)); wallsBox(S.x,S.z,Math.abs(A[0]-B[0]),Math.abs(A[1]-B[1]),H+.3,S.k==='hotel'?36:rnd(4.5,9),'res',TC,'roof',TC2); Math.random=RM; } // flats upstairs, like every main street (the same ones every visit)
   lbox(S,-hw-.1,hw+.1,-.15,0,H-.05,H+.35,'plain',K.trim);
   // inside: floor, lined walls, ceiling
   // (everything in here is the Classic look: materials ending in F are hidden when js/39-gfx-inside.js furnishes the place instead)
@@ -117,7 +140,7 @@ function buildShop(S,slot){
   lbox(S,-hw+T,-hw+T+.02,T,D-T,0,H,'innerF',K.lin); lbox(S,hw-T-.02,hw-T,T,D-T,0,H,'innerF',K.lin); lbox(S,-hw+T,hw-T,D-T-.02,D-T,0,H,'innerF',K.lin);
   for(const [a,b] of [[-hw+T,-dw],[dw,hw-T]]) if(gar) lbox(S,a,b,T,T+.02,.9,H,'innerF',K.lin); else lbox(S,a,b,T,T+.02,.9,H,'innerF',K.lin);
   signQuad(S,slot,-hw+.5,hw-.5,gar?4.85:3.32,H-.1,-.03);
-  if(!gar&&S.k!=='gun'){ lbox(S,-hw+.4,hw-.4,-1.6,-.05,2.75,2.95,'awnF',K.trim); AWNL.push([S.fx,S.fz,2*hw-.8,S.n,K.trim,2.75,1]); // awning
+  if(!gar&&S.k!=='gun'&&S.k!=='home'){ lbox(S,-hw+.4,hw-.4,-1.6,-.05,2.75,2.95,'awnF',K.trim); AWNL.push([S.fx,S.fz,2*hw-.8,S.n,K.trim,2.75,1]); // awning
     const A=toW(S,-hw+.4,-1.6), B=toW(S,hw-.4,-.05); AWN.push({minx:Math.min(A[0],B[0]),maxx:Math.max(A[0],B[0]),minz:Math.min(A[1],B[1]),maxz:Math.max(A[1],B[1]),y0:2.75,y1:2.95}); }
   const box=(u0,u1,v0,v1,y0,y1,col,mat,coll)=>lbox(S,u0,u1,v0,v1,y0,y1,mat==='neon'?'neonF':mat||'innerF',col,coll);
   const table=(u,v,cloth)=>{ box(u-.55,u+.55,v-.55,v+.55,.72,.78,cloth||'#6b4a2f',null,.8); box(u-.06,u+.06,v-.06,v+.06,0,.72,'#333');
@@ -153,6 +176,46 @@ function buildShop(S,slot){
     box(-hw+.3,hw-2.6,D-3.8,D-3.1,0,.95,'#3a2f28',null,1.05); box(-hw+.3,hw-2.6,D-3.85,D-3.05,.95,1.05,'#9fc4d6');
     box(-hw+.4,hw-.4,D-.52,D-.35,.9,3.1,'#3a2f28'); for(let r=0;r<3;r++) for(let u=-hw+.8;u<hw-1.5;u+=1.6) box(u,u+1.25,D-.62,D-.52,1.3+r*.6,1.42+r*.6,'#141414');
     box(hw-.45,hw-.36,3,4.4,1.4,2.8,'#f4f1ea'); box(hw-.47,hw-.44,3.45,3.95,1.85,2.35,'#c8102e','neon');
+  } else if(g==='cloth'||g==='shoes'||g==='barber'){ S.cl=[-3.3,D-2.1]; S.sv=[-3.3,D-4.4]; S.fit=[.2,4.3];
+    box(-hw+.3,-1,D-3.6,D-2.9,0,1.0,K.trim,null,true); box(-hw+.3,-1,D-3.65,D-2.85,1.0,1.06,g==='shoes'?'#2b2f36':'#e9e6df');
+    if(g==='cloth'){ box(-hw+.4,hw-.4,D-.6,D-.32,0,2.5,'#cdbfa8'); for(let r=0;r<4;r++) for(let u=-hw+.6;u<hw-.8;u+=.55) box(u,u+.42,D-.62,D-.6,.3+r*.55,.52+r*.55,pick(PRODC)); // cubbies of folded clothes
+      for(const v of [3.2,5.8]){ box(2.2,5.4,v-.03,v+.03,1.48,1.52,'#9a9ea4'); for(const u of [2.3,5.3]) box(u-.03,u+.03,v-.03,v+.03,0,1.5,'#9a9ea4'); for(let u=2.45;u<5.25;u+=.2) box(u,u+.06,v-.22,v+.22,.62,1.42,pick(PRODC)); } // racks of shirts and jackets
+      box(-4.4,-2.6,3.0,4.6,0,.82,'#6b4a2f',null,true); for(let k=0;k<3;k++) box(-4.2+k*.6,-3.8+k*.6,3.4,4.0,.82,.9,pick(PRODC)); box(-hw+.3,-hw+.36,1.2,2.8,.25,2.2,'#cfe8f0','neon'); }
+    else if(g==='shoes'){ for(const s of [-1,1]){ const u0=s<0?-hw+.3:hw-.75, u1=s<0?-hw+.75:hw-.3; box(u0,u1,1.0,D-4.2,0,2.4,'#e9e6df'); for(let r=0;r<5;r++) for(let v=1.15;v<D-4.5;v+=.42) box(u0+.08,u1-.08,v,v+.3,.35+r*.42,.47+r*.42,pick(PRODC)); }
+      for(const u of [-1.4,1.8]) box(u-.6,u+.6,6.0,6.5,0,.45,'#6b4a2f',null,true); box(3.0,3.8,D-1.2,D-1.16,.1,1.75,'#cfe8f0','neon'); }
+    else { for(const v of [3.0,5.6]){ box(hw-.36,hw-.32,v-.6,v+.6,.9,2.1,'#cfe8f0','neon'); box(hw-.9,hw-.36,v-.6,v+.6,.8,.86,'#e9e6df'); box(hw-1.9,hw-1.1,v-.35,v+.35,0,.55,'#c8102e',null,true); box(hw-1.95,hw-1.82,v-.35,v+.35,.55,1.25,'#c8102e'); }
+      box(-hw+.3,-hw+.8,1.4,3.6,0,.45,'#6b4a2f',null,true); }
+  } else if(g==='pharm'||g==='liquor'){ S.cl=[-3,D-2.1]; S.sv=[-3,D-4.5]; const ph=g==='pharm', sh=ph?'#f4f6f7':'#3a2f28';
+    box(-hw+.3,-.8,D-3.6,D-2.9,0,1.05,ph?'#e9edef':'#4a3a2c',null,true); box(-hw+.3,-.8,D-3.65,D-2.85,1.05,1.1,ph?K.trim:'#2a2420'); box(-2.7,-2.1,D-3.45,D-3.05,1.1,1.42,'#222');
+    box(-hw+.4,-1,D-.62,D-.32,0,2.4,sh); for(let r=0;r<4;r++) box(-hw+.45,-1.05,D-.7,D-.62,.4+r*.5,.6+r*.5,pick(ph?['#f4f1ea','#1f9a6b','#e85d75','#4fc3f7']:['#3fae5a','#c27b2c','#7a1f2e','#e0e0e0']),'neon');
+    for(const u of [1.3,3.7]){ box(u,u+.7,2.2,D-4.6,0,1.7,sh,null,true); for(let r=0;r<3;r++) box(u-.06,u+.76,2.25,D-4.65,.25+r*.5,.55+r*.5,pick(ph?['#f4f1ea','#1f9a6b','#e85d75','#4fc3f7','#f2b134']:['#3fae5a','#7a1f2e','#c27b2c','#1f5a3a','#e9d8a6'])); }
+    box(.6,hw-.45,D-1.05,D-.35,0,2.35,ph?'#cfe8f0':'#cfe8f0','neon',true); box(-hw+.4,hw-.4,D-.4,D-.36,2.6,2.9,K.trim,'neon');
+  } else if(g==='bakery'){ S.cl=[-1.2,D-2.2]; S.sv=[-1.2,D-4.6];
+    box(-hw+.3,hw-2.6,D-3.8,D-3.1,0,1.05,'#8a5a34',null,true); box(-hw+.3,hw-2.6,D-3.85,D-3.05,1.05,1.1,'#e8e2d6'); box(-hw+.6,-1.8,D-3.7,D-3.2,1.1,1.45,'#f4e6c8','neon');
+    box(-hw+.4,hw-.4,D-.55,D-.32,0,2.4,'#6b4a2f'); for(let r=0;r<4;r++) for(let u=-hw+.6;u<hw-.8;u+=.5) box(u,u+.38,D-.6,D-.5,.45+r*.5,.62+r*.5,pick(['#d99a4a','#c98a3c','#e8b86a','#b5703a']));
+    table(-3.2,2.4,'#f4f1ea'); table(1.6,2.4,'#f4f1ea');
+  } else if(g==='hotel'){ S.cl=[0,D-2.2]; S.sv=[0,D-4.4];
+    box(-3,3,D-3.6,D-2.9,0,1.1,'#3b2a1e',null,true); box(-3.05,3.05,D-3.65,D-2.85,1.1,1.16,'#e9e3d6'); box(-2.6,2.6,D-.4,D-.34,1.6,3.0,'#c9a227','neon');
+    for(const s of [-1,1]){ box(s*(hw-2.4)-1,s*(hw-2.4)+1,D-.42,D-.32,0,2.6,'#9aa0a6'); box(s*(hw-2.4)-.02,s*(hw-2.4)+.02,D-.45,D-.42,0,2.6,'#22262d');
+      box(s*5.2-1.2,s*5.2+1.2,3.4,4.2,0,.45,'#7a1f2e',.8); box(s*5.2-1.2,s*5.2+1.2,(s<0?3.4:3.4),(s<0?3.6:3.6),.45,.95,'#7a1f2e'); box(s*5.2-.6,s*5.2+.6,5.0,5.8,0,.42,'#3b2a1e',.45);
+      for(const v of [2.2,D-5.2]) box(s*3.6-.3,s*3.6+.3,v-.3,v+.3,0,H,'#e9e3d6',null,true); }
+    box(-2.2,2.2,1.2,D-4.6,.03,.05,'#7a1f2e');
+
+  } else if(g==='tattoo'){ S.cl=[-4.1,3.3]; S.sv=[-4.1,1.2]; S.fit=[1.0,4.3];
+    box(-hw+.3,-2.6,2.0,2.6,0,1.05,'#1a1a1c',null,true); box(-hw+.3,-2.6,1.95,2.65,1.05,1.1,K.trim);
+    box(1.8,4.6,6.6,7.4,0,.75,'#2a2a2e',null,true); box(2.0,4.4,6.7,7.3,.75,.95,'#7a1f2e'); box(4.9,5.4,6.8,7.2,0,1.0,'#9a9ea4');
+    for(let k=0;k<6;k++) box(-hw+.32,-hw+.34,4.2+k*1.0,4.9+k*1.0,1.3,2.2,pick(['#e9d9b0','#b31b3a','#1f4e8c','#2f9e6b','#f2b134'])); box(-hw+.4,hw-.4,D-.4,D-.36,2.6,3.0,K.trim,'neon');
+  } else if(g==='gym'){ S.cl=[-7.0,3.3]; S.sv=[-7.0,1.2]; S.eq=GYMEQ;
+    box(-hw+.4,-5.4,2.2,2.8,0,1.05,'#111214',null,true); box(-hw+.4,-5.4,2.15,2.85,1.05,1.1,K.trim); box(-hw+.35,hw-.35,D-.38,D-.34,.5,2.4,'#cfe8f0','neon'); box(hw-.36,hw-.32,4,D-4,.5,2.4,'#cfe8f0','neon');
+    for(const e of GYMEQ){ const u=e.u, v=e.v;
+      if(e.k==='tread'){ box(u-.4,u+.4,v-1.0,v+.9,0,.22,'#1b1b1f'); box(u-.32,u+.32,v-.8,v+.85,.22,.24,'#3a3d43'); for(const s of [-1,1]) box(u+s*.38-.03,u+s*.38+.03,v-1.0,v-.92,.22,1.25,'#9a9ea4'); box(u-.4,u+.4,v-1.08,v-.9,1.15,1.38,'#2a2d33'); }
+      else if(e.k==='bike'){ box(u-.08,u+.08,v-.6,v+.6,0,.12,'#1b1b1f'); box(u-.05,u+.05,v+.2,v+.3,.12,.86,'#9a9ea4'); box(u-.14,u+.14,v+.12,v+.42,.86,.94,'#111'); box(u-.05,u+.05,v-.5,v-.4,.12,1.1,'#9a9ea4'); box(u-.25,u+.25,v-.52,v-.44,1.06,1.12,'#111'); box(u-.05,u+.05,v-.3,v+.1,.2,.55,'#c8102e'); }
+      else if(e.k==='bench'){ box(u-.16,u+.16,v-.7,v+.55,.36,.46,'#1b1b1f'); box(u-.1,u+.1,v-.6,v+.5,0,.36,'#3a3d43'); for(const s of [-1,1]) box(u+s*.55-.04,u+s*.55+.04,v+.38,v+.46,0,1.2,'#9a9ea4'); }
+      else if(e.k==='squat'){ for(const a of [-1,1]) for(const b of [-1,1]) box(u+a*.62-.04,u+a*.62+.04,v+b*.55-.04,v+b*.55+.04,0,2.3,'#2a2d33'); box(u-.7,u+.7,v-.6,v+.6,2.26,2.32,'#2a2d33'); box(u-.9,u+.9,v-.8,v+.8,.0,.03,'#3a3d43'); }
+      else if(e.k==='curl'){ box(u-1.2,u+1.2,v+.6,v+1.15,0,.72,'#2a2d33'); for(let k=0;k<6;k++) box(u-1.1+k*.4,u-.85+k*.4,v+.7,v+1.05,.72,.84,'#1b1b1f'); }
+      else if(e.k==='pull'){ for(const s of [-1,1]) box(u+s*.6-.04,u+s*.6+.04,v+.1,v+.2,0,2.45,'#2a2d33'); box(u-.65,u+.65,v+.13,v+.17,2.3,2.34,'#c9ccd1'); }
+      else if(e.k==='bag'){ box(u-.85,u-.55,v-.2,v+.2,.55,1.65,'#8a1f1f'); box(u-.72,u-.68,v-.02,v+.02,1.65,S.H-.05,'#555'); }
+      else if(e.k==='mat'){ box(u-.4,u+.4,v-1.0,v+.8,.0,.03,'#2f6b5a'); } }
   } else if(g==='garage'){ S.bay=[0,7.2];
     for(const s of [-1,1]) box(s*3.1-.15,s*3.1+.15,6.6,6.9,0,3.6,'#ffc23d',null,true);
     box(-3.25,3.25,6.55,6.95,3.5,3.7,'#ffc23d'); box(-hw+.4,-hw+1.2,2,6,0,1.1,'#c8102e',null,true); box(hw-1.2,hw-.4,9,12.5,0,1.4,'#c8102e',null,true);
@@ -190,6 +253,7 @@ function buyFood(f){
 function shopMenu(S){ const K=KINDS[S.k];
   if(S.robbedT!==undefined&&time-S.robbedT<240){ say(S.k==='bar'?'Bartender':'Clerk',pick(['Get out! I already called the cops!',"You again? No. Out.","I'm not serving you. Leave."])); return; }
   if(S.k==='gun'){ gunMenu(S); return; }
+  if(K.menu){ K.menu(S); return; } // stores with their own counter (clothes, hair, ink, the gym's desk)
   openMenu({title:S.nm,sub:K.label+(S.k==='club'?' · prices are the real crime':''),cam:shopCam(S),build:()=>SMENU[S.k].map(id=>{ const f=FOOD[id];
     return {label:f.name,sub:f.d||effText(f),right:money(f.p),fn:()=>{ if(pay(f.p)) buyFood(f); }}; })});
 }
@@ -271,10 +335,88 @@ function garageTick(dt){
 // ---- icons on the minimap (and the big map) ----
 const ICONS={conv:['#3fae5a','24'],coffee:['#8d5a3b','C'],burger:['#e8b23a','F'],shawarma:['#e8b23a','F'],pizza:['#e8b23a','F'],peameal:['#e8b23a','F'],
   dumpling:['#e85d75','R'],souvlaki:['#e85d75','R'],trattoria:['#e85d75','R'],bar:['#c27b2c','B'],club:['#c56bff','♪'],gun:['#e0453a','G'],garage:['#3b82f6','P'],
-  laundry:['#18a999','L'],carwash:['#18a999','W'],print:['#18a999','P'],bank:['#1f4e8c','$'],jewel:['#c9a227','◆'],boxoff:['#1f4e8c','T'],home:['#2ec4b6','⌂'],hgar:['#2ec4b6','G']};
-function mapIcon(ctx,x,z,col,txt,px,rot,k){ ctx.save(); ctx.translate(x,z); if(rot) ctx.rotate(rot); ctx.scale(1/k,1/k);
-  ctx.beginPath(); ctx.arc(0,0,px,0,TAU); ctx.fillStyle=col; ctx.fill(); ctx.lineWidth=1.6; ctx.strokeStyle='#15161a'; ctx.stroke();
-  ctx.fillStyle='#fff'; ctx.font=`800 ${txt.length>1?px*.9:px*1.15}px Archivo,sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(txt,0,.5); ctx.restore(); }
+  laundry:['#18a999','L'],carwash:['#18a999','W'],print:['#18a999','P'],bank:['#1f4e8c','$'],jewel:['#c9a227','◆'],boxoff:['#1f4e8c','T'],home:['#2ec4b6','⌂'],hgar:['#2ec4b6','G'],
+  cloth:['#ff7ab6','S'],shoes:['#ff7ab6','K'],tattoo:['#ff7ab6','I'],barber:['#ff7ab6','H'],gym:['#4cd3a5','D'],
+  pharm:['#1f9a6b','+'],liquor:['#b5892f','B'],bakery:['#e8b23a','C'],hotel:['#1f4e8c','H']};
+// ---- map icons: a white line drawing on a coloured dot (the minimap, the big map, the legend) ----
+const GLYS={
+  plus:'M12 5v14 M5 12h14 M8.5 3.5h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z',
+  bottle:'M10 3h4v3.5l1.5 2.5v11a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 8.5 20V9L10 6.5z M8.5 12.5h7 M8.5 17h7',
+  bread:'M4 11a4 4 0 0 1 3-6.5c1.6 0 2.6.6 5 .6s3.4-.6 5-.6a4 4 0 0 1 3 6.5V18a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z M9 9.5v4 M15 9.5v4',
+  bed:'M3 19V6 M3 14h18v5 M3 11.5h7v2.5 M10 14v-4h8.5a2.5 2.5 0 0 1 2.5 2.5V14 M6.5 10.5h.01',
+  cart:'M3.5 5h2.2l2 9.3a1.4 1.4 0 0 0 1.4 1.1h7.8a1.4 1.4 0 0 0 1.3-1l1.6-6H6.6 M9.5 19.3h.01 M16.5 19.3h.01',
+  cup:'M5.5 9h11v4.5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z M16.5 10.5h1.2a2.3 2.3 0 0 1 0 4.6h-1.5 M9 3.5v2.5 M12.5 3.5v2.5',
+  burger:'M4.5 11.5c0-3.6 3.4-6 7.5-6s7.5 2.4 7.5 6z M4 14.5h16 M5 17.5h14v.5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z',
+  pizza:'M12 21L3.5 6.5C8.5 3.2 15.5 3.2 20.5 6.5z M4.8 8.6c4.5-2.4 9.9-2.4 14.4 0 M10 10.5h.01 M14 13.5h.01 M11.5 16h.01',
+  fork:'M7.5 3v18 M5 3v5a2.5 2.5 0 0 0 5 0V3 M17.5 21V3c-2.2 1-3.5 4-3.5 7.5h3.5',
+  glass:'M5 4h14l-7 8.5z M12 12.5V20 M8 20h8',
+  note:'M9 17.5V5.5l10.5-2v12.5 M9 17.5a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z M19.5 16a2.5 2.5 0 1 1-5 0a2.5 2.5 0 0 1 5 0z',
+  gun:'F:M3 7h17.5v4.2h-9.2l-1.1 7.3H5.8l1.1-7.3H3z',
+  wrench:'M14.8 5.2a4.3 4.3 0 0 0-5.6 5.6L3.8 16.2l3 3 5.4-5.4a4.3 4.3 0 0 0 5.6-5.6l-2.6 2.6-2.6-.4-.4-2.6z',
+  drop:'M12 3.5c3 4 6 7.4 6 10.8a6 6 0 0 1-12 0c0-3.4 3-6.8 6-10.8z',
+  washer:'M5 3.5h14v17H5z M5 7.5h14 M12 14.2m-3.6 0a3.6 3.6 0 1 0 7.2 0a3.6 3.6 0 1 0-7.2 0',
+  printer:'M7 9V3.5h10V9 M7 17H4.5v-6.5A1.5 1.5 0 0 1 6 9h12a1.5 1.5 0 0 1 1.5 1.5V17H17 M7 13.5h10v7H7z',
+  bank:'M3.5 9.5L12 4.5l8.5 5 M5.5 10.5v7 M9.8 10.5v7 M14.2 10.5v7 M18.5 10.5v7 M3.5 20.5h17',
+  gem:'M6.5 4h11l3.5 5-9 11L3 9z M3 9h18 M9.5 4L12 9l2.5-5',
+  ticket:'M3.5 7h17v3a2 2 0 0 0 0 4v3h-17v-3a2 2 0 0 0 0-4z M14.5 7v10',
+  house:'M3.5 11.5L12 4.5l8.5 7 M5.5 10v10.5h13V10 M10 20.5v-6h4v6',
+  garage:'M3.5 10L12 4.5 20.5 10v10.5h-17z M7.5 20.5v-7h9v7 M7.5 17h9',
+  tower:'M11.2 21.5l.4-10h.8l.4 10 M8.3 10h7.4a1.1 1.1 0 0 1 0 2.2H8.3a1.1 1.1 0 0 1 0-2.2z M11.4 10V5.5h1.2V10 M12 5.5V2',
+  plane:'F:M21 15.5v-2l-7.5-4.6V4a1.5 1.5 0 0 0-3 0v4.9L3 13.5v2l7.5-2.3V18l-2 1.4v1.6l3.5-1 3.5 1v-1.6l-2-1.4v-4.8z',
+  ball:'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M7.3 5.6c2.2 3.4 2.2 9.4 0 12.8 M16.7 5.6c-2.2 3.4-2.2 9.4 0 12.8',
+  puck:'M4 9.5c0-1.9 3.6-3.5 8-3.5s8 1.6 8 3.5v4.5c0 1.9-3.6 3.5-8 3.5s-8-1.6-8-3.5z M4 9.5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5',
+  train:'M7.5 3.5h9a3 3 0 0 1 3 3V15a3 3 0 0 1-3 3h-9a3 3 0 0 1-3-3V6.5a3 3 0 0 1 3-3z M4.5 11h15 M8.5 14.5h.01 M15.5 14.5h.01 M8 21l2-3 M16 21l-2-3',
+  boat:'M3 14.5h18l-2.3 5.5H5.3z M6 14.5V9.5h12v5 M12 4v5.5',
+  landmark:'F:M12 3l2.7 5.7 6.2.7-4.6 4.2 1.3 6.1L12 16.6l-5.6 3.1 1.3-6.1-4.6-4.2 6.2-.7z',
+  crate:'M3.5 8L12 3.5 20.5 8v8.5L12 21l-8.5-4.5z M3.5 8L12 12.5 20.5 8 M12 12.5V21',
+  car:'M4 15.5l1.7-5.1A2 2 0 0 1 7.6 9h8.8a2 2 0 0 1 1.9 1.4l1.7 5.1v3H4z M4 15.5h16 M7.8 18.5v1.5 M16.2 18.5v1.5',
+  flag:'M5.5 21V3.5 M5.5 4h12l-2.5 4.2 2.5 4.3h-12',
+  bag:'M6 8h12l1 12.5H5z M9 8V6.5a3 3 0 0 1 6 0V8',
+  tag:'M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z M8 8h.01',
+  bang:'M12 4.5v9.5 M12 19h.01',
+  vault:'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0 M12 12m-2.6 0a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0 M12 4v3.4 M12 16.6V20 M4 12h3.4 M16.6 12H20',
+  grid:'M4 4h6.5v6.5H4z M13.5 4H20v6.5h-6.5z M4 13.5h6.5V20H4z M13.5 13.5H20V20h-6.5z',
+  star:'F:M12 3l2.7 5.7 6.2.7-4.6 4.2 1.3 6.1L12 16.6l-5.6 3.1 1.3-6.1-4.6-4.2 6.2-.7z',
+  dumbbell:'M6.5 7v10 M17.5 7v10 M3.5 9.5v5 M20.5 9.5v5 M6.5 12h11',
+  fish:'M3 12c3.2-5 9.3-6 13.5-2L20.5 7v10l-4-3c-4.2 4-10.3 3-13.5-2z M7.5 11.2h.01',
+  shirt:'M8.5 3.5l-5 2.8 1.8 4 2.7-1.1v11.3h8V9.2l2.7 1.1 1.8-4-5-2.8c-.8 1.6-2 2.5-3.5 2.5s-2.7-.9-3.5-2.5z',
+  shoe:'M3 16.5V8.5h4.5l1.5 3 5.5 1.5c3.2.8 6.5 1.6 6.5 3.5v1H3z M3 19.5h18',
+  scissors:'M6.5 6.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0 M6.5 17.5m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0 M8.6 7.9L20 18 M8.6 16.1L20 6',
+  pen:'M15.5 4.5l4 4L9 19l-5 1 1-5z M13.5 6.5l4 4',
+  // things you carry (the Items side of the weapon wheel)
+  bubble:'M6.8 8.5h10.4l-1.4 12H8.2z M5.8 8.5h12.4 M13 8.5l1.8-6 M9.6 17.6h.01 M12 18.4h.01 M14.4 17.2h.01',
+  can:'M7.5 4.5h9a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1z M6.5 8h11 M6.5 17h11',
+  bottle:'M10 2.8h4v3.6c2 1 3 2.6 3 4.6v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9c0-2 1-3.6 3-4.6z M7 12.5h10 M7 17h10',
+  donut:'M12 12m-8.5 0a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0-17 0 M12 12m-2.6 0a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0 M7.6 8.2l.9.7 M15.8 7.4l-.5 1 M16.6 15l-1-.4 M8.4 16l.8-.8',
+  chips:'M6 3.5h12l-1 3.2 1 13.8H6l1-13.8z M7 6.7h10 M9.5 12.5c1.2-1.6 3.8-1.6 5 0',
+  sandwich:'M3.5 16.5L12 5l8.5 11.5z M3.5 16.5V19h17v-2.5 M6.3 13.5h11.4',
+  fries:'M6 10h12l-1.5 10.5h-9z M8.2 10L7.4 3.8 M11 10l-.2-6.6 M13.6 10l.6-6 M16 10l1.2-5',
+  wrap:'M8 3h8l-1.6 18h-4.8z M8.3 7h7.4 M8.7 11h6.6',
+  bowl:'M3.5 11.5h17a8.5 8.5 0 0 1-17 0z M9 20.5h6 M9.2 8c0-1.6 1.2-1.6 1.2-3.2 M13.6 8c0-1.6 1.2-1.6 1.2-3.2',
+  tart:'M3.5 12h17l-2 6.5h-13z M5.6 12c1.2-2.6 3.9-4 6.4-4s5.2 1.4 6.4 4 M8.5 15.2v.6 M12 15.2v.6 M15.5 15.2v.6',
+  skewer:'M3.5 20.5L20.5 3.5 M7.4 14.2l2.4 2.4-2.4 2.4-2.4-2.4z M11.8 9.8l2.4 2.4-2.4 2.4-2.4-2.4z M16.2 5.4l2.4 2.4-2.4 2.4-2.4-2.4z',
+  box:'M4 9h16v11H4z M4 9l2.2-4.5h11.6L20 9 M9 13h6',
+  pills:'M7.5 9.5h9v10a1.5 1.5 0 0 1-1.5 1.5H9a1.5 1.5 0 0 1-1.5-1.5z M6.5 4h11v5.5h-11z M10 15h4 M12 13v4',
+  kit:'M3.5 7.5h17v12.5h-17z M9 7.5V5h6v2.5 M12 10.8v6 M9 13.8h6',
+  bino:'M6.5 16m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M17.5 16m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0 M3.4 14.4L5.5 5h3.2L10 13.5 M20.6 14.4L18.5 5h-3.2L14 13.5 M10 9.5h4',
+  chute:'M3 10.5C3 6.3 7 3.5 12 3.5s9 2.8 9 7 M3 10.5L12 18.5 21 10.5 M8.3 6.4L12 18.5 15.7 6.4 M12 18.5v3',
+  rod:'M4 21L19.5 3.5 M19.5 3.5V14 M19.5 14a1.6 1.6 0 1 1-3.2 0 M5.4 19.6l2 2 M6.8 16.8h3'};
+const GLY={}; for(const k in GLYS){ const s=GLYS[k]; GLY[k]={fill:s.startsWith('F:'),p:new Path2D(s.replace(/^F:/,'')),d:s.replace(/^F:/,'')}; }
+const glyphSvg=g=>{ const G=GLY[g]; return G?`<svg viewBox="0 0 24 24" class="${G.fill?'gf':'gs'}"><path d="${G.d}"/></svg>`:`<b>${g||''}</b>`; };
+function glyph(c,g,s){ const G=GLY[g]; c.fillStyle='#fff';
+  if(!G){ c.font=`800 ${String(g).length>1?s*.6:s*.78}px Archivo,sans-serif`; c.textAlign='center'; c.textBaseline='middle'; c.fillText(g,0,.5); return; }
+  c.save(); c.scale(s/24,s/24); c.translate(-12,-12); if(G.fill) c.fill(G.p); else { c.lineWidth=Math.max(2.2,30/s); c.lineCap='round'; c.lineJoin='round'; c.strokeStyle='#fff'; c.stroke(G.p); } c.restore(); }
+const BK={conv:'cart',coffee:'cup',burger:'burger',shawarma:'burger',pizza:'pizza',peameal:'burger',dumpling:'fork',souvlaki:'fork',trattoria:'fork',bar:'glass',club:'note',gun:'gun',garage:'wrench',
+  laundry:'washer',carwash:'drop',print:'printer',bank:'bank',jewel:'gem',boxoff:'ticket',home:'house',hgar:'garage',cloth:'shirt',shoes:'shoe',tattoo:'pen',barber:'scissors',gym:'dumbbell',pharm:'plus',liquor:'bottle',bakery:'bread',hotel:'bed'};
+const MIK={'#e0a800|T':'tower','#5b8def|✈':'plane','#1d5bbf|⚾':'ball','#1b3b8f|🏒':'puck','#7c818c|$':'tag','#18a999|L':'washer','#18a999|W':'drop','#18a999|P':'printer','#18a999|♪':'note',
+  '#ffc23d|X':'crate','#ffc23d|$':'car','#7c4dff|!':'vault','#ffc23d|▶':'flag','#ff5a5a|$':'bag','#ffc23d|!':'bang','#2ec4b6|⌂':'house','#2ec4b6|G':'garage'}; // the old letter icons, as drawings
+for(const k in ICONS){ const key=ICONS[k][0]+'|'+ICONS[k][1]; if(!MIK[key]) MIK[key]=BK[k]; }
+let MICOL=null; // the big map collects the icons instead of drawing them, to sort them into its legend
+const MMV={on:0,x:0,z:0}; // while the minimap is drawn: where it is centred (icons off its edge are skipped)
+function mapIcon(ctx,x,z,col,txt,px,rot,k){ if(MICOL){ MICOL.push({x,z,col,txt}); return; } if(MMV.on&&(Math.abs(x-MMV.x)>132||Math.abs(z-MMV.z)>132)) return;
+  ctx.save(); ctx.translate(x,z); if(rot) ctx.rotate(rot); ctx.scale(1/k,1/k);
+  ctx.beginPath(); ctx.arc(0,0,px+1.5,0,TAU); ctx.fillStyle='rgba(8,10,16,.82)'; ctx.fill(); ctx.beginPath(); ctx.arc(0,0,px,0,TAU); ctx.fillStyle=col; ctx.fill();
+  glyph(ctx,MIK[col+'|'+txt]||txt,px*1.32); ctx.restore(); }
 mod({
   update(dt){
     shopIn=null;
@@ -309,7 +451,7 @@ mod({
     for(const S of SHOPS) if(S.gate&&nearDoor(S)&&!inShop(S,P.x,P.z)&&hyp(S.fx-P.x,S.fz-P.z)<5)
       return !clubOpen()&&!S.mine?`${S.nm} · opens at 9 PM`:WA.stars?'Bouncer: "Not with that heat on you."':S.paid?'Go on in':btnK('use')+` pay the $${KINDS.club.cover} cover · ${S.nm}`;
     const S=shopIn; if(!S||robCur) return '';
-    if(atCounter(S)) return S.robbedT!==undefined&&time-S.robbedT<240?"They won't serve you. You just robbed this place.":btnK('use')+' '+(S.k==='gun'?'buy guns and armour':'order')+' · '+S.nm;
+    if(atCounter(S)) return S.robbedT!==undefined&&time-S.robbedT<240?"They won't serve you. You just robbed this place.":btnK('use')+' '+(S.k==='gun'?'buy guns and armour':KINDS[S.k].verb||'order')+' · '+S.nm;
     if(S.robbable&&S.cd<=0&&!melee(P.weapon)) return 'Aim at the clerk to rob the till';
     return '';
   },

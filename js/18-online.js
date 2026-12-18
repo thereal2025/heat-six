@@ -498,7 +498,7 @@ function playerControl(dt){
   if(pad&&(PAD.lx||PAD.ly)){ // controller: walk the way the stick points, relative to the camera
     const fx=Math.sin(camA), fz=Math.cos(camA), mx=-fx*PAD.ly-fz*PAD.lx, mz=-fz*PAD.ly+fx*PAD.lx, mag=hyp(mx,mz);
     if(!aiming) P.h+=angDiff(P.h,Math.atan2(mx,mz))*Math.min(1,dt*12);
-    sp=(aiming?3.2:sprint?9:5)*Math.min(1,mag); P.x+=mx/(mag||1)*sp*dt; P.z+=mz/(mag||1)*sp*dt;
+    sp=(aiming?3.2:sprint?9*SPK.s:5*SPK.w)*Math.min(1,mag); P.x+=mx/(mag||1)*sp*dt; P.z+=mz/(mag||1)*sp*dt;
   } else if(aiming&&MS.aim){ // aiming with the mouse: the mouse moves the crosshair, so WASD steps (and strafes) instead
     const f=(up?1:0)-(dn?1:0), s=(lf?1:0)-(rt?1:0), m=hyp(f,s); if(m){ sp=3.2; const sh=Math.sin(P.h), ch=Math.cos(P.h); P.x+=(sh*f+ch*s)/m*sp*dt; P.z+=(ch*f-sh*s)/m*sp*dt; }
   } else {
@@ -506,7 +506,7 @@ function playerControl(dt){
     const zk=P.scoped?clamp(P.zoom/45,.18,1):1; // through a scope, keys steer finer the further you zoom
     P.h+=((lf?1:0)-(rt?1:0))*(aiming?1.1*slow*zk:2.9)*dt; // aiming with keys: A/D move the crosshair sideways...
     if(aiming){ P.pitch=clamp(P.pitch+((up?1:0)-(dn?1:0))*.55*slow*zk*dt,P.scoped?-1.45:-.5,AIMUP); sp=0; } // ...and W/S move it up and down (a scope can look much further down: rooftops from the Tower)
-    else sp=(sprint?9:5)*((up?1:0)-(dn?.6:0));
+    else sp=(sprint?9*SPK.s:5*SPK.w)*((up?1:0)-(dn?.6:0));
     P.x+=Math.sin(P.h)*sp*dt; P.z+=Math.cos(P.h)*sp*dt;
   }
   P.moving=Math.abs(sp)>4; P.spd=Math.abs(sp); stamina(dt,sprint&&Math.abs(sp)>5.5);

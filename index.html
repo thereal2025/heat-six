@@ -6,8 +6,8 @@
 <title>Heat Six</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/game.css?v=2026-12-17d">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/game.css?v=2026-12-18a">
 </head>
 <body>
 <!-- ===== "Closed for repairs" cover for the public site (see the note in the script below) ===== -->
@@ -112,12 +112,10 @@
   <div class="tr">
     <div id="gps" class="panel" hidden><svg id="gpsi" viewBox="0 0 40 40" fill="none" stroke="#ffc23d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><div><b id="gpsT"></b><span id="gpsS"></span></div></div>
     <div id="cash">$500</div>
-    <div id="rankw" hidden><span id="rankp"></span><i id="rankn">1</i><div class="bar rp"><i id="rankb" style="width:0"></i></div></div>
-    <div id="stars"><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span><span>★</span></div>
-    <div class="barl">Dev <div class="bar"><i id="hpb" style="width:100%"></i></div></div>
-    <div class="barl" id="armw" hidden>Armour <div class="bar arm"><i id="armb" style="width:0"></i></div></div>
-    <div class="barl" id="carw" hidden>Car <div class="bar car"><i id="carb" style="width:100%"></i></div></div>
-    <div id="weap" class="panel"><span id="wn">Fists</span><b id="wa"></b></div>
+    <div id="cashd"></div>
+    <div id="rankw" hidden><span id="rankp"></span><div class="bar rp"><i id="rankb" style="width:0"></i></div><i id="rankn">1</i></div>
+    <div id="stars"><span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.72-4.8 4.38 1.34 6.36L12 16.95l-5.74 3.21 1.34-6.36-4.8-4.38 6.45-.72z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.72-4.8 4.38 1.34 6.36L12 16.95l-5.74 3.21 1.34-6.36-4.8-4.38 6.45-.72z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.72-4.8 4.38 1.34 6.36L12 16.95l-5.74 3.21 1.34-6.36-4.8-4.38 6.45-.72z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.72-4.8 4.38 1.34 6.36L12 16.95l-5.74 3.21 1.34-6.36-4.8-4.38 6.45-.72z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.72-4.8 4.38 1.34 6.36L12 16.95l-5.74 3.21 1.34-6.36-4.8-4.38 6.45-.72z"/></svg></span><span><svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.72-4.8 4.38 1.34 6.36L12 16.95l-5.74 3.21 1.34-6.36-4.8-4.38 6.45-.72z"/></svg></span></div>
+    <div id="weap" class="panel"><svg id="wico" viewBox="0 0 52 34" aria-hidden="true"></svg><div><span id="wn">Fists</span><b id="wa"></b></div></div>
     <div id="bagp" class="panel" hidden><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M10 7c0-5 12-5 12 0" fill="none" stroke="#c9b27a" stroke-width="2.2"/><rect x="2" y="6" width="28" height="12" rx="6" fill="#4a5a3a" stroke="#c9b27a" stroke-width="1.5"/><path d="M7 11h18" stroke="#c9b27a" stroke-width="1.4"/></svg>Duffel bag</div>
     <div id="devtag" hidden>Dev mode</div>
   </div>
@@ -126,10 +124,14 @@
     <div><b id="objT">Get in your car</b><span id="objD"></span></div>
   </div>
   <div id="toasts"></div>
-  <div class="mm"><canvas id="mm" width="200" height="200"></canvas><div id="street" class="panel">Front St E</div></div>
+  <div class="mm"><div class="mmw"><canvas id="mm" width="200" height="200"></canvas>
+    <svg class="mmr" viewBox="0 0 216 216" aria-hidden="true"><path class="tk" d="M65.32 199.54A101 101 0 0 1 65.32 16.46"/><path class="tk" d="M150.68 199.54A101 101 0 0 0 150.68 16.46"/>
+      <path id="hpa" pathLength="100" stroke-dasharray="100 100" d="M65.32 199.54A101 101 0 0 1 65.32 16.46"/><path id="ara" pathLength="100" stroke-dasharray="0 100" d="M150.68 199.54A101 101 0 0 0 150.68 16.46"/></svg></div>
+    <div id="street">Front St E</div></div>
   <div class="br">
     <div id="radio" class="panel" hidden></div>
-    <div id="spdw" hidden><div id="spd"><b>0</b>km/h</div></div>
+    <div id="spdw" hidden><svg class="spg" viewBox="0 0 120 120" aria-hidden="true"><path class="tk" d="M24.64 95.36A50 50 0 1 1 95.36 95.36"/><path id="spa" pathLength="100" stroke-dasharray="0 100" d="M24.64 95.36A50 50 0 1 1 95.36 95.36"/></svg>
+      <div id="spd"><b>0</b>km/h</div><div id="carw" hidden><div class="bar car"><i id="carb" style="width:100%"></i></div></div></div>
   </div>
   <div id="hint" class="panel" hidden></div>
   <div id="ret" hidden></div>

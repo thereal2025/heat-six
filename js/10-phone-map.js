@@ -3,7 +3,7 @@
 // ---- custom waypoint: the GPS follows it ahead of the story objective ----
 const WPT={p:null};
 const navTarget=()=>WPT.p||objTarget;
-function setWaypoint(x,z,quiet){ WPT.p={x:clamp(x,-520,600),z:clamp(z,-520,600)}; GPS.t=0; if(!quiet) toast('Waypoint set. Follow the purple line.',''); uiSnd('select'); }
+function setWaypoint(x,z,quiet){ WPT.p={x:clamp(x,WB.x0+30,WB.x0+WB.w-30),z:clamp(z,WB.z0+30,250)}; GPS.t=0; if(!quiet) toast('Waypoint set. Follow the purple line.',''); uiSnd('select'); }
 function clearWaypoint(quiet){ if(!WPT.p) return; WPT.p=null; GPS.t=0; if(!quiet) toast('Waypoint cleared',''); }
 function uiSnd(k){ if(window.HSAudio&&HSAudio.ready&&!muted){ try{ HSAudio.ui(k); return; }catch(e){} }
   if(k==='select'||k==='ok') blip(990,.06,'sine',.12); else if(k==='back') blip(520,.06,'sine',.1); else if(k==='move') blip(760,.03,'sine',.06); else if(k==='error') blip(200,.12,'square',.08); }
@@ -16,7 +16,7 @@ const LANDMARKS=[
   ['Liberty Village',-400,120,'Landmarks'],['Exhibition grounds',-440,200,'Landmarks'],['Chinatown',-200,-80,'Landmarks'],['Little Italy',-440,-120,'Landmarks'],
   ['Koreatown',-360,-280,'Landmarks'],['Greektown',560,-280,'Landmarks'],['Cabbagetown',360,-120,'Landmarks'],['Financial District',0,80,'Landmarks']];
 for(const L of LANDMARKS) PLACES.push({nm:L[0],x:L[1],z:L[2],cat:L[3]});
-const SHOPCAT={conv:'Shops',gun:'Guns',garage:'Garages',bar:'Nightlife',club:'Nightlife',laundry:'Shops',carwash:'Shops',print:'Shops',bank:'Shops',jewel:'Shops',boxoff:'Fun'};
+const SHOPCAT={conv:'Shops',gun:'Guns',garage:'Garages',bar:'Nightlife',club:'Nightlife',laundry:'Shops',carwash:'Shops',print:'Shops',bank:'Shops',jewel:'Shops',boxoff:'Fun',cloth:'Style',shoes:'Style',tattoo:'Style',barber:'Style',gym:'Gyms',pharm:'Shops',liquor:'Shops',bakery:'Food',hotel:'Fun'};
 for(const S of SHOPS) if(S.k!=='home'&&S.k!=='hgar') PLACES.push({nm:S.nm,x:S.fx,z:S.fz,cat:SHOPCAT[S.k]||'Food',shop:S,sub:KINDS[S.k].label});
 const DISTRICTS=[['LIBERTY VILLAGE',-400,108],['ENTERTAINMENT DISTRICT',-200,96],['FINANCIAL DISTRICT',0,96],['OLD TOWN',280,100],['QUEEN WEST',-400,30],
   ['KENSINGTON',-280,-92],['CHINATOWN',-200,-60],['LITTLE ITALY',-440,-140],['HOSPITAL ROW',-120,-140],['CABBAGETOWN',360,-140],['KOREATOWN',-360,-300],
@@ -230,91 +230,151 @@ function saveSett(){ try{ localStorage.setItem('heatsix-settings',JSON.stringify
 function applyVolume(){ if(window.HSAudio){ try{ HSAudio.setVolume('master',SETT.vol/100); HSAudio.setVolume('radio',SETT.radio/100); for(const [k,b] of [['sfx','sfx'],['amb','ambience'],['ui','ui']]) if(SETT[k]!=null) HSAudio.setVolume(b,SETT[k]/100); }catch(e){} } }
 if(window.HSPhone) try{ HSPhone.init(PHONE_API); }catch(e){ console.warn('phone failed to start',e); }
 
-// ================= the full map: pan, zoom, places, a waypoint anywhere =================
-const BM={open:false,prev:'play',x:0,z:0,k:1,list:false,cat:0,sel:0,taxi:false,drag:null,moved:0,mx:0,my:0,dpr:1};
-const BMCATS=['All','Landmarks','Food','Shops','Nightlife','Guns','Garages','Transit','Fun'];
+// ================= the full map: a clean city atlas. Pan, zoom, a legend you can filter, a waypoint anywhere =================
+// The city is drawn from the world itself (blocks, roads, buildings, the lake), so it stays sharp at any zoom and grows with the map.
+// Left: the legend. Pick a category and its places light up and line up by distance; pick a place and the map flies there.
+const BM={lk:'',over:false,open:false,prev:'play',x:0,z:0,k:1,taxi:false,drag:null,moved:0,mx:-1,my:-1,mt:-9,focus:'map',cat:0,sel:0,fly:null,bl:[],st:[],nav:0,hov:null,cnt:''};
+const BMCAT=[
+  {id:'all',nm:'Everything',col:'#dfe6f2',g:'grid'},{id:'story',nm:'Story',col:'#ffc23d',g:'star'},{id:'jobs',nm:'Jobs',col:'#ffb020',g:'flag'},
+  {id:'food',nm:'Food & coffee',col:'#f2a03a',g:'burger'},{id:'night',nm:'Bars & clubs',col:'#c56bff',g:'note'},{id:'shops',nm:'Shops',col:'#3fae5a',g:'cart'},
+  {id:'style',nm:'Clothes & looks',col:'#ff7ab6',g:'shirt'},{id:'gym',nm:'Gyms',col:'#4cd3a5',g:'dumbbell'},
+  {id:'guns',nm:'Gun stores',col:'#e0453a',g:'gun'},{id:'cars',nm:'Cars',col:'#3b82f6',g:'wrench'},{id:'props',nm:'Property',col:'#2ec4b6',g:'house'},
+  {id:'fun',nm:'Things to do',col:'#5b8def',g:'ticket'},{id:'transit',nm:'Transit',col:'#e2493b',g:'train'},{id:'land',nm:'Landmarks',col:'#8fb4ff',g:'landmark'}];
+const BMQUIET={transit:1,land:1}; // shown on the map only when you pick them (or zoom right in), so the streets stay readable
+const SHOPBC={conv:'shops',coffee:'food',burger:'food',shawarma:'food',pizza:'food',peameal:'food',dumpling:'food',souvlaki:'food',trattoria:'food',bar:'night',club:'night',gun:'guns',garage:'cars',
+  laundry:'props',carwash:'props',print:'props',bank:'shops',jewel:'shops',boxoff:'fun',home:'props',hgar:'props',cloth:'style',shoes:'style',tattoo:'style',barber:'style',gym:'gym',pharm:'shops',liquor:'shops',bakery:'food',hotel:'fun'};
+const MCAT={'#e0a800|T':['fun','The Tower'],'#5b8def|✈':['fun','Island airport'],'#1d5bbf|⚾':['fun','SkyLid Centre'],'#1b3b8f|🏒':['fun','The arena'],
+  '#2ec4b6|⌂':['props','Your home'],'#7c818c|$':['props','For sale'],'#18a999|L':['props','Your laundromat'],'#18a999|W':['props','Your car wash'],'#18a999|P':['props','Your print shop'],'#18a999|♪':['props','Your nightclub'],
+  '#ffc23d|X':['jobs','Export dock'],'#ffc23d|$':['jobs','Car to export'],'#7c4dff|!':['jobs','Heist target'],'#ffc23d|▶':['jobs','Race start'],'#ffc23d|!':['story','Objective'],'#ffc23d|W':['story','Wren'],'#ffc23d|?':['story','Side job']};
+const BMROADS=[], BMBOX=[]; // extra roads for the map: {pts:[[x,z],...], w, hw:true (an expressway, in gold) or a street, nm} · extra buildings out past the city: [x,z,w,d,h]
+const bmCat=id=>BMCAT.find(c=>c.id===id)||BMCAT[0];
 (function bmDom(){
   const st=document.createElement('style'); st.textContent=`
 #bigmap[hidden],#bigmap [hidden]{display:none!important}
-#bigmap{position:fixed;inset:0;z-index:40;background:#08111c;font-family:Archivo,system-ui,sans-serif;color:#e8eef8;user-select:none}
-#bigmap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-#bigmap .bmp{position:absolute;background:rgba(14,22,36,.9);border:1px solid rgba(140,170,220,.18);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-#bmT{left:18px;top:18px;padding:10px 16px}#bmT b{display:block;font:800 15px/1.1 Archivo,sans-serif;letter-spacing:.12em}#bmT b i{color:#8fb4ff;font-style:normal;margin-right:8px}#bmT span{font-size:12px;opacity:.65}
-#bmI{left:50%;top:18px;transform:translateX(-50%);padding:9px 16px;font-size:14px;font-weight:700;text-align:center;min-width:220px}#bmI small{display:block;font-weight:500;font-size:12px;opacity:.65;margin-top:2px}
-#bmH{left:50%;bottom:16px;transform:translateX(-50%);padding:8px 14px;font-size:13px;white-space:nowrap}#bmH kbd{display:inline-block;min-width:20px;padding:1px 6px;margin:0 3px 0 10px;border-radius:5px;background:#24324a;border:1px solid #3b4d6e;font:700 12px Archivo,sans-serif;text-align:center}
-#bmH kbd.pa{background:#2f8a2f;border-color:#2f8a2f;border-radius:50%}#bmH kbd.pb{background:#b8322c;border-color:#b8322c;border-radius:50%}#bmH kbd.px{background:#2f5fc4;border-color:#2f5fc4;border-radius:50%}#bmH kbd.py{background:#c49a1f;border-color:#c49a1f;border-radius:50%}
-#bmL{right:18px;top:18px;width:250px;padding:10px 12px;font-size:12.5px}#bmL div{display:flex;align-items:center;gap:8px;margin:5px 0}#bmL i{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid #0c1220;flex:none}
-#bmG{right:18px;top:18px;bottom:70px;width:300px;padding:12px;display:flex;flex-direction:column}#bmG h3{margin:0 0 8px;font:800 14px Archivo,sans-serif;letter-spacing:.12em}
-#bmG .tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}#bmG .tabs span{padding:3px 8px;border-radius:12px;background:#1c2940;font-size:11.5px;font-weight:700;opacity:.7}#bmG .tabs span.on{background:#8fb4ff;color:#0b1422;opacity:1}
-#bmG .rows{overflow:auto;flex:1}#bmG .row{padding:7px 9px;border-radius:7px;font-size:13.5px;font-weight:700;cursor:pointer;display:flex;justify-content:space-between;gap:8px}#bmG .row small{font-weight:500;opacity:.6;font-size:11.5px;white-space:nowrap}#bmG .row.on{background:#8fb4ff;color:#0b1422}
-#bmO{left:18px;bottom:16px;width:190px;height:190px;padding:0;overflow:hidden}#bmO canvas{position:absolute;inset:0;width:100%;height:100%}#bmO b{position:absolute;left:8px;top:6px;font-size:10.5px;letter-spacing:.14em;opacity:.8;z-index:1}
-#bmX{left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;position:absolute;pointer-events:none;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.5)}#bmX::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}`;
+#bigmap{position:fixed;inset:0;z-index:40;background:#0b0e14;font-family:Archivo,system-ui,sans-serif;color:#e9edf5;user-select:none}
+#bigmap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+#bigmap.drag canvas{cursor:grabbing}
+#bigmap .bmp{position:absolute;background:linear-gradient(180deg,rgba(20,23,31,.9),rgba(11,13,19,.88));border-radius:14px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 14px 40px rgba(0,0,0,.4);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#bmP{left:18px;top:18px;bottom:18px;width:258px;display:flex;flex-direction:column;overflow:hidden}
+#bmP .bmh{padding:16px 16px 12px}#bmP .bmh b{display:block;font:800 19px/1 Archivo,sans-serif;font-stretch:80%;letter-spacing:.14em}
+#bmP .bmh span{display:block;margin-top:6px;font:500 12px/1.3 Archivo,sans-serif;color:rgba(233,237,245,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bmP .bmk{padding:0 16px 8px;font:800 10px/1 Archivo,sans-serif;letter-spacing:.16em;color:rgba(233,237,245,.45);text-transform:uppercase}
+#bmCats,#bmLr{flex:1;min-height:0;overflow:auto;padding:0 8px 10px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.2) transparent}
+.bmr{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:9px;cursor:pointer;font:600 13.5px/1.2 Archivo,sans-serif;transition:background .1s}
+.bmr:hover{background:rgba(255,255,255,.06)}
+.bmr.on{background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.bmr.cur{color:#fff}.bmr.cur .bmn::after{content:"";display:inline-block;width:5px;height:5px;margin-left:7px;border-radius:50%;background:var(--c);vertical-align:2px}
+.bmr .bmn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bmr .bmn small{display:block;margin-top:2px;font:500 11.5px/1.2 Archivo,sans-serif;color:rgba(233,237,245,.55);overflow:hidden;text-overflow:ellipsis}
+.bmr i{font-style:normal;font:600 12px/1 Archivo,sans-serif;color:rgba(233,237,245,.55);font-variant-numeric:tabular-nums}
+.bmi{flex:none;width:26px;height:26px;border-radius:50%;background:var(--c);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px rgba(8,10,16,.7)}
+.bmi svg{width:16px;height:16px}.bmi svg.gs{fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.bmi svg.gf{fill:#fff}.bmi b{font:800 12px/1 Archivo,sans-serif;color:#fff}
+.bmr.dim{opacity:.4}
+#bmLh{display:flex;align-items:center;gap:10px;padding:0 12px 8px;cursor:pointer;font:700 14px/1.2 Archivo,sans-serif}#bmLh em{font-style:normal;font-size:18px;color:rgba(233,237,245,.6);width:18px;text-align:center}
+#bmI{left:calc(50% + 138px);top:18px;transform:translateX(-50%);padding:9px 16px;font:700 14px/1.3 Archivo,sans-serif;text-align:center;min-width:220px;max-width:46vw}
+#bmI small{display:block;font:500 12px/1.35 Archivo,sans-serif;color:rgba(233,237,245,.62);margin-top:2px}
+#bmH{left:calc(50% + 138px);bottom:16px;transform:translateX(-50%);padding:7px 14px;font:600 12.5px/1 Archivo,sans-serif;white-space:nowrap;color:rgba(233,237,245,.8)}
+#bmH kbd{display:inline-block;min-width:20px;height:20px;padding:0 6px;margin:0 4px 0 10px;border-radius:5px;background:rgba(255,255,255,.88);color:#111;font:800 11px/20px Archivo,sans-serif;text-align:center;vertical-align:-1px}
+#bmH kbd:first-child{margin-left:0}#bmH kbd.pa{background:#2f9a4a;color:#fff;border-radius:50%}#bmH kbd.pb{background:#c63a33;color:#fff;border-radius:50%}#bmH kbd.px{background:#2f68d0;color:#fff;border-radius:50%}#bmH kbd.py{background:#d0a020;color:#111;border-radius:50%}
+#bmS{position:absolute;right:22px;bottom:22px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font:700 11px/1 Archivo,sans-serif;color:rgba(233,237,245,.75);text-shadow:0 1px 2px #000}
+#bmS i{display:block;height:5px;border:2px solid rgba(233,237,245,.75);border-top:0}
+#bmN{position:absolute;right:22px;top:22px;width:38px;height:38px;border-radius:50%;background:rgba(14,17,24,.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font:800 12px/1 Archivo,sans-serif}
+#bmN::before{content:"";position:absolute;top:4px;left:50%;margin-left:-4px;border:4px solid transparent;border-bottom:6px solid #e2493b;border-top:0}
+#bmX{left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;position:absolute;pointer-events:none;border:2px solid rgba(255,255,255,.9);border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.45);transition:opacity .2s}#bmX::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
+#bmX.off{opacity:0}
+@media (max-width:820px){#bmP{width:210px}#bmI,#bmH{left:calc(50% + 114px)}}`;
   document.head.appendChild(st);
   const d=document.createElement('div'); d.id='bigmap'; d.hidden=true;
-  d.innerHTML='<canvas id="bmc"></canvas><div id="bmX"></div><div class="bmp" id="bmT"><b><i>◆</i>TORONTO</b><span>City map · Heat Six</span></div><div class="bmp" id="bmI"></div>'+
-    '<div class="bmp" id="bmL"></div><div class="bmp" id="bmG" hidden><h3>GO TO</h3><div class="tabs" id="bmGt"></div><div class="rows" id="bmGr"></div></div>'+
-    '<div class="bmp" id="bmO"><b>OVERVIEW</b><canvas id="bmoc" width="190" height="190"></canvas></div><div class="bmp" id="bmH"></div>';
+  d.innerHTML='<canvas id="bmc"></canvas><div id="bmX"></div><div class="bmp" id="bmI"></div><div id="bmN">N</div><div id="bmS"><span></span><i></i></div>'+
+    '<div class="bmp" id="bmP"><div class="bmh"><b>TORONTO</b><span id="bmLoc"></span></div><div class="bmk" id="bmK">Legend</div><div id="bmCats"></div>'+
+    '<div id="bmList" hidden style="display:flex;flex-direction:column;flex:1;min-height:0"><div id="bmLh"></div><div id="bmLr"></div></div></div><div class="bmp" id="bmH"></div>';
   document.body.appendChild(d);
 })();
-const bmc=$('bmc'), bmx=bmc.getContext('2d'), bmoc=$('bmoc'), bmox=bmoc.getContext('2d');
-const LEGEND=[['#c86bff','Your waypoint'],['#ffc23d','Story objective'],['#3fae5a','Corner store'],['#e8b23a','Fast food'],['#e85d75','Restaurant'],['#8d5a3b','Coffee'],['#c27b2c','Bar'],['#c56bff','Nightclub'],['#e0453a','Gun store'],['#3b82f6','Garage (paint & tune)']];
-function bmLegend(){ const L=LEGEND.slice(); if(typeof TTCC!=='undefined'){ L.push([TTCC.l1,'Subway Line 1'],[TTCC.l2,'Subway Line 2']); } if(typeof LK_LOB!=='undefined') L.push(['#e0a800','The Tower (lookout, LedgeWalk)'],['#5b8def','Island airport'],['#7fd4ff','Boats']); return L; }
-const bmLegendHtml=()=>bmLegend().map(l=>`<div><i style="background:${l[0]}"></i>${l[1]}</div>`).join('');
-function bmCats(){ return BMCATS.filter(c=>c==='All'||PLACES.some(p=>p.cat===c)); }
-function bmRows(){ const c=bmCats()[BM.cat]||'All', pp=playerPos(); return PLACES.filter(p=>c==='All'||p.cat===c).map(p=>({p,d:hyp(p.x-pp.x,p.z-pp.z)})).sort((a,b)=>a.d-b.d); }
-function bmRenderList(){
-  $('bmGt').innerHTML=bmCats().map((c,i)=>`<span class="${i===BM.cat?'on':''}">${c}</span>`).join('');
-  const R=bmRows(); BM.sel=clamp(BM.sel,0,Math.max(0,R.length-1));
-  $('bmGr').innerHTML=R.map((r,i)=>`<div class="row${i===BM.sel?' on':''}" data-i="${i}">${r.p.nm}<small>${r.p.sub||r.p.cat} · ${fmtD(r.d)}</small></div>`).join('');
-  const on=$('bmGr').querySelector('.on'); if(on) on.scrollIntoView({block:'nearest'});
-}
-$('bmGr').addEventListener('click',e=>{ const r=e.target.closest('.row'); if(!r) return; BM.sel=+r.dataset.i; bmPickRow(); });
-$('bmGt').addEventListener('click',e=>{ const t=e.target.closest('span'); if(!t) return; BM.cat=[...t.parentNode.children].indexOf(t); BM.sel=0; bmRenderList(); });
-function bmPickRow(){ const r=bmRows()[BM.sel]; if(!r) return; BM.x=r.p.x; BM.z=r.p.z; BM.k=Math.max(BM.k,1.6); bmToggleList(false); bmSetWp(r.p.x,r.p.z); }
-function bmToggleList(on){ BM.list=on; $('bmG').hidden=!on; $('bmL').hidden=on; if(on){ BM.sel=0; bmRenderList(); } uiSnd(on?'select':'back'); bmHelp(); }
-function bmHelp(){ const pad=inputMode==='pad', K=(p,k,c)=>pad?`<kbd class="${c||''}">${p}</kbd>`:`<kbd>${k}</kbd>`;
-  $('bmH').innerHTML=BM.list?`${K('▲▼','↑ ↓')}choose ${K('LB RB','Q E')}type ${K('A','Enter','pa')}go there ${K('B','Esc','pb')}back`:
-    `${K('L stick','WASD')}move ${K('LT RT','- / +')}zoom ${K('A','Enter','pa')}${BM.taxi?'go here':'set waypoint'} ${K('X','Del','px')}clear ${K('Y','G','py')}go to… ${K('B','Esc','pb')}close`; }
+const bmc=$('bmc'), bmx=bmc.getContext('2d');
+// ---- what's on the map: shops and places (fixed), plus what the other parts of the game draw (missions, jobs, your home...) ----
+function bmStatic(){ const L=[];
+  for(const S of SHOPS){ const I=ICONS[S.k]; L.push({x:S.fx,z:S.fz,cat:SHOPBC[S.k]||'shops',g:BK[S.k]||I[1],col:I[0],nm:S.nm,sub:KINDS[S.k].label,ghost:S.k==='home'||S.k==='hgar'||!!(S.hide&&S.hide())}); } // ghosts: hidden here, but they lend their names to the icons drawn for them (homes, businesses for sale)
+  for(const p of PLACES){ if(p.shop) continue; const cat=p.cat==='Transit'?'transit':p.cat==='Landmarks'?'land':'fun', C=bmCat(cat);
+    L.push({x:p.x,z:p.z,cat,g:cat==='transit'?(/ferry/i.test(p.nm+(p.sub||''))?'boat':'train'):cat==='land'?'landmark':'ticket',col:C.col,nm:p.nm,sub:p.sub||(cat==='land'?'Landmark':C.nm)}); }
+  return L; }
+function bmMerge(col){ // the icons the game drew this frame, sorted into categories and named after what's there
+  const S=BM.st, out=[]; for(const s of S) s.cov=false;
+  const story=!ONL.on&&typeof stShown==='function'?stShown():[];
+  for(const o of col){ const key=o.col+'|'+o.txt, M=MCAT[key]; let cat=M?M[0]:null, nm=M?M[1]:'', sub='';
+    if(!cat){ const W=Object.entries(STWHO).find(([,w])=>w[1]===o.col&&w[0]===o.txt); if(W){ cat='story'; const m=story.find(m=>hyp(m.at.x-o.x,m.at.z-o.z)<6); nm=m?m.name:'Story mission'; sub=m?'Story mission':''; } }
+    if(!cat){ cat='jobs'; nm=nm||'Something to do'; }
+    let near=null, nd=9; for(const s of S){ if(s.ghost&&cat!=='props') continue; const d=hyp(s.x-o.x,s.z-o.z)*(cat==='fun'&&s.cat==='fun'?.25:1); if(d<nd){ nd=d; near=s; } } // (a stadium's icon and its entrance can be 30 m apart)
+    if(near){ near.cov=true; if(!sub) sub=nm; nm=near.nm; }
+    if(cat==='story'&&o.txt==='!'&&objText) sub=objText;
+    out.push({x:o.x,z:o.z,cat,g:MIK[key]||o.txt,col:o.col,nm,sub:sub||bmCat(cat).nm}); }
+  for(const s of S) if(!s.cov&&!s.ghost) out.push(s);
+  return out; }
+function bmCats(){ const n={}; for(const b of BM.bl) n[b.cat]=(n[b.cat]||0)+1; return BMCAT.filter(c=>c.id==='all'||n[c.id]).map(c=>({c,n:c.id==='all'?BM.bl.length:n[c.id]})); }
+function bmRows(){ const C=bmCats()[BM.cat], pp=playerPos(); if(!C) return []; return BM.bl.filter(b=>C.c.id==='all'||b.cat===C.c.id).map(b=>({b,d:hyp(b.x-pp.x,b.z-pp.z)})).sort((a,b)=>a.d-b.d); }
+function bmRender(){ // the legend panel
+  const cats=bmCats(); BM.cat=clamp(BM.cat,0,cats.length-1); const list=BM.focus==='list';
+  $('bmCats').hidden=list; $('bmList').hidden=!list; $('bmK').textContent=list?'':'Legend';
+  if(!list){ const key=cats.map(x=>x.c.id+x.n).join()+BM.cat+BM.focus; if(key===BM.cnt) return; BM.cnt=key;
+    $('bmCats').innerHTML=cats.map((x,i)=>`<div class="bmr${i===BM.cat&&BM.focus==='cats'?' on':''}${i===BM.cat?' cur':''}" data-i="${i}" style="--c:${x.c.col}"><span class="bmi" style="--c:${x.c.col}">${glyphSvg(x.c.g)}</span><span class="bmn">${x.c.nm}</span><i>${x.n}</i></div>`).join(''); return; }
+  BM.cnt=''; const C=cats[BM.cat].c, R=bmRows(); BM.sel=clamp(BM.sel,0,Math.max(0,R.length-1)); const lk=C.id+'|'+BM.sel+'|'+R.map(r=>r.b.nm).join(); if(lk===BM.lk) return; BM.lk=lk;
+  $('bmLh').innerHTML=`<em>‹</em><span class="bmi" style="--c:${C.col}">${glyphSvg(C.g)}</span>${C.nm}`;
+  $('bmLr').innerHTML=R.map((r,i)=>`<div class="bmr${i===BM.sel?' on':''}" data-i="${i}"><span class="bmi" style="--c:${r.b.col}">${glyphSvg(r.b.g)}</span><span class="bmn">${nesc0(r.b.nm)}<small>${nesc0(r.b.sub||'')}</small></span><i>${fmtD(r.d)}</i></div>`).join('')||'<div class="bmr dim">Nothing here right now</div>';
+  const on=$('bmLr').querySelector('.on'); if(on) on.scrollIntoView({block:'nearest'}); }
+const nesc0=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+$('bmCats').addEventListener('click',e=>{ const r=e.target.closest('.bmr'); if(!r) return; BM.cat=+r.dataset.i; BM.focus='list'; BM.lk=''; BM.sel=0; bmRender(); bmFlySel(); bmHelp(); uiSnd('select'); });
+$('bmLr').addEventListener('click',e=>{ const r=e.target.closest('.bmr'); if(!r||r.dataset.i==null) return; BM.sel=+r.dataset.i; bmRender(); const R=bmRows()[BM.sel]; if(R){ BM.fly={x:R.b.x,z:R.b.z}; bmSetWp(R.b.x,R.b.z,true); } });
+$('bmLh').addEventListener('click',()=>bmBack());
+function bmFlySel(){ const R=bmRows()[BM.sel]; if(R){ BM.fly={x:R.b.x,z:R.b.z}; if(BM.k<1.5) BM.fk=1.5; } }
+function bmMove(d){ if(BM.focus==='cats'){ const n=bmCats().length; BM.cat=(BM.cat+d+n)%n; BM.sel=0; } else { const n=bmRows().length; if(!n) return; BM.sel=(BM.sel+d+n)%n; bmFlySel(); } bmRender(); uiSnd('move'); }
+function bmPick(){ if(BM.focus==='cats'){ BM.focus='list'; BM.lk=''; BM.sel=0; bmRender(); bmFlySel(); bmHelp(); uiSnd('select'); return; } const R=bmRows()[BM.sel]; if(R) bmSetWp(R.b.x,R.b.z,true); }
+function bmBack(all){ if(BM.focus==='list'&&!all){ BM.focus='cats'; } else BM.focus='map'; BM.fly=null; bmRender(); bmHelp(); uiSnd('back'); }
+function bmCycle(d){ const n=bmCats().length; BM.cat=(BM.cat+d+n)%n; BM.sel=0; if(BM.focus==='list') bmFlySel(); bmRender(); bmHelp(); uiSnd('move'); }
+function bmHelp(){ const pad=inputMode==='pad', K=(p,k,c)=>pad?`<kbd class="${c||''}">${p}</kbd>`:`<kbd>${k}</kbd>`, f=BM.focus;
+  $('bmH').innerHTML=f==='cats'?`${K('▲▼','↑ ↓')}category ${K('A','Enter','pa')}show the list ${K('B','Esc','pb')}back to the map`:
+    f==='list'?`${K('▲▼','↑ ↓')}choose ${K('LB RB','Q E')}category ${K('A','Enter','pa')}set waypoint ${K('B','Esc','pb')}back`:
+    `${K('L stick','WASD')}move ${K('LT RT','- / +')}zoom ${K('A','Click','pa')}${BM.taxi?'go here':'waypoint'} ${K('LB RB','Q E')}filter ${K('Y','G','py')}legend ${K('B','Esc','pb')}close`; }
 function openMap(o){
   if(BM.open||(state!=='play'&&state!=='pause')||CUT.on) return; closePhone();
   BM.prev=state; if(state==='pause') $('pause').hidden=true; state='map'; BM.open=true; BM.taxi=!!(o&&o.taxi);
-  const pp=mapPos(); BM.x=pp.x; BM.z=pp.z; BM.k=Math.max(1.1,Math.min(innerWidth,innerHeight)/560); BM.list=false; $('bmG').hidden=true; $('bmL').hidden=false;
-  $('bmL').innerHTML=bmLegendHtml(); $('bigmap').hidden=false; bmHelp(); uiSnd('select'); holdAudio(true);
+  const pp=mapPos(); BM.x=pp.x; BM.z=pp.z; BM.k=Math.max(1.1,Math.min(innerWidth,innerHeight)/560); BM.focus='map'; BM.fly=null; BM.fk=0; BM.cnt=''; BM.lk=''; BM.mt=-9; BM.over=false;
+  BM.st=bmStatic(); BM.bl=BM.st.slice(); $('bigmap').hidden=false; drawBigMap(); bmRender(); bmHelp(); uiSnd('select'); holdAudio(true);
   if(BM.taxi) toast('Pick a destination for your cab','gold');
 }
 function closeMap(){ if(!BM.open) return; BM.open=false; $('bigmap').hidden=true; state=BM.prev; if(state==='pause') $('pause').hidden=false;
   else holdAudio(false); BM.drag=null; uiSnd('back');
   if(BM.taxi&&WPT.p&&TAXI.st==='waiting'&&state==='play'){ BM.taxi=false; taxiRide(); } BM.taxi=false; }
-function bmSetWp(x,z){ if(WPT.p&&hyp(WPT.p.x-x,WPT.p.z-z)<14/BM.k*2){ clearWaypoint(); return; } setWaypoint(x,z,true); toast('Waypoint set. Follow the purple line.','');
+function bmSetWp(x,z,keep){ if(!keep&&WPT.p&&hyp(WPT.p.x-x,WPT.p.z-z)<14/BM.k*2){ clearWaypoint(); return; } setWaypoint(x,z,true); toast('Waypoint set. Follow the purple line.','');
   if(BM.taxi) closeMap(); }
 const BMMIN=()=>Math.min(innerWidth,innerHeight)/1150, BMMAX=7;
-function bmZoom(f,sx,sy){ const k0=BM.k, k1=clamp(k0*f,BMMIN(),BMMAX); if(sx!=null){ const W=innerWidth/2, H=innerHeight/2; BM.x+=(sx-W)/k0-(sx-W)/k1; BM.z+=(sy-H)/k0-(sy-H)/k1; } BM.k=k1; }
-function mapKey(e){ const c=e.code; if(e.repeat&&!/^Arrow|^Key[WASD]$|Minus|Equal|Numpad(Add|Subtract)/.test(c)) return;
-  if(BM.list){ const n=bmRows().length;
-    if(c==='ArrowUp'||c==='KeyW'){ BM.sel=(BM.sel-1+n)%n; bmRenderList(); uiSnd('move'); } else if(c==='ArrowDown'||c==='KeyS'){ BM.sel=(BM.sel+1)%n; bmRenderList(); uiSnd('move'); }
-    else if(c==='KeyQ'||c==='ArrowLeft'||c==='KeyE'||c==='ArrowRight'){ const m=bmCats().length; BM.cat=(BM.cat+(c==='KeyQ'||c==='ArrowLeft'?-1:1)+m)%m; BM.sel=0; bmRenderList(); uiSnd('move'); }
-    else if(c==='Enter'||c==='Space'||c==='NumpadEnter') bmPickRow(); else if(c==='Escape'||c==='Backspace'||c==='KeyG') bmToggleList(false); return; }
+function bmZoom(f,sx,sy){ const k0=BM.k, k1=clamp(k0*f,BMMIN(),BMMAX); if(sx!=null){ const W=innerWidth/2, H=innerHeight/2; BM.x+=(sx-W)/k0-(sx-W)/k1; BM.z+=(sy-H)/k0-(sy-H)/k1; } BM.k=k1; BM.fk=0; }
+function mapKey(e){ const c=e.code; if(e.repeat&&!/^Arrow|^Key[WASDQE]$|Minus|Equal|Numpad(Add|Subtract)/.test(c)) return;
+  if(c==='Equal'||c==='NumpadAdd'){ bmZoom(1.25); return; } if(c==='Minus'||c==='NumpadSubtract'){ bmZoom(.8); return; }
+  if(c==='KeyQ'||c==='KeyE'){ bmCycle(c==='KeyQ'?-1:1); return; }
+  if(BM.focus!=='map'){
+    if(c==='ArrowUp'||c==='KeyW'||c==='ArrowDown'||c==='KeyS'){ bmMove(c==='ArrowUp'||c==='KeyW'?-1:1); return; }
+    if(c==='Enter'||c==='Space'||c==='NumpadEnter'||(BM.focus==='cats'&&(c==='ArrowRight'||c==='KeyD'))){ bmPick(); return; }
+    if(c==='Escape'||c==='Backspace'||c==='ArrowLeft'||c==='KeyA'){ bmBack(); return; } if(c==='KeyG'||c==='Tab'){ bmBack(true); return; }
+    if(c==='KeyM') closeMap(); return; }
   if(c==='Escape'||c==='KeyM'||c==='KeyP') closeMap();
-  else if(c==='Enter'||c==='Space'||c==='NumpadEnter') bmSetWp(BM.x,BM.z);
+  else if(c==='Enter'||c==='Space'||c==='NumpadEnter'){ const h=BM.hov; bmSetWp(h?h.x:BM.x,h?h.z:BM.z); }
   else if(c==='Delete'||c==='Backspace'||c==='KeyX'){ if(WPT.p) clearWaypoint(); }
-  else if(c==='KeyG'||c==='Tab') bmToggleList(true);
-  else if(c==='Equal'||c==='NumpadAdd') bmZoom(1.25); else if(c==='Minus'||c==='NumpadSubtract') bmZoom(.8);
-  else if(c==='KeyC'){ const pp=playerPos(); BM.x=pp.x; BM.z=pp.z; }
+  else if(c==='KeyG'||c==='Tab'){ BM.focus='cats'; BM.cnt=''; bmRender(); bmHelp(); uiSnd('select'); }
+  else if(c==='KeyC'){ const pp=playerPos(); BM.fly={x:pp.x,z:pp.z}; }
 }
 function mapPad(edge){
-  if(BM.list){ const n=bmRows().length, m=bmCats().length;
-    if(edge(12)){ BM.sel=(BM.sel-1+n)%n; bmRenderList(); uiSnd('move'); } if(edge(13)){ BM.sel=(BM.sel+1)%n; bmRenderList(); uiSnd('move'); }
-    if(Math.abs(PAD.ly)>.6){ if(!PAD.nav){ PAD.nav=true; BM.sel=(BM.sel+(PAD.ly>0?1:-1)+n)%n; bmRenderList(); uiSnd('move'); } } else PAD.nav=false;
-    if(edge(4)||edge(14)||edge(5)||edge(15)){ BM.cat=(BM.cat+(edge(4)||edge(14)?-1:1)+m)%m; BM.sel=0; bmRenderList(); uiSnd('move'); }
-    if(edge(0)) bmPickRow(); else if(edge(1)||edge(3)) bmToggleList(false); return; }
-  if(edge(0)) bmSetWp(BM.x,BM.z); if(edge(2)&&WPT.p) clearWaypoint(); if(edge(3)) bmToggleList(true);
-  if(edge(1)||edge(9)||edge(13)||edge(8)) closeMap(); if(edge(10)||edge(11)){ const pp=playerPos(); BM.x=pp.x; BM.z=pp.z; }
+  if(edge(4)||edge(5)){ bmCycle(edge(4)?-1:1); return; }
+  if(BM.focus!=='map'){
+    if(edge(12)) bmMove(-1); if(edge(13)) bmMove(1);
+    if(Math.abs(PAD.ly)>.6){ if(BM.nav<=0){ bmMove(PAD.ly>0?1:-1); BM.nav=.22; } } else BM.nav=0;
+    if(edge(0)||(BM.focus==='cats'&&edge(15))) bmPick(); else if(edge(1)||(edge(14))) bmBack(); else if(edge(3)) bmBack(true); return; }
+  if(edge(0)){ const h=BM.hov; bmSetWp(h?h.x:BM.x,h?h.z:BM.z); } if(edge(2)&&WPT.p) clearWaypoint();
+  if(edge(3)){ BM.focus='cats'; BM.cnt=''; bmRender(); bmHelp(); uiSnd('select'); }
+  if(edge(1)||edge(9)||edge(13)||edge(8)) closeMap(); if(edge(10)||edge(11)){ const pp=playerPos(); BM.fly={x:pp.x,z:pp.z}; }
 }
 bmc.addEventListener('wheel',e=>{ e.preventDefault(); bmZoom(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY); },{passive:false});
-bmc.addEventListener('mousedown',e=>{ BM.drag={x:e.clientX,y:e.clientY,bx:BM.x,bz:BM.z}; BM.moved=0; });
-addEventListener('mousemove',e=>{ BM.mx=e.clientX; BM.my=e.clientY; if(!BM.drag||!BM.open) return; const dx=e.clientX-BM.drag.x, dy=e.clientY-BM.drag.y; BM.moved=Math.max(BM.moved,hyp(dx,dy)); BM.x=BM.drag.bx-dx/BM.k; BM.z=BM.drag.bz-dy/BM.k; });
-addEventListener('mouseup',e=>{ if(!BM.drag||!BM.open){ BM.drag=null; return; } const was=BM.drag; BM.drag=null;
-  if(BM.moved<5&&e.target===bmc){ const x=was.bx+(e.clientX-innerWidth/2)/BM.k, z=was.bz+(e.clientY-innerHeight/2)/BM.k; BM.x=x; BM.z=z; bmSetWp(x,z); } });
+bmc.addEventListener('mousedown',e=>{ BM.drag={x:e.clientX,y:e.clientY,bx:BM.x,bz:BM.z}; BM.moved=0; BM.fly=null; });
+addEventListener('mousemove',e=>{ if(!BM.open) return; BM.mx=e.clientX; BM.my=e.clientY; BM.mt=performance.now()/1000; BM.over=e.target===bmc; if(!BM.drag) return; const dx=e.clientX-BM.drag.x, dy=e.clientY-BM.drag.y; BM.moved=Math.max(BM.moved,hyp(dx,dy)); BM.x=BM.drag.bx-dx/BM.k; BM.z=BM.drag.bz-dy/BM.k; $('bigmap').classList.toggle('drag',BM.moved>4); });
+addEventListener('mouseup',e=>{ if(!BM.drag||!BM.open){ BM.drag=null; return; } const was=BM.drag; BM.drag=null; $('bigmap').classList.remove('drag');
+  if(BM.moved<5&&e.target===bmc){ const h=BM.hov; if(h) bmSetWp(h.x,h.z); else bmSetWp(was.bx+(e.clientX-innerWidth/2)/BM.k,was.bz+(e.clientY-innerHeight/2)/BM.k); } });
 function mapPos(){ // underground, show the station you're under
   const R=typeof TRANSIT!=='undefined'?TRANSIT.riding():null;
   if((P.zone==='subway'||(R&&R.kind==='subway'))&&typeof TTC!=='undefined'&&TTC.city) return {x:TTC.city.x,z:TTC.city.z};
@@ -323,49 +383,103 @@ function streetAt(x,z){ const S=nearRoad(x,z); if(S.off>16) return ''; const ver
 function crossAt(x,z){ const i=Math.round(x/CELL), j=Math.round(z/CELL); if(Math.abs(x-i*CELL)<14&&Math.abs(z-j*CELL)<14&&validNode(i,j)) return nsName(i)+' & '+ewName(j,x); return ''; }
 function bigMapTick(dt){
   const sp=520/BM.k*dt; let mx=0, mz=0;
-  if(!BM.list){ if(keys.KeyA||keys.ArrowLeft) mx--; if(keys.KeyD||keys.ArrowRight) mx++; if(keys.KeyW||keys.ArrowUp) mz--; if(keys.KeyS||keys.ArrowDown) mz++;
-    if(PAD.on){ mx+=PAD.lx; mz+=PAD.ly; const z=PAD.rt-PAD.lt; if(Math.abs(z)>.05) bmZoom(Math.exp(z*1.8*dt)); if(Math.abs(PAD.ry)>.2) bmZoom(Math.exp(-PAD.ry*1.6*dt)); } }
-  BM.x=clamp(BM.x+mx*sp,MAPB.x0+40,MAPB.x0+MAPB.w-40); BM.z=clamp(BM.z+mz*sp,MAPB.z0+40,MAPB.z0+MAPB.h-40);
+  if(BM.focus==='map'){ if(keys.KeyA||keys.ArrowLeft) mx--; if(keys.KeyD||keys.ArrowRight) mx++; if(keys.KeyW||keys.ArrowUp) mz--; if(keys.KeyS||keys.ArrowDown) mz++;
+    if(PAD.on){ mx+=PAD.lx; mz+=PAD.ly; } if(mx||mz){ BM.fly=null; BM.mt=-9; } }
+  if(PAD.on){ const z=PAD.rt-PAD.lt; if(Math.abs(z)>.05) bmZoom(Math.exp(z*1.8*dt)); if(Math.abs(PAD.ry)>.2) bmZoom(Math.exp(-PAD.ry*1.6*dt)); }
+  if(BM.nav>0) BM.nav-=dt;
+  if(BM.fly){ const f=Math.min(1,dt*7); BM.x+=(BM.fly.x-BM.x)*f; BM.z+=(BM.fly.z-BM.z)*f; if(BM.fk) BM.k+=(BM.fk-BM.k)*f; if(hyp(BM.fly.x-BM.x,BM.fly.z-BM.z)<.5&&(!BM.fk||Math.abs(BM.fk-BM.k)<.01)){ BM.fly=null; BM.fk=0; } }
+  BM.x=clamp(BM.x+mx*sp,WB.x0+40,WB.x0+WB.w-40); BM.z=clamp(BM.z+mz*sp,WB.z0+40,520);
   drawBigMap();
 }
+// ---- drawing ----
+const BMGREEN={park:1,qpark:1,valley:1,brickworks:1}, BMLEAFY={rosedale:1,annex:1,riverdale:1,cabbage:1};
+const BMART={ns:{'-3':1,'-2':1,0:1},ew:{'-4':1,0:1,1:1}}; // Spadina, University, Yonge · Bloor, Queen, King
+// the city itself, drawn from the world: lake, land, blocks, roads, buildings (the big map every frame; the minimap from a copy made once)
+function bmAtlas(c,k,vis){
+  // the lake, then the land
+  const lg=c.createLinearGradient(0,250,0,700); lg.addColorStop(0,'#123049'); lg.addColorStop(1,'#0b1d30'); c.fillStyle=lg; c.fillRect(-3000,250,6000,3000);
+  c.fillStyle='#161b1a'; c.fillRect(WB.x0,WB.z0,WB.w,256-WB.z0); // the land out past the city: fields and suburbs
+  c.fillStyle='#181c24'; c.fillRect(CITYB.x0,CITYB.z0,CITYB.x1-CITYB.x0,256-CITYB.z0);
+  c.beginPath(); for(const L of LAND){ c.moveTo(L.pts[0][0],L.pts[0][1]); for(let q=1;q<L.pts.length;q++) c.lineTo(L.pts[q][0],L.pts[q][1]); c.closePath(); }
+  c.fillStyle='#1d2b26'; c.fill(); c.lineWidth=5/k; c.strokeStyle='rgba(110,170,220,.16)'; c.stroke();
+  c.beginPath(); c.moveTo(WB.x0,252); c.lineTo(WB.x0+WB.w,252); c.lineWidth=6/k; c.strokeStyle='rgba(110,170,220,.18)'; c.stroke();
+  // blocks: pavement, then green for parks and the valley
+  c.fillStyle='#232832'; for(const key in blockInfo){ const [i,j]=key.split(',').map(Number), cx=(i+.5)*CELL, cz=(j+.5)*CELL; if(vis(cx,cz,40)) c.fillRect(cx-32,cz-32,64,64); }
+  for(const [col,set] of [['#203a2b',BMGREEN],['#1f2a27',BMLEAFY]]){ c.fillStyle=col; c.beginPath(); for(const key in blockInfo){ if(!set[blockInfo[key]]) continue; const [i,j]=key.split(',').map(Number), cx=(i+.5)*CELL, cz=(j+.5)*CELL; if(vis(cx,cz,40)) c.rect(cx-28,cz-28,56,56); } c.fill(); }
+  // roads: streets, the big streets a little brighter, the expressways in gold
+  c.lineCap='butt'; const road=(ax,az,bx,bz,w,col)=>{ c.beginPath(); c.moveTo(ax,az); c.lineTo(bx,bz); c.lineWidth=w; c.strokeStyle=col; c.stroke(); };
+  for(let i=IMIN;i<=IMAX;i++) road(i*CELL,CITYB.z0,i*CELL,248,16,'#3a4150'); for(let j=JMIN;j<=JMAX;j++) road(CITYB.x0,j*CELL,CITYB.x1,j*CELL,16,'#3a4150');
+  for(const i in BMART.ns) road(i*CELL,CITYB.z0,i*CELL,248,16,'#4a5366'); for(const j in BMART.ew) road(CITYB.x0,j*CELL,CITYB.x1,j*CELL,16,'#4a5366');
+  road(CITYB.x0,240,CITYB.x1,240,16,'#4a5366'); // Lake Shore
+  for(const R of BMROADS) if(!R.hw&&vis(R.pts[0][0],R.pts[0][1],2600)){ c.beginPath(); c.moveTo(R.pts[0][0],R.pts[0][1]); for(const p of R.pts) c.lineTo(p[0],p[1]); c.lineWidth=R.w||14; c.strokeStyle=R.col||'#3a4150'; c.stroke(); } // the main roads out past the city
+  const hw=(pts,w)=>{ c.beginPath(); c.moveTo(pts[0][0],pts[0][1]); for(const p of pts) c.lineTo(p[0],p[1]); c.lineJoin='round'; c.lineWidth=w+Math.max(3,3/k); c.strokeStyle='#5a4316'; c.stroke(); c.lineWidth=w; c.strokeStyle='#c99a3a'; c.stroke(); };
+  for(const R of BMROADS) if(R.hw) hw(R.pts,R.w||12); // the Gardiner, the DVP, the 401, the 427 and their ramps
+  // buildings, lit a little by height, with a soft shadow
+  const BS=[[],[],[]]; for(const w of WALLS){ if(w.y0>1||w.h<2.5||!vis(w.x,w.z,30)) continue; BS[w.h<14?0:w.h<40?1:2].push(w); }
+  c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); const so=Math.max(.8,1.6/k); for(const L of BS) for(const w of L) c.rect(w.x-w.w/2+so,w.z-w.d/2+so,w.w,w.d); c.fill();
+  ['#2f3542','#384050','#46506a'].forEach((col,q)=>{ c.fillStyle=col; c.beginPath(); for(const w of BS[q]) c.rect(w.x-w.w/2,w.z-w.d/2,w.w,w.d); c.fill(); });
+  { const B2=[[],[],[]]; for(const b of BMBOX) if(vis(b[0],b[1],40)) B2[b[4]<14?0:b[4]<40?1:2].push(b); c.fillStyle='rgba(0,0,0,.35)'; c.beginPath(); for(const L of B2) for(const b of L) c.rect(b[0]-b[2]/2+so,b[1]-b[3]/2+so,b[2],b[3]); c.fill();
+    ['#2c3240','#384050','#46506a'].forEach((col,q)=>{ c.fillStyle=col; c.beginPath(); for(const b of B2[q]) c.rect(b[0]-b[2]/2,b[1]-b[3]/2,b[2],b[3]); c.fill(); }); }
+}
+let MAPD=null; const MAPDK=.85, MAPT=512; // the minimap's copy of the atlas: the whole world, one pixel a pixel at the minimap's scale,
+// in tiles of 512 (one big picture of the whole world is slow to draw from, every frame), each with a 2-pixel rim from its neighbours so no seams show
+function mapAtlas(){ if(MAPD) return MAPD; const W=Math.round(WB.w*MAPDK), H=Math.round((300-WB.z0)*MAPDK), big=document.createElement('canvas'); big.width=W; big.height=H; const c=big.getContext('2d');
+  c.fillStyle='#0d1016'; c.fillRect(0,0,W,H); c.setTransform(MAPDK,0,0,MAPDK,-WB.x0*MAPDK,-WB.z0*MAPDK); bmAtlas(c,.85,(x,z)=>x>WB.x0-60&&x<WB.x0+WB.w+60&&z>WB.z0-60&&z<360);
+  MAPD={W,H,n:Math.ceil(W/MAPT),m:Math.ceil(H/MAPT),t:[]}; for(let j=0;j<MAPD.m;j++) for(let i=0;i<MAPD.n;i++){ const t=document.createElement('canvas'); t.width=Math.min(MAPT,W-i*MAPT)+4; t.height=Math.min(MAPT,H-j*MAPT)+4; const x=t.getContext('2d'); x.fillStyle='#0d1016'; x.fillRect(0,0,t.width,t.height); x.drawImage(big,2-i*MAPT,2-j*MAPT); MAPD.t.push(t); }
+  return MAPD; }
+// draw the part of it over the world rectangle x0..x1, z0..z1 (ctx set up in world units)
+function mapAtlasDraw(ctx,x0,z0,x1,z1){ const A=mapAtlas(), p0=(x0-WB.x0)*MAPDK, q0=(z0-WB.z0)*MAPDK, p1=(x1-WB.x0)*MAPDK, q1=(z1-WB.z0)*MAPDK;
+  for(let j=Math.max(0,Math.floor(q0/MAPT));j<=Math.min(A.m-1,Math.floor(q1/MAPT));j++) for(let i=Math.max(0,Math.floor(p0/MAPT));i<=Math.min(A.n-1,Math.floor(p1/MAPT));i++){ const t=A.t[j*A.n+i], ox=i*MAPT-2, oz=j*MAPT-2;
+    const a=Math.max(p0,ox+1), b=Math.min(p1,ox+t.width-1), c=Math.max(q0,oz+1), d=Math.min(q1,oz+t.height-1); if(b<=a||d<=c) continue; ctx.drawImage(t,a-ox,c-oz,b-a,d-c,WB.x0+a/MAPDK,WB.z0+c/MAPDK,(b-a)/MAPDK,(d-c)/MAPDK); } }
 function drawBigMap(){
   const dpr=Math.min(1.5,devicePixelRatio||1), W=innerWidth, H=innerHeight;
   if(bmc.width!==Math.round(W*dpr)||bmc.height!==Math.round(H*dpr)){ bmc.width=Math.round(W*dpr); bmc.height=Math.round(H*dpr); }
-  const c=bmx, k=BM.k, fl=(time*4|0)%2, pp=mapPos();
-  c.setTransform(dpr,0,0,dpr,0,0); c.fillStyle='#08111c'; c.fillRect(0,0,W,H);
+  const c=bmx, k=BM.k, fl=(time*4|0)%2, pp=mapPos(), CF=bmCats()[BM.cat], cf=CF?CF.c.id:'all';
+  const x0=BM.x-W/2/k, x1=BM.x+W/2/k, z0=BM.z-H/2/k, z1=BM.z+H/2/k, vis=(x,z,m)=>x>x0-m&&x<x1+m&&z>z0-m&&z<z1+m;
+  c.setTransform(dpr,0,0,dpr,0,0); c.fillStyle='#0d1016'; c.fillRect(0,0,W,H);
   c.save(); c.translate(W/2,H/2); c.scale(k,k); c.translate(-BM.x,-BM.z);
-  c.imageSmoothingEnabled=k<MAPK*1.2; c.drawImage(mapc,MAPB.x0,MAPB.z0,MAPB.w,MAPB.h);
-  c.globalCompositeOperation='multiply'; c.fillStyle='#7f93c4'; c.fillRect(MAPB.x0,MAPB.z0,MAPB.w,MAPB.h); c.globalCompositeOperation='source-over'; // night-navy, like a city map at 2am
-  const lab=(x,z,t,px,col,a,rot,weight)=>{ c.save(); c.translate(x,z); if(rot) c.rotate(rot); c.scale(1/k,1/k); c.globalAlpha=a==null?1:a; c.font=`${weight||700} ${px}px Archivo,sans-serif`; c.textAlign='center'; c.textBaseline='middle';
-    c.lineWidth=3.5; c.strokeStyle='rgba(6,12,22,.85)'; c.strokeText(t,0,0); c.fillStyle=col||'#e8eef8'; c.fillText(t,0,0); c.restore(); };
-  if(k>.55) for(const D of DISTRICTS) lab(D[1],D[2],D[0],k>1.4?13:11,'#9fb6e6',.75,0,800);
-  if(k>1.05){ const fs=k>2?12:10.5; // street names along the streets
-    for(let i=IMIN;i<=IMAX;i++){ const n=nsName(i); for(let z=JMIN*CELL+40;z<JMAX*CELL;z+=CELL*(k>2?1:2)) lab(i*CELL,z,n,fs,'#ffffff',.85,-Math.PI/2); }
-    for(let j=JMIN;j<=JMAX;j++) for(let x=IMIN*CELL+40;x<IMAX*CELL;x+=CELL*(k>2?1:2)) lab(x,j*CELL,ewName(j,x),fs,'#ffffff',.85,0); }
-  modAll('bigmap',c,k);
-  for(const S of SHOPS){ if(S.hide&&S.hide()) continue; const I=ICONS[S.k]; mapIcon(c,S.fx,S.fz,I[0],I[1],k>1.6?9:7,0,k); if(k>2.4) lab(S.fx,S.fz+15/k*1.2,S.nm,11,'#f6efe2',.9); }
-  if(k>.8) for(const p of PLACES) if(p.cat==='Landmarks') { c.save(); c.translate(p.x,p.z); c.scale(1/k,1/k); c.fillStyle='#8fb4ff'; c.beginPath(); c.moveTo(0,-6); c.lineTo(6,0); c.lineTo(0,6); c.lineTo(-6,0); c.closePath(); c.fill(); c.restore(); if(k>1.6) lab(p.x,p.z-14/k,p.nm,11.5,'#cfe0ff'); }
+  bmAtlas(c,k,vis);
+  // names: districts, then streets along the streets
+  const lab=(x,z,t,px,col,a,rot,weight,sp)=>{ c.save(); c.translate(x,z); if(rot) c.rotate(rot); c.scale(1/k,1/k); c.globalAlpha=a==null?1:a; c.font=`${weight||700} ${px}px Archivo,sans-serif`; if('letterSpacing' in c) c.letterSpacing=(sp||0)+'px'; c.textAlign='center'; c.textBaseline='middle';
+    c.lineWidth=3.5; c.lineJoin='round'; c.strokeStyle='rgba(9,11,16,.9)'; c.strokeText(t,0,0); c.fillStyle=col||'#e9edf5'; c.fillText(t,0,0); c.restore(); };
+  if(k>1.05){ const fs=k>2?11.5:10.5; // street names
+    for(let i=IMIN;i<=IMAX;i++){ const n=nsName(i).toUpperCase(); for(let z=JMIN*CELL+40;z<JMAX*CELL;z+=CELL*(k>2?1:2)) if(vis(i*CELL,z,60)) lab(i*CELL,z,n,fs,'rgba(233,237,245,.78)',1,-Math.PI/2,700,.6); }
+    for(let j=JMIN;j<=JMAX;j++) for(let x=IMIN*CELL+40;x<IMAX*CELL;x+=CELL*(k>2?1:2)) if(vis(x,j*CELL,60)) lab(x,j*CELL,ewName(j,x).toUpperCase(),fs,'rgba(233,237,245,.78)',1,0,700,.6); }
+  if(k>.55) for(const D of DISTRICTS) if(vis(D[1],D[2],120)) lab(D[1],D[2],D[0],k>1.4?13:11.5,'rgba(160,184,230,.7)',1,0,800,2.6);
+  // what the rest of the game draws (transit lines, race routes, players), with its icons collected for the legend
+  MICOL=[]; try{ modAll('bigmap',c,k); }catch(e){ console.error(e); } const col=MICOL; MICOL=null; BM.bl=bmMerge(col);
+  // the route, the cops, the pins
   const rt=GPS.route; if(rt&&rt.pts.length>1){ c.beginPath(); c.moveTo(pp.x,pp.z); for(let q=1;q<rt.pts.length;q++) c.lineTo(rt.pts[q][0],rt.pts[q][1]);
-    c.lineJoin='round'; c.lineCap='round'; c.lineWidth=7/k; c.strokeStyle='rgba(6,10,18,.9)'; c.stroke(); c.lineWidth=4/k; c.strokeStyle=WPT.p?'#c86bff':'#ffc23d'; c.stroke(); }
+    c.lineJoin='round'; c.lineCap='round'; c.lineWidth=9/k; c.strokeStyle='rgba(8,10,16,.75)'; c.stroke(); c.lineWidth=4.5/k; c.strokeStyle=WPT.p?'#c86bff':'#ffc23d'; c.stroke(); }
   if(WA.stars>0){ for(const v of vehicles) if(isCop(v)&&!v.wrecked){ c.beginPath(); c.arc(v.pos.x,v.pos.z,4.5/k,0,TAU); c.fillStyle=fl?'#ff3b3b':'#3b6bff'; c.fill(); } }
-  const pin=(x,z,col)=>{ c.save(); c.translate(x,z); c.scale(1/k,1/k); c.beginPath(); c.moveTo(0,0); c.bezierCurveTo(-9,-12,-11,-17,-11,-22); c.arc(0,-22,11,Math.PI,0); c.bezierCurveTo(11,-17,9,-12,0,0); c.closePath();
-    c.fillStyle=col; c.fill(); c.lineWidth=2; c.strokeStyle='#0b1220'; c.stroke(); c.beginPath(); c.arc(0,-22,4,0,TAU); c.fillStyle='#0b1220'; c.fill(); c.restore(); };
+  // the icons: the picked category bright, the rest faded; places' names when there's room
+  const mxw=BM.x+(BM.mx-W/2)/k, mzw=BM.z+(BM.my-H/2)/k, mouse=BM.over&&performance.now()/1000-BM.mt<2.5&&inputMode!=='pad', hx=mouse?mxw:BM.x, hz=mouse?mzw:BM.z; let hov=null, hd=15/k;
+  const sel=BM.focus==='list'?(bmRows()[BM.sel]||{}).b:null, px=k>1.6?10:8.5;
+  const draw=(b,a,r,ring)=>{ c.save(); c.translate(b.x,b.z); c.scale(1/k,1/k); c.globalAlpha=a; c.beginPath(); c.arc(0,0,r+1.6,0,TAU); c.fillStyle='rgba(8,10,16,.85)'; c.fill();
+    c.beginPath(); c.arc(0,0,r,0,TAU); c.fillStyle=b.col; c.fill(); glyph(c,b.g,r*1.32); if(ring){ c.beginPath(); c.arc(0,0,r+5,0,TAU); c.lineWidth=2.5; c.strokeStyle='#fff'; c.stroke(); } c.restore(); };
+  const on=b=>cf==='all'?!BMQUIET[b.cat]||k>2.2:b.cat===cf;
+  for(const b of BM.bl){ if(!vis(b.x,b.z,20)) continue; if(!on(b)){ if(cf!=='all') draw(b,.22,px*.7); continue; } }
+  for(const b of BM.bl){ if(!vis(b.x,b.z,20)||!on(b)) continue; const d=hyp(b.x-hx,b.z-hz); if(d<hd){ hd=d; hov=b; } draw(b,1,cf==='all'?px:px+1,b===sel); if(cf!=='all'&&k>1.15||k>2.6) lab(b.x,b.z+(px+12)/k,b.nm,11,'#f3efe6',.95,0,700); }
+  if(sel&&!on(sel)) draw(sel,1,px+1,true);
+  BM.hov=hov; if(hov&&hov!==sel){ c.save(); c.translate(hov.x,hov.z); c.scale(1/k,1/k); c.beginPath(); c.arc(0,0,px+5,0,TAU); c.lineWidth=2; c.strokeStyle='rgba(255,255,255,.8)'; c.stroke(); c.restore(); }
+  const pin=(x,z,col)=>{ c.save(); c.translate(x,z); c.scale(1/k,1/k); c.beginPath(); c.ellipse(0,0,6,2.5,0,0,TAU); c.fillStyle='rgba(0,0,0,.45)'; c.fill();
+    c.beginPath(); c.moveTo(0,0); c.bezierCurveTo(-9,-12,-11,-17,-11,-22); c.arc(0,-22,11,Math.PI,0); c.bezierCurveTo(11,-17,9,-12,0,0); c.closePath(); c.fillStyle=col; c.fill(); c.lineWidth=2; c.strokeStyle='#0b1220'; c.stroke();
+    c.beginPath(); c.arc(0,-22,4,0,TAU); c.fillStyle='#0b1220'; c.fill(); c.restore(); };
   if(objTarget) pin(objTarget.x,objTarget.z,'#ffc23d');
   if(WPT.p) pin(WPT.p.x,WPT.p.z,'#c86bff');
   if(TAXI.v&&!TAXI.v.removed){ c.beginPath(); c.arc(TAXI.v.pos.x,TAXI.v.pos.z,5/k,0,TAU); c.fillStyle='#ffe36a'; c.fill(); c.lineWidth=1.5/k; c.strokeStyle='#111'; c.stroke(); }
-  { const ph=P.mode==='car'&&P.car?P.car.h:P.h; c.save(); c.translate(pp.x,pp.z); c.rotate(Math.atan2(Math.cos(ph),Math.sin(ph))); c.scale(1/k,1/k);
+  { const ph=P.mode==='car'&&P.car?P.car.h:P.h, pu=1+.18*Math.sin(time*3); c.save(); c.translate(pp.x,pp.z); c.scale(1/k,1/k);
+    c.beginPath(); c.arc(0,0,16*pu,0,TAU); c.fillStyle='rgba(120,170,255,.16)'; c.fill(); c.rotate(Math.atan2(Math.cos(ph),Math.sin(ph)));
     c.beginPath(); c.moveTo(11,0); c.lineTo(-8,8); c.lineTo(-3.5,0); c.lineTo(-8,-8); c.closePath(); c.fillStyle='#fff'; c.fill(); c.lineWidth=2; c.strokeStyle='#0b1220'; c.stroke(); c.restore(); }
   c.restore();
-  // what's under the cursor
-  const cx=BM.x, cz=BM.z; let near=null, nd=18/BM.k*1.6+6; for(const p of PLACES){ const d=hyp(p.x-cx,p.z-cz); if(d<nd){ nd=d; near=p; } }
+  // the card: what's under the cursor
+  $('bmX').classList.toggle('off',mouse||!!sel); if(sel&&!(mouse&&hov)) hov=sel; const cx=hov?hov.x:hx, cz=hov?hov.z:hz;
   const st=crossAt(cx,cz)||streetAt(cx,cz)||(cz>256?'Lake Ontario':''), dd=hyp(cx-pp.x,cz-pp.z);
-  const info=(near?`<b>${near.nm}</b><small>${near.sub||near.cat}${st?' · '+st:''} · ${fmtD(dd)} away</small>`:`<b>${st||'Toronto'}</b><small>${fmtD(dd)} away${WPT.p?' · purple pin: your waypoint':''}</small>`)+(BM.taxi?'<small style="color:#ffe36a">Choose where the cab takes you</small>':'');
+  const info=(hov?`<b>${nesc0(hov.nm)}</b><small>${nesc0(hov.sub||'')}${st?' · '+st:''} · ${fmtD(dd)} away</small>`:`<b>${st||'Toronto'}</b><small>${fmtD(dd)} away${WPT.p?' · purple pin: your waypoint':''}</small>`)+(BM.taxi?'<small style="color:#ffe36a">Choose where the cab takes you</small>':'');
   if($('bmI').innerHTML!==info) $('bmI').innerHTML=info;
-  // the overview in the corner
-  const o=bmox, s=190/MAPB.w; o.setTransform(1,0,0,1,0,0); o.fillStyle='#08111c'; o.fillRect(0,0,190,190); o.drawImage(mapc,0,0,190,190);
-  o.globalCompositeOperation='multiply'; o.fillStyle='#7f93c4'; o.fillRect(0,0,190,190); o.globalCompositeOperation='source-over';
-  const vx=(BM.x-W/2/k-MAPB.x0)*s, vz=(BM.z-H/2/k-MAPB.z0)*s; o.strokeStyle='#8fb4ff'; o.lineWidth=1.5; o.strokeRect(vx,vz,W/k*s,H/k*s);
-  o.fillStyle='#fff'; o.beginPath(); o.arc((pp.x-MAPB.x0)*s,(pp.z-MAPB.z0)*s,3,0,TAU); o.fill(); if(WPT.p){ o.fillStyle='#c86bff'; o.beginPath(); o.arc((WPT.p.x-MAPB.x0)*s,(WPT.p.z-MAPB.z0)*s,3.2,0,TAU); o.fill(); }
+  const loc=(crossAt(pp.x,pp.z)||streetAt(pp.x,pp.z)||'Toronto')+(typeof areaName==='function'?' · '+areaName(pp.x,pp.z):''); if($('bmLoc').textContent!==loc) $('bmLoc').textContent=loc;
+  { const want=110/k, n=[10,20,50,100,200,500,1000].find(v=>v>=want*.6)||1000, S=$('bmS'); S.firstChild.textContent=n>=1000?n/1000+' km':n+' m'; S.lastChild.style.width=(n*k).toFixed(0)+'px'; }
+  bmRender();
 }
 
 // ---- the phone camera: rear (first person) or selfie ----

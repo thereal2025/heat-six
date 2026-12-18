@@ -187,6 +187,7 @@
     jobs: '<svg viewBox="0 0 24 24"><path d="M9 7V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6V7" fill="none" stroke="#ffc23d" stroke-width="1.8"/><rect x="3" y="7" width="18" height="12" rx="2" fill="#ffc23d"/><path d="M3 12.2h18" stroke="#3d4b5c" stroke-width="1.4"/><rect x="10.5" y="11" width="3" height="2.6" rx=".5" fill="#3d4b5c"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#fff" stroke-width="3.4" stroke-dasharray="2.75 2.75"/><circle cx="12" cy="12" r="5.7" fill="#fff"/><circle cx="12" cy="12" r="2.3" fill="#8b929c"/></svg>',
     bets: '<svg viewBox="0 0 24 24"><path fill="#15161a" d="M3 7.5A2.5 2.5 0 0 0 5.5 5h13A2.5 2.5 0 0 0 21 7.5v2.3a2.2 2.2 0 0 0 0 4.4v2.3a2.5 2.5 0 0 0-2.5 2.5h-13A2.5 2.5 0 0 0 3 16.5v-2.3a2.2 2.2 0 0 0 0-4.4z"/><path fill="#c6ff3d" d="M12 7.4l1.35 2.75 3.03.44-2.19 2.14.52 3.02L12 14.32l-2.71 1.43.52-3.02-2.19-2.14 3.03-.44z"/></svg>',
+    fitness: '<svg viewBox="0 0 24 24"><path d="M3 12.5h4l2.2-5 3.6 10 2.4-6.2 1.3 1.2H21" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 18a2 2 0 0 0 4 0z"/></svg>'
   };
   var CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -292,6 +293,7 @@
     { id: 'bank', name: 'FleeceBank', bg: '#127a57' },
     { id: 'bets', name: 'LongShot', bg: '#c6ff3d' },
     { id: 'jobs', name: 'Jobs', bg: '#3d4b5c' },
+    { id: 'fitness', name: 'Fitness', bg: 'linear-gradient(160deg,#4cd3a5,#157a5c)' },
     { id: 'settings', name: 'Settings', bg: '#8b929c' }
   ];
   var APPMAP = {};
@@ -659,6 +661,26 @@
     '.hsp-cam-hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);padding:0 12px;border-radius:12px;background:rgba(0,0,0,.55);font:600 12px/26px var(--hsp-t);white-space:nowrap}',
     '.hsp-cam-flash{position:absolute;inset:0;background:#fff;opacity:0}',
     '.hsp-cam-flash.hsp-go{animation:hsp-flash .45s ease-out}',
+    /* fitness */
+    '.hsp-ft .hsp-body{background:linear-gradient(180deg,#0f1a17,#0b0d0e)}',
+    '.hsp-ft-top{position:relative;width:150px;height:150px;margin:6px auto 2px}',
+    '.hsp-ft-rings{width:100%;height:100%}.hsp-ft-rings circle{fill:none;stroke-width:10;stroke-linecap:round}',
+    '.hsp-ft-sc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}',
+    '.hsp-ft-sc b{font:34px/1 var(--hsp-d);color:#fff}.hsp-ft-sc small{margin-top:3px;font:600 9.5px/1.2 var(--hsp-t);letter-spacing:.08em;text-transform:uppercase;color:#9fb8b0;max-width:74px}',
+    '.hsp-ft-leg{display:flex;justify-content:center;gap:12px;margin:2px 0 10px;font:600 11px/1.3 var(--hsp-t);color:#b9c9c3}',
+    '.hsp-ft-leg div{display:flex;align-items:center;gap:5px}.hsp-ft-leg i{width:8px;height:8px;border-radius:50%}.hsp-ft-leg b{color:#fff;margin-left:2px}',
+    '.hsp-ft-body{display:flex;align-items:baseline;gap:8px;padding:9px 12px;margin-bottom:4px;border-radius:12px;background:rgba(255,255,255,.06);font:600 12px/1.3 var(--hsp-t)}',
+    '.hsp-ft-body span{color:#9fb8b0}.hsp-ft-body b{color:#fff;font-size:14px}.hsp-ft-body em{margin-left:auto;font-style:normal;color:#7dffcf;font-size:11px}',
+    '.hsp-ft-h{margin:12px 4px 6px;font:700 10px/1 var(--hsp-t);letter-spacing:.1em;text-transform:uppercase;color:#7f9890}',
+    '.hsp-ft-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}',
+    '.hsp-ft-grid div{padding:8px 9px;border-radius:11px;background:rgba(255,255,255,.06)}.hsp-ft-grid small{display:block;font:600 10px/1.2 var(--hsp-t);color:#8ea59e}.hsp-ft-grid b{display:block;margin-top:3px;font:700 16px/1.1 var(--hsp-t);color:#fff;font-variant-numeric:tabular-nums}.hsp-ft-grid u{text-decoration:none;font-size:10px;color:#8ea59e;font-weight:600}',
+    '.hsp-ft-gain{display:grid;gap:7px;margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05)}',
+    '.hsp-ft-gain div{display:grid;grid-template-columns:96px 1fr;align-items:center;gap:8px;font:600 11px/1 var(--hsp-t);color:#b9c9c3}.hsp-ft-gain i{height:6px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.hsp-ft-gain u{display:block;height:100%;border-radius:6px}',
+    '.hsp-ft-week{display:flex;align-items:flex-end;gap:6px;height:96px;padding:8px 10px 4px;border-radius:12px;background:rgba(255,255,255,.05)}',
+    '.hsp-ft-week div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.hsp-ft-week i{width:100%;max-width:18px;border-radius:5px 5px 2px 2px;background:rgba(125,255,207,.32)}.hsp-ft-week i.hsp-on{background:#7dffcf}.hsp-ft-week small{margin-top:4px;font:600 9px/1 var(--hsp-t);color:#7f9890}',
+    '.hsp-ft-perks{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hsp-ft-perks div{display:flex;justify-content:space-between;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.06);font:600 11.5px/1.2 var(--hsp-t);color:#b9c9c3}.hsp-ft-perks b{color:#fff}',
+    '.hsp-ft-tip{margin:10px 2px;padding:10px 12px;border-left:3px solid #7dffcf;border-radius:4px 10px 10px 4px;background:rgba(125,255,207,.07);font:500 12px/1.4 var(--hsp-t);color:#d6e6e0}',
+    '.hsp-ft-gym{justify-content:space-between}.hsp-ft-gym b{display:block;font:700 13px/1.2 var(--hsp-t)}.hsp-ft-gym p{font:500 11px/1.3 var(--hsp-t);color:#9fb8b0}.hsp-ft-gym em{font:18px/1 var(--hsp-d);font-style:normal;color:#7dffcf;letter-spacing:.04em}',
     /* keyframes */
     '@keyframes hsp-blink{50%{opacity:0}}',
     '@keyframes hsp-dots{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-3px);opacity:1}}',
@@ -2099,6 +2121,52 @@
           (j.desc ? '<p>' + esc(j.desc) + '</p>' : '') + (j.reward != null ? '<em>' + money(j.reward) + '</em>' : '') + '</div>';
       });
       return appWrap('Jobs', '#3d4b5c', b);
+    }
+  };
+
+  /* ------------------------------------------------------- Fitness (cardio, strength, diet) */
+  function ftRing(r, v, c) {
+    var L = 2 * Math.PI * r, f = Math.max(0, Math.min(1, num(v, 0) / 100));
+    return '<circle cx="60" cy="60" r="' + r + '" stroke="' + c + '" stroke-opacity=".18"/><circle cx="60" cy="60" r="' + r + '" stroke="' + c + '" stroke-dasharray="' + (L * f).toFixed(1) + ' ' + L.toFixed(1) + '" transform="rotate(-90 60 60)"/>';
+  }
+  function ftNum(n) { n = num(n, 0); return n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : Math.round(n).toLocaleString('en-CA'); }
+  SCREENS.fitness = {
+    every: 1,
+    load: function () { var f = A('fitness'); return f && typeof f === 'object' ? f : null; },
+    render: function (s) {
+      var f = s.d;
+      if (!f) return appWrap('Fitness', '#157a5c', empty('Fitness is unavailable.'));
+      var t = f.today || {}, w = arr(f.week), p = f.perks || {}, cap = num(t.cap, 12), b = '';
+      b += '<div class="hsp-ft-top"><svg viewBox="0 0 120 120" class="hsp-ft-rings">' + ftRing(52, f.c, '#ff5a6e') + ftRing(39, f.s, '#7dffcf') + ftRing(26, f.d, '#6cc4ff') + '</svg>' +
+        '<div class="hsp-ft-sc"><b>' + num(f.score, 0) + '</b><small>' + esc(str(f.lvl)) + '</small></div></div>';
+      b += '<div class="hsp-ft-leg"><div><i style="background:#ff5a6e"></i>Cardio<b>' + num(f.c, 0) + '</b></div><div><i style="background:#7dffcf"></i>Strength<b>' + num(f.s, 0) + '</b></div><div><i style="background:#6cc4ff"></i>Diet<b>' + num(f.d, 0) + '</b></div></div>';
+      b += '<div class="hsp-ft-body"><span>Body</span><b>' + esc(str(f.body)) + '</b><em>' + (f.next != null ? 'Next level at ' + num(f.next, 0) : 'Top level') + '</em></div>';
+      if (f.gym) {
+        var g = f.gym, gm = num(g.m, 0);
+        b += '<div class="hsp-row hsp-ft-gym"' + F({ key: 'gym', ok: function () { A('action', 'fit_gym'); flashMsg('fitness', 'Waypoint set', str(g.nm)); } }) + '><div><b>' + esc(str(g.nm)) + '</b><p>' +
+          (f.mem ? 'Member · all four gyms' : 'Membership at the front desk') + ' · ' + (gm >= 1000 ? (gm / 1000).toFixed(1) + ' km' : gm + ' m') + '</p></div><em>Go</em></div>';
+      }
+      b += '<div class="hsp-ft-h">Today</div><div class="hsp-ft-grid">' +
+        '<div><small>Distance</small><b>' + num(t.km, 0).toFixed(2) + '<u> km</u></b></div>' +
+        '<div><small>Active</small><b>' + num(t.min, 0) + '<u> min</u></b></div>' +
+        '<div><small>Sets</small><b>' + num(t.sets, 0) + '</b></div>' +
+        '<div><small>Burned</small><b>' + ftNum(t.kout) + '<u> kcal</u></b></div>' +
+        '<div><small>Eaten</small><b>' + ftNum(t.kin) + '<u> kcal</u></b></div>' +
+        '<div><small>Reps</small><b>' + num(t.reps, 0) + '</b></div></div>';
+      b += '<div class="hsp-ft-gain"><div><span>Cardio today</span><i><u style="width:' + Math.min(100, num(t.gc, 0) / cap * 100).toFixed(0) + '%;background:#ff5a6e"></u></i></div>' +
+        '<div><span>Strength today</span><i><u style="width:' + Math.min(100, num(t.gs, 0) / cap * 100).toFixed(0) + '%;background:#7dffcf"></u></i></div></div>';
+      if (w.length > 1) {
+        var mx = 1; w.forEach(function (x) { mx = Math.max(mx, num(x.kout, 0)); });
+        b += '<div class="hsp-ft-h">This week · calories burned</div><div class="hsp-ft-week">';
+        w.forEach(function (x, i) { var h = 4 + num(x.kout, 0) / mx * 72, last = i === w.length - 1; b += '<div><i style="height:' + h.toFixed(0) + '%"' + (last ? ' class="hsp-on"' : '') + '></i><small>' + (last ? 'Today' : (w.length - 1 - i) + 'd') + '</small></div>'; });
+        b += '</div>';
+      }
+      var wd = num(p.wind, 0);
+      b += '<div class="hsp-ft-h">What it gets you</div><div class="hsp-ft-perks">' +
+        '<div>Running<b>+' + num(p.run, 0) + '%</b></div><div>Sprint<b>+' + num(p.sprint, 0) + '%</b></div>' +
+        '<div>Winded after<b>' + (wd ? Math.floor(wd / 60) + ':' + ('0' + (wd % 60)).slice(-2) : 'never') + '</b></div><div>Punch<b>+' + num(p.punch, 0) + '%</b></div></div>';
+      if (f.tip) b += '<div class="hsp-ft-tip">' + esc(str(f.tip)) + '</div>';
+      return appWrap('<span>Fitness<span class="hsp-hsm">Cardio · strength · diet</span></span>', 'linear-gradient(135deg,#157a5c,#0f3a2e)', b, 'hsp-ft');
     }
   };
 

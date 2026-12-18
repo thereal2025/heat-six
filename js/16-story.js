@@ -63,7 +63,7 @@ function smStart(k,retry){
 }
 function smGun(){ P.owned.sniper=true; P.ammo.sniper=Math.max(P.ammo.sniper,16); hudT=0; }
 function smClean(){
-  for(const k in SM.npc) smHide(SM.npc[k]); for(const o of SM.look) smHide(o); SM.look=[];
+  for(const k in SM.npc) smHide(SM.npc[k]); for(const o of SM.look) { smHide(o); if(o.mark) o.mark.visible=false; } SM.look=[];
   for(const o of SM.offs) if(o.active&&!o.dead){ o.tw=null; o.wet=false; retireOfficer(o); } SM.offs=[];
   if(SM.boat){ const v=SM.boat; if(!v.isPlayer){ removeVehicle(v); const i=LK_CUST.indexOf(v); if(i>=0) LK_CUST.splice(i,1); } else v.bullpen=false; SM.boat=null; }
   SCASE.visible=false; SM.case=null;
@@ -74,7 +74,7 @@ function smClean(){
 function smAbort(){ if(SM.act<0) return; smClean(); SM.act=-1; SM.st=''; }
 function smDone(k){
   const J=SJ[k]; P.cash+=J.reward; chime(); smSting('mission_pass');
-  banner(J.name+': done','+'+money(J.reward)+(k===0?'. The transit cops got a good look at your back. Nothing else.':k===1?'. The ledger is in a reporter\'s hands. The Bullpen will notice.':'. Vale is in cuffs and the story is live on CP6.'),'gold');
+  celebrate({kick:'Mission passed',title:J.name,pay:J.reward,line:(k===0?'The transit cops got a good look at your back. Nothing else.':k===1?'The ledger is in a reporter\'s hands. The Bullpen will notice.':'Vale is in cuffs and the story is live on CP6.')});
   const first=STORY.done<=k; STORY.done=Math.max(STORY.done,k+1); storySave();
   SM.act=-1; SM.st=''; const keep=k; smLater(25,()=>{ if(SM.act<0&&keep!==2) smClean(); });
   if(!first) return;
@@ -150,14 +150,22 @@ function smCut1b(){ const w=SM.npc.wren; P.x=SM_W1.x-1.7; P.z=SM_W1.z-.2; P.h=Ma
 }
 
 // ---- Seventh Inning: three lookouts from the Tower's observation deck, then Vale's SUV ----
-const SM_LOOK=[[-246,152,1.2],[-262,240,-2.4],[-226,236,2.9]];
+// out in the open, where the deck can see them: the plaza by the stadium, its south end, and the parking lot to the north (not under the Gardiner)
+const SM_LOOK=[[-252,172,1.2],[-250,224,-2.4],[-252,120,2.9]];
+// a red marker over each lookout while you're up the Tower: from 160 m up, three people in black are three dots
+const SMARK=(()=>{ const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d'); x.lineJoin='round'; x.lineWidth=6; x.strokeStyle='#2a0505'; x.fillStyle='#ff3434';
+  x.beginPath(); x.moveTo(12,12); x.lineTo(52,12); x.lineTo(32,48); x.closePath(); x.stroke(); x.fill(); const t=new THREE.CanvasTexture(c);
+  return new THREE.SpriteMaterial({map:t,depthTest:false,depthWrite:false,transparent:true,fog:false}); })();
 const SM_SUV0={x:-252,z:160}, SM_GOAL={x:420,z:120};
 function smLookouts(){ SM.look=[]; SM_LOOK.forEach(([x,z,h],k)=>{ let o=SM.npc['look'+k]; if(!o){ o=smNpc('look'); SM.npc['look'+k]=o; delete SM.npc.look; }
   smPut(o,x,0,z,h); o.x0=x; o.z0=z; o.pt=Math.random()*TAU; o.onHit=smLookHit; o.fireT=rnd(.8,1.4); SM.look.push(o); }); }
-function smLookHit(){ if(!this.on||this.down) return; this.down=true; this.ft=0; flash(this.x,1.3,this.z,.3,'#7a0f0f',.1); scare(this.x,this.z,25);
+function smLookHit(){ if(!this.on||this.down) return; this.down=true; if(this.mark) this.mark.visible=false; this.ft=0; flash(this.x,1.3,this.z,.3,'#7a0f0f',.1); scare(this.x,this.z,25);
   const n=SM.look.filter(o=>!o.down).length; toast(n?`Lookout down. ${n} to go.`:'All three lookouts down.','green'); }
-function smLookTick(dt){ const pp=playerPos();
+function smLookTick(dt){ const pp=playerPos(), high=(SM.st==='snipe'||SM.st==='up')&&lkHigh();
   for(const o of SM.look){ if(!o.on) continue;
+    if(!o.mark){ o.mark=new THREE.Sprite(SMARK); o.mark.renderOrder=990; scene.add(o.mark); }
+    // (the same size on screen near or far; a bit bigger without the scope)
+    o.mark.visible=high&&!o.down; if(o.mark.visible){ const ms=camera.position.distanceTo(V3.set(o.x,o.y+2.4,o.z))*.012*Math.max(1,camera.fov/30); o.mark.scale.set(ms,ms,1); o.mark.position.set(o.x,o.y+2.5+ms*.5,o.z); }
     if(o.down){ o.ft=Math.min(1,o.ft+dt*3); o.g.rotation.set(-Math.PI/2*o.ft*o.ft,o.h,0); o.g.position.set(o.x,.12*o.ft+o.y,o.z); continue; }
     o.pt+=dt*.35; const s=Math.sin(o.pt); o.x=o.x0+Math.cos(o.h)*s*3; o.z=o.z0-Math.sin(o.h)*s*3; o.ph+=dt*4*Math.abs(Math.cos(o.pt));
     const fh=o.h+(Math.cos(o.pt)>0?Math.PI/2:-Math.PI/2); o.g.position.set(o.x,o.y,o.z); o.g.rotation.set(0,fh,0); animLimbs(o,o.ph,.5*Math.abs(Math.cos(o.pt)));
@@ -279,7 +287,7 @@ MODS.unshift({ // first in line: the story's own buttons and hints win where the
     else { const v=SM.suv;
       if(SM.st==='up'){ if(SM.look.every(o=>o.down)) smValeGo();
         else if(P.zone==='deck'||P.zone==='edge'){ SM.st='snipe'; SM.timer=150; if(P.zone==='deck'&&P.weapon!=='sniper'){ P.ammo.sniper=Math.max(P.ammo.sniper,12); setWeapon('sniper'); hudT=0; }
-          toast('Scope in on the stadium lot, west of the Tower. Three lookouts in black.','gold'); }
+          toast('Scope in on the stadium, west of the Tower. Three lookouts in black, marked in red.','gold'); }
         else setObj(P.zone==='lift'?'Going up...':'Ride the Tower elevator to the observation deck',LK_LOB); }
       if(SM.st==='snipe'){ SM.timer-=dt; const n=SM.look.filter(o=>!o.down).length;
         if(!n) smValeGo(); else if(SM.timer<=0){ smFail('A lookout found Wren\'s camera.'); return true; }

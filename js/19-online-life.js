@@ -66,7 +66,7 @@ const opSoon=()=>{ if(!(ONL.saveT>0)) ONL.saveT=5; }; // save in a few seconds (
 function onlRP(n,why){ if(!ONL.on||!(n>0)) return; const O=ONL.op, r0=rankOf(O.rp); n=Math.round(n); O.rp+=n; opSoon();
   rpPop('+'+n.toLocaleString('en-CA')+' RP'+(why?' · '+why:'')); const r1=rankOf(O.rp); if(r1>r0) setTimeout(()=>onlRankUp(r0,r1),1200); hudT=0; }
 function onlRankUp(r0,r1){ const nw=onlUnlocks().filter(u=>u.r>r0&&u.r<=r1).map(u=>u.nm);
-  banner('Rank '+r1,nw.length?'Unlocked: '+nw.join(' · '):'Keep going. More unlocks ahead.','gold'); if(HSA()) try{ HSAudio.stinger('mission_pass'); }catch(e){} else chime();
+  celebrate({kind:'rank',n:r1,from:r0,line:nw.length?'Unlocked: '+nw.join(' · '):'Keep going. More unlocks ahead.'}); if(HSA()) try{ HSAudio.stinger('mission_pass'); }catch(e){} else chime();
   if(netOn()) HN().send({t:'rk',r:r1}); opSave(true); }
 function rpPop(t){ const e=$('rankp'); if(!e) return; e.textContent=t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); ONL.popT=3; }
 // money you earn online: counted for the stats, saved soon after
@@ -79,7 +79,7 @@ function onlEnter(){ if(ONL.on) return; const inGame=netInGame();
   if(inGame){ if(STORY.bs&&M.phase===4&&!storyBusy()&&!CUT.on&&P.lock<=0){ try{ SV.list[0]=svSnap(); svWrite(); toast('Story autosaved','green'); }catch(e){} }
     svResetWorld(); }
   ONL.op=ONL.op||opLocal(); const O=ONL.op; ONL.on=true; for(const c of O.cars) c.out=false; // cars left out last time were towed home
-  M.phase=4; BAG.where='locker'; SMK.g.visible=false; WPT.p=null; DEV.on=false; DEV.god=false; DEV.ghost=false;
+  M.phase=4; BAG.where='locker'; SMK.g.visible=false; WPT.p=null; DEV.on=false; DEV.god=false; DEV.ghost=false; DEV.ammo=false; DEV.boxes=false;
   if((O.rp||0)>0) opStore(OPBAK,O); // the spare: how things stood before this session
   opApply(); P.hp=100; try{ if(navigator.storage&&navigator.storage.persist) navigator.storage.persist(); }catch(e){} // ask the browser not to throw the saves away when it runs low on space
   for(let i=CONTACTS.length-1;i>=0;i--) if(CONTACTS[i].id==='unk'||CONTACTS[i].id==='wren'||CONTACTS[i].story) CONTACTS.splice(i,1);
@@ -89,7 +89,7 @@ function onlEnter(){ if(ONL.on) return; const inGame=netInGame();
   onlSpawn(); onlButtons(); onlRankHud(); opSave(); hudT=0; homeLocks(); bizLocks();
   if(inGame){ camA=P.h; setTimeout(()=>banner('Heat Six Online',`Your online character: ${money(P.cash)}, rank ${onlRank()}. No story here. Heists, businesses and car exports are on the Online menu.`,'gold'),400); }
 }
-function opApply(){ const O=ONL.op; P.cash=O.cash; P.owned=Object.assign({fists:true},O.owned); P.ammo={}; for(const k in P0.ammo) P.ammo[k]=0; for(const k in O.ammo) P.ammo[k]=Math.max(0,O.ammo[k]|0);
+function opApply(){ const O=ONL.op; P.cash=O.cash; if(typeof HUDQ!=="undefined") HUDQ.cash=null; P.owned=Object.assign({fists:true},O.owned); P.ammo={}; for(const k in P0.ammo) P.ammo[k]=0; for(const k in O.ammo) P.ammo[k]=Math.max(0,O.ammo[k]|0);
   P.armor=clamp(+O.armor||0,0,100); setWeapon(P.owned[O.weapon]?O.weapon:'fists'); }
 function onlSpawn(){ const H=homeS(), s=H?(()=>{ const w=toW(H,0,-2.4); return {x:w[0],z:w[1],h:H.h}; })():{x:START.x,z:START.z,h:START.h};
   P.x=s.x; P.z=s.z; P.h=s.h; resolve(P,.55); camA=P.h; }
@@ -139,15 +139,19 @@ function inMk(x,z,r,stop){ const pp=playerPos(); if(hyp(pp.x-x,pp.z-z)>r) return
 
 // ---- guards: armed crews that stand their post until they see you, hear shots, or get hit, then come for you ----
 function gSpawn(x,z,h,o){ o=o||{}; const g=spawnOfficer(x,z,h||0,null,'thug'); if(!g) return null;
-  g.guard=true; g.post={x,z}; g.state=o.chase?'chase':'guard'; g.hp=o.hp||100; g.alertR=o.r||24; return g; }
+  g.guard=true; g.post={x,z,h:h||0}; g.leash=o.chase?150:75; g.gk=null; g.state=o.chase?'chase':'guard'; g.hp=o.hp||100; g.alertR=o.r||24; return g; }
+const gAway=(g,pp)=>!!g.post&&hyp(pp.x-g.post.x,pp.z-g.post.z)>(g.leash||75); // you've left their patch: they go back to their post
 function gTick(list){ const pp=playerPos(); let alarm=false;
-  for(const g of list){ if(!g||!offUp(g)) continue; if(g.state!=='guard'){ alarm=true; continue; }
+  for(const g of list){ if(!g||!offUp(g)||gAway(g,pp)) continue; if(g.state!=='guard'&&g.state!=='home'){ alarm=true; continue; }
     const d=hyp(g.x-pp.x,g.z-pp.z); if(d<6||g.hp<100||(d<g.alertR&&los(g.x,g.z,pp.x,pp.z))||(P.fireT>0&&d<50)) alarm=true; }
-  if(alarm) for(const g of list) if(g&&offUp(g)&&g.state==='guard') g.state='chase';
+  if(alarm) for(const g of list) if(g&&offUp(g)&&(g.state==='guard'||g.state==='home')&&!gAway(g,pp)) g.state='chase';
   return alarm; }
-const gLeft=list=>list.filter(g=>g&&g.active&&!g.dead).length;
+// the ones still standing: each counted once, and only while they're still on this job (the same body can be handed out again later)
+const gLeft=list=>{ let n=0; for(let i=0;i<list.length;i++){ const g=list[i]; if(g&&g.guard&&g.active&&!g.dead&&list.indexOf(g)===i) n++; } return n; };
+// the nearest one still standing: what the objective points at when only a couple are left
+function gNear(list){ const pp=playerPos(); let b=null, bd=1e9; for(const g of list) if(g&&g.guard&&offUp(g)){ const d=hyp(g.x-pp.x,g.z-pp.z); if(d<bd){ bd=d; b=g; } } return b?{x:b.x,z:b.z}:null; }
 function gClear(list){ for(const g of list) if(g){ g.guard=false; if(g.active) retireOfficer(g); } list.length=0; }
-function gDots(ctx,k,list){ for(const g of list) if(g&&offUp(g)){ ctx.beginPath(); ctx.arc(g.x,g.z,3.2/k,0,TAU); ctx.fillStyle='#ff3b3b'; ctx.fill(); } }
+function gDots(ctx,k,list){ for(const g of list) if(g&&g.guard&&offUp(g)){ ctx.beginPath(); ctx.arc(g.x,g.z,3.6/k,0,TAU); ctx.fillStyle='#ff3b3b'; ctx.fill(); ctx.lineWidth=1.2/k; ctx.strokeStyle='#2a0606'; ctx.stroke(); } }
 
 // ---- loot: duffels, cash carts, jewels. Walk over them to grab; the bags ride on your back ----
 const LOOTM={bag:lam('#2f3a2a'),cash:new THREE.MeshLambertMaterial({color:'#5fd35a',emissive:'#1c5a1a'}),cart:lam('#8a9096'),gold:new THREE.MeshLambertMaterial({color:'#ffc23d',emissive:'#7a4a00'})};
@@ -177,8 +181,11 @@ async function devTry(){ const el=$('ntDev'), v=(el.value||'').trim(); el.value=
   catch(e){ ntMsg("This browser can't check the code here.",true); return; }
   if(h!==DEVH){ DEVTRY.n++; DEVTRY.t=performance.now(); ntMsg('Wrong code.',true); blip(220,.12,'square',.08); return; }
   DEVTRY.n=0; ONL.devOk=true; DEV.on=false; DEV.god=false; DEV.ghost=false; DEV.ammo=false; DEV.boxes=false;
-  NET.view='main'; SCR.netm=0; netRender(); ntMsg('Dev mode unlocked until you close or reload the game. Pick Dev mode on this menu, or press \x60 in the game.'); }
+  NET.view='main'; SCR.netm=0; netRender(); ntMsg('Dev mode unlocked for this visit. Leave the game (or online) and you\'ll need the code again. Pick Dev mode on this menu, or press \x60 in the game.'); }
 const devBtn=()=>[ONL.devOk?'Dev mode':'Dev code',()=>{ if(ONL.devOk) netGame(onlDevMenu); else { NET.view='dev'; SCR.netm=0; netRender(); ntMsg('Type the dev code, then press Enter.'); setTimeout(()=>$('ntDev').focus(),60); } }];
+// the code is good for one visit: leave the game you're in (or online play) and dev mode locks again, with its switches off
+function devLock(){ if(!ONL.devOk) return; ONL.devOk=false; DEV.on=false; DEV.god=false; DEV.ghost=false; DEV.ammo=false; DEV.boxes=false; if(MENU.o&&MENU.o.title==='Dev mode') closeMenu(true); toast('Dev mode is locked again. Type the dev code to use it.',''); }
+{ const ns=netStopped; netStopped=function(why){ ns(why); devLock(); }; }
 function devGo(x,z){ if(P.zone||P.wet||P.fly||TRANSIT.riding()){ toast('Get back up to the street first.','red'); return; }
   if(P.car){ const v=P.car; v.pos.set(x,0,z); v.vx=0; v.vz=0; v.vy=0; v.air=false; resolveCar(v); P.x=v.pos.x; P.z=v.pos.z; camA=v.h; } else { P.x=x; P.z=z; resolve(P,.55); camA=P.h; } }
 function devGift(id,k,n,what){ const N=HN(); if(!N||!netOn()||!N.roster.has(id)){ $('menuS').textContent='They left the game.'; return; } N.to(id,{t:'dv',k,n}); $('menuS').textContent='Sent to '+netName(id)+': '+what+'.'; }
@@ -192,7 +199,8 @@ function onlDevMenu(){ if(!ONL.on||!ONL.devOk) return;
   openMenu({title:'Dev mode',sub:'Online. Changes save to this online character, and to its account if you\'re signed in.',build:()=>{ const O=ONL.op, r=rankOf(O.rp), L=[{head:true,label:'Your character'}], S=t=>{ $('menuS').textContent=t; };
     const cash=n=>()=>{ P.cash=Math.max(0,P.cash+n); opSave(true); S((n>0?'Added ':'Took away ')+money(Math.abs(n))+'. You have '+money(P.cash)+'.'); };
     const tog=(k,on)=>{ DEV[k]=on; DEV.on=DEV.god||DEV.ghost||DEV.ammo; };
-    L.push({label:'Give $10,000',fn:cash(10000)},{label:'Give $100,000',fn:cash(100000)},{label:'Give $1,000,000',fn:cash(1000000)},{label:'Take away $10,000',sub:'For when a glitch paid too much',fn:cash(-10000)});
+    L.push({label:'Amount',sub:'Type any amount, or press left and right',right:damtTxt(),amt:true,fn(){ damtStep(1); }},{label:'Add that much money',right:'+'+money(DAMT.v),fn(){ cash(DAMT.v)(); DAMT.fresh=true; }},
+      {label:'Take that much away',sub:'For when a glitch paid too much',right:'−'+money(DAMT.v),fn(){ const n=Math.min(P.cash,DAMT.v); cash(-n)(); DAMT.fresh=true; }});
     L.push({label:'Rank up',right:'Rank '+r,fn(){ O.rp=RPN(r+1); onlRankHud(); opSave(true); }},{label:'Rank down',dis:r<=1,why:'Already rank 1.',fn(){ O.rp=RPN(r-1); O.ep=(O.ep|0)+1; onlRankHud(); opSave(true); }});
     L.push({label:'Every gun, plenty of ammo',fn(){ for(const k of WORDER){ if(k==='fists') continue; P.owned[k]=true; if(!melee(k)) P.ammo[k]=Math.max(P.ammo[k]||0,WEAPONS[k].give*4); } opSave(true); S('Every gun, with plenty of ammo.'); }});
     L.push({label:'Full health and armour',fn(){ P.hp=100; P.armor=100; opSave(); S('Topped up.'); }},{label:'Clear wanted level',fn(){ clearStars(); S('No stars.'); }});
@@ -207,7 +215,7 @@ function onlDevMenu(){ if(!ONL.on||!ONL.devOk) return;
     const N=HN(); if(N&&netOn()){ const ids=[...N.roster.keys()].filter(id=>id!==N.me);
       L.push({head:true,label:ids.length?'Players in this game':'Players in this game: nobody else yet'});
       for(const id of ids){ const nm=netName(id);
-        L.push({label:nm+': give $10,000',fn(){ devGift(id,'cash',10000,'$10,000'); }},{label:nm+': give $100,000',fn(){ devGift(id,'cash',100000,'$100,000'); }},
+        const g=Math.min(DAMT.v,1000000); L.push({label:nm+': give '+money(g),sub:g<DAMT.v?'Gifts top out at $1,000,000':'The amount at the top',dis:!g,why:'Set an amount at the top first.',fn(){ devGift(id,'cash',g,money(g)); }},
           {label:nm+': rank up',fn(){ devGift(id,'rank',1,'a rank'); }},{label:nm+': reset heist waits',fn(){ devGift(id,'heist',1,'heist waits reset'); }},{label:nm+': fill businesses',fn(){ devGift(id,'biz',1,'full businesses'); }}); } }
     else L.push({head:true,label:'Host or join a game to help other players'});
     return L; }}); }
@@ -282,9 +290,16 @@ mod({
 // ---- safehouses: your own place in the city. The door only opens for you (other players and the cops stay out), and the
 // garage next door keeps your cars. Inside: a laptop (businesses, heists, buying cars), a bed (heal, save) and a gun locker ----
 const HOMES=[
-  {nm:'Ossington Basement',price:6000,r:1,slots:2,d:'A bachelor basement on Ossington. Low ceiling, low rent, a garage for two.'},
-  {nm:'Liberty Village Loft',price:60000,r:6,slots:4,d:'Brick walls, big windows and a garage for four, in the middle of Liberty Village.'},
-  {nm:'Harbourfront Townhouse',price:240000,r:15,slots:6,d:'Glass, oak and a six-car garage a block from the lake.'}];
+  {nm:'Ossington Basement',price:6000,r:1,slots:2,d:'A bachelor basement on Ossington. Low ceiling, low rent, a garage for two.',has:['Bed, laptop and a gun locker','Mini fridge: water and chips on the house','2-car garage']},
+  {nm:'Liberty Village Loft',price:60000,r:6,slots:4,d:'A converted factory loft in Liberty Village: brick, steel beams, five-metre ceilings and a garage for four.',has:['Twice the floor space, 5.6 m ceilings','Kitchen island and a stocked fridge','Home gym: bench press and a heavy bag','Wardrobe: keep 3 outfits ready','Sectional and a big screen','4-car garage']},
+  {nm:'Harbourfront Townhouse',price:240000,r:15,slots:6,d:'Glass, oak and marble a block from the lake. The best address you can buy.',has:['The biggest place in town: 340 m²','Fireplace and a 100-inch screen','Private bar: champagne and cocktails','Full home gym: treadmill, bench, squat rack, bag','Trophy aquarium: every fish you catch swims here','Pool table, chef\'s kitchen, king bed','Walk-in wardrobe: keep 6 outfits ready','6-car garage']}];
+// where everything is in each home (u across from the door, v into the room): what you can use, and the home gym's machines
+const HOMEL=[
+  {pc:[4.65,4],bed:[1.4,9],lock:[-4.3,8.9],fridge:[-4.6,5.6],food:['water','chips'],eq:[]},
+  {pc:[6.65,3.2],bed:[3.4,11.6],lock:[6.6,10.2],fridge:[-3.3,12.4],ward:[1.2,12.7],food:['water','energy','sandwich','greek','pint','chips'],outfits:3,
+    eq:[{k:'bench',u:3.8,v:6.4,f:'b'},{k:'bag',u:6.9,v:8.0,f:'r'}]},
+  {pc:[8.65,9.4],bed:[4.4,14.6],lock:[3.2,15.6],fridge:[-3.2,15.5],ward:[8.7,13.6],bar:[-7.0,10.4],food:['water','energy','greek','souvlaki','sandwich','shake'],drinks:['champ','caesar','vodka','pint','espresso'],outfits:6,
+    eq:[{k:'tread',u:8.6,v:2.4,f:'f'},{k:'bench',u:5.4,v:5.6,f:'b'},{k:'squat',u:8.4,v:6.3,f:'f'},{k:'bag',u:3.6,v:2.6,f:'r'}]}];
 // cars you can buy online (delivered to your garage)
 const OCARS=[{k:'hatch',r:1,p:5000},{k:'sedan',r:1,p:9000},{k:'bike',r:2,p:7000},{k:'van',r:3,p:12000},{k:'suv',r:5,p:22000},{k:'pickup',r:6,p:19000},
   {k:'muscle',r:8,p:38000},{k:'offroad',r:11,p:48000},{k:'sports',r:12,p:65000},{k:'sportbike',r:14,p:42000},{k:'super',r:22,p:260000},{k:'armored',r:30,p:400000}];
@@ -301,18 +316,58 @@ for(const S of SHOPS){ if(S.k!=='home'&&S.k!=='hgar') continue; const g=S.k==='h
   if(g){ for(let k=1;k<6;k++){ const r=new THREE.Mesh(new THREE.BoxGeometry(dw*2+.02,.05,.14),lam('#555a62')); r.position.y=-dh/2+k*dh/6; door.add(r); } }
   else { const kn=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.18),lam('#c9a227')); kn.position.set(dw*.7,-.1,0); door.add(kn); }
   S.hide=()=>true; }
-// inside each home: furniture by tier (it's all part of the city's batched geometry)
+// inside each home: furniture by tier (it's all part of the city's batched geometry; the new look draws its own on top, these keep the colliders)
 for(const S of SHOPS){ if(S.k!=='home') continue; const t=S.hi, B=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'innerF',col,coll);
-  const hw=S.W/2, D=S.D, wood=t===2?'#8a6a4a':t===1?'#6b4a2f':'#7d6b55', fab=t===2?'#d8d2c8':t===1?'#3b4a5a':'#6b5a4a';
-  B(-3,1.5,3,7.5,.03,.05,t===2?'#c9b59a':t===1?'#8e3b2c':'#5a5f4a');                                            // rug
-  B(-hw+.5,-hw+3.4,2.2,3.1,0,.45,fab,.8); B(-hw+.5,-hw+3.4,1.9,2.25,0,.95,fab);                                 // couch
-  B(-hw+.9,-hw+3,7.2,7.6,0,.7,'#222',.7); B(-hw+.7,-hw+3.2,7.3,7.4,.75,1.75,t===2?'#111418':'#1a1a1a');           // TV on a stand
-  B(hw-.75,hw-.35,3,5.2,0,.76,wood,.8); B(hw-.7,hw-.4,3.7,4.3,.76,.79,'#c9ccd1'); B(hw-.66,hw-.44,3.75,4.25,.79,1.05,'#2b2f36'); // desk + laptop
-  B(1.8,hw-.4,D-3.6,D-.4,0,.5,wood,.55); B(1.9,hw-.5,D-3.5,D-.5,.5,.72,'#f2f2f2'); B(2,3,D-1.4,D-.6,.72,.85,'#e8e8e8');  // bed
-  B(-hw+.35,-hw+1,D-3,D-1.2,0,2.2,'#3d4a2c',true); B(-hw+.98,-hw+1.02,D-2.6,D-1.6,1,1.3,'#c9a227');               // gun locker
-  if(t>=1){ B(-hw+.35,-hw+.95,4.2,6.8,0,.95,'#c9ccd1',true); B(-hw+.3,-hw+1,4.1,6.9,.95,1,t===2?'#2b2b2b':'#8a8178'); } // kitchen counter
-  if(t===2){ B(-1,1,4.4,5.6,0,.42,'#3b2a1e',.5); B(hw-.4,hw-.36,6,9,1.4,2.6,'#c56bff',false,'neonF'); }                // coffee table, art
-  S.spots={pc:toW(S,hw-1.35,4),bed:toW(S,1.4,D-2),lock:toW(S,-hw+1.7,D-2.1)}; }
+  const hw=S.W/2, D=S.D, H=S.H, wood=t===2?'#8a6a4a':t===1?'#6b4a2f':'#7d6b55', fab=t===2?'#d8d2c8':t===1?'#3b4a5a':'#6b5a4a';
+  const gymC=(e)=>{ const u=e.u, v=e.v, box=(a,b,c,d,y0,y1,col)=>B(a,b,c,d,y0,y1,col);
+    if(e.k==='tread'){ box(u-.4,u+.4,v-1.0,v+.9,0,.22,'#1b1b1f'); box(u-.32,u+.32,v-.8,v+.85,.22,.24,'#3a3d43'); for(const s of [-1,1]) box(u+s*.38-.03,u+s*.38+.03,v-1.0,v-.92,.22,1.25,'#9a9ea4'); box(u-.4,u+.4,v-1.08,v-.9,1.15,1.38,'#2a2d33'); }
+    else if(e.k==='bench'){ box(u-.16,u+.16,v-.7,v+.55,.36,.46,'#1b1b1f'); box(u-.1,u+.1,v-.6,v+.5,0,.36,'#3a3d43'); for(const s of [-1,1]) box(u+s*.55-.04,u+s*.55+.04,v+.38,v+.46,0,1.2,'#9a9ea4'); }
+    else if(e.k==='squat'){ for(const a of [-1,1]) for(const b of [-1,1]) box(u+a*.62-.04,u+a*.62+.04,v+b*.55-.04,v+b*.55+.04,0,2.3,'#2a2d33'); box(u-.7,u+.7,v-.6,v+.6,2.26,2.32,'#2a2d33'); box(u-.9,u+.9,v-.8,v+.8,.0,.03,'#3a3d43'); }
+    else if(e.k==='bag'){ box(u-.85,u-.55,v-.2,v+.2,.55,1.65,'#8a1f1f'); box(u-.72,u-.68,v-.02,v+.02,1.65,H-.05,'#555'); } };
+  if(t===0){
+    B(-3,1.5,3,7.5,.03,.05,'#5a5f4a');                                                                              // rug
+    B(-hw+.5,-hw+3.4,2.2,3.1,0,.45,fab,.8); B(-hw+.5,-hw+3.4,1.9,2.25,0,.95,fab);                                 // couch
+    B(-hw+.9,-hw+3,7.2,7.6,0,.7,'#222',.7); B(-hw+.7,-hw+3.2,7.3,7.4,.75,1.75,'#1a1a1a');                         // TV on a stand
+    B(hw-.75,hw-.35,3,5.2,0,.76,wood,.8); B(hw-.7,hw-.4,3.7,4.3,.76,.79,'#c9ccd1'); B(hw-.66,hw-.44,3.75,4.25,.79,1.05,'#2b2f36'); // desk + laptop
+    B(1.8,hw-.4,D-3.6,D-.4,0,.5,wood,.55); B(1.9,hw-.5,D-3.5,D-.5,.5,.72,'#f2f2f2'); B(2,3,D-1.4,D-.6,.72,.85,'#e8e8e8');  // bed
+    B(-hw+.35,-hw+1,D-3,D-1.2,0,2.2,'#3d4a2c',true); B(-hw+.98,-hw+1.02,D-2.6,D-1.6,1,1.3,'#c9a227');               // gun locker
+    B(-hw+.35,-hw+.95,5.25,5.95,0,1.25,'#e8e8e8',true); }                                                              // mini fridge
+  else if(t===1){ // the loft: living room left, kitchen behind it, desk and a home gym right, the bed at the back
+    B(-7.2,-1.8,2.2,6.6,.03,.05,'#8e3b2c');                                                                         // rug
+    B(-7.7,-7.25,3.1,5.3,0,.55,'#222',.55); B(-7.6,-7.52,3.2,5.2,1.0,2.15,'#111418');                                // TV on the left wall
+    B(-3.41,-2.59,2.7,5.7,0,.45,fab,.8); B(-2.8,-2.59,2.7,5.7,.45,.95,fab); B(-6.1,-3.7,5.94,6.76,0,.45,fab,.8); B(-6.1,-3.7,6.56,6.76,.45,.95,fab); // sectional
+    B(-5.75,-4.65,3.25,5.15,0,.42,'#5a3a22',.45);                                                                    // coffee table
+    B(-7.6,-3.8,D-.92,D-.3,0,.9,'#33475c',true); B(-7.62,-3.78,D-.94,D-.3,.9,.94,'#6b6f75'); B(-7.6,-3.8,D-.65,D-.3,1.65,2.4,'#33475c'); // kitchen
+    B(-3.7,-2.9,D-1.05,D-.3,0,1.85,'#c9ccd1',true);                                                                  // fridge
+    B(-6.6,-3.8,10.2,11.1,0,.9,'#33475c',true); B(-6.65,-3.75,10.15,11.15,.9,.95,'#6b6f75'); for(const u of [-6,-5.2,-4.4]) B(u-.18,u+.18,9.52,9.88,0,.75,'#c9ccd1'); // island + stools
+    B(hw-.75,hw-.35,2.1,4.3,0,.76,wood,.8); B(hw-.7,hw-.4,2.9,3.5,.76,.79,'#c9ccd1'); B(hw-.66,hw-.44,2.95,3.45,.79,1.05,'#2b2f36'); // desk + laptop
+    B(hw-.5,hw-.3,5.0,6.6,0,1.6,wood,true);                                                                          // records
+    B(3.85,6.15,D-3.05,D-.45,0,.5,wood,.55); B(3.95,6.05,D-2.95,D-.55,.5,.72,'#f2f2f2'); B(4.2,5.8,D-.95,D-.6,.72,.85,'#e8e8e8'); B(3.85,6.15,D-.45,D-.3,0,1.2,wood); // bed
+    for(const u of [3.3,6.7]) B(u-.3,u+.3,D-.75,D-.3,0,.55,wood);                                                     // night tables
+    B(.1,2.3,D-.92,D-.32,0,2.3,'#3b2a1e',true);                                                                       // wardrobe
+    B(hw-.95,hw-.33,9.3,11.1,0,2.2,'#3d4a2c',true); B(hw-.98,hw-.95,9.9,10.5,1,1.3,'#c9a227');                       // gun locker
+    B(-hw+.4,hw-.4,D-.33,D-.3,3.0,5.0,'#9fb4c2'); for(const v of [3.5,7,10.5]) B(-hw+.3,hw-.3,v-.12,v+.12,H-.35,H-.05,'#22262d'); } // factory windows, beams
+  else { // the townhouse: fireplace lounge left, aquarium, the bar, kitchen at the back; gym at the front right, pool table, the bedroom at the back right
+    B(-9.3,-4.2,2.4,7.0,.03,.05,'#c9b59a');                                                                          // rug
+    B(-9.7,-9.15,3.3,5.9,0,1.25,'#d9d2c6',true); B(-9.16,-9.12,3.9,5.3,.25,.95,'#1a1210'); B(-9.6,-9.3,4.1,5.1,.25,.6,'#ff8a2a',false,'neonF'); B(-9.7,-9.45,3.3,5.9,1.25,H,'#cfc8bb'); // fireplace
+    B(-9.45,-9.38,3.5,5.7,1.9,3.15,'#111418');                                                                      // the screen above it
+    B(-5.61,-4.79,2.9,6.3,0,.45,fab,.8); B(-4.99,-4.79,2.9,6.3,.45,.95,fab); B(-8.2,-5.8,6.69,7.51,0,.45,fab,.8); B(-8.2,-5.8,7.31,7.51,.45,.95,fab); // sectional
+    B(-7.95,-6.85,3.65,5.55,0,.42,'#3b2a1e',.45);                                                                    // coffee table
+    B(-2.95,-2.25,3.2,6.0,0,.8,'#22262d',1.95); B(-2.9,-2.3,3.25,5.95,.82,1.82,'#3fa9d6',false,'neonF'); B(-2.95,-2.25,3.2,6.0,1.82,1.95,'#22262d'); // aquarium
+    B(-9.7,-9.4,8.8,12.0,0,2.4,'#2a1d14',true); B(-9.42,-9.4,9.0,11.8,1.0,2.2,'#e0a24a',false,'neonF'); B(-8.4,-7.8,8.8,12.0,0,1.08,'#3b2a1e',true); B(-8.45,-7.75,8.75,12.05,1.08,1.13,'#e9e3d6'); // bar
+    for(const v of [9.4,10.4,11.4]) B(-7.48,-7.12,v-.18,v+.18,0,.75,'#c9a227');                                        // bar stools
+    B(-9.6,-4.4,D-.92,D-.3,0,.9,'#f4f1ea',true); B(-9.62,-4.38,D-.94,D-.3,.9,.94,'#e9e3d6'); B(-9.6,-4.4,D-.65,D-.3,1.65,2.5,'#f4f1ea'); // kitchen
+    B(-4.2,-2.4,D-1.05,D-.3,0,2.0,'#c9ccd1',true);                                                                   // two fridges
+    B(-7.6,-4.4,13.3,14.3,0,.92,'#f4f1ea',true); B(-7.65,-4.35,13.25,14.35,.92,.97,'#e9e3d6'); for(const u of [-7,-6,-5]) B(u-.18,u+.18,12.62,12.98,0,.75,'#c9ccd1'); // island + stools
+    B(.5,1.9,8.9,11.5,0,.78,'#3b2a1e',.85); B(.62,1.78,9.02,11.38,.78,.82,'#1f6b3a'); B(1.05,1.35,10.05,10.35,H-1.3,H-.95,'#f4e6b0',false,'neonF'); // pool table, the lamp over it
+    B(5.3,7.9,D-3.2,D-.5,0,.5,wood,.55); B(5.4,7.8,D-3.1,D-.6,.5,.74,'#f2f2f2'); B(5.6,7.6,D-1.1,D-.7,.74,.88,'#e8e8e8'); B(5.1,8.1,D-.45,D-.3,0,1.6,'#c9b59a'); // king bed
+    for(const u of [4.65,8.55]) B(u-.3,u+.3,D-.75,D-.3,0,.55,wood);                                                   // night tables
+    B(hw-.95,hw-.33,12.4,14.8,0,2.4,'#e9e3d6',true);                                                                  // wardrobe
+    B(2.3,4.1,D-.92,D-.3,0,2.2,'#3d4a2c',true); B(3.1,3.3,D-.95,D-.92,1,1.3,'#c9a227');                              // gun locker
+    B(hw-.75,hw-.35,8.3,10.5,0,.76,wood,.8); B(hw-.7,hw-.4,9.1,9.7,.76,.79,'#c9ccd1'); B(hw-.66,hw-.44,9.15,9.65,.79,1.05,'#2b2f36'); // desk + laptop
+    B(2.2,hw-.4,.6,7.6,.03,.045,'#2a2d33'); B(hw-.34,hw-.31,3,7,.5,2.4,'#4f5f68'); }                                  // gym floor, mirror
+  for(const e of HOMEL[t].eq) gymC(e); if(HOMEL[t].eq.length) S.eq=HOMEL[t].eq;
+  S.spots={}; for(const k of ['pc','bed','lock','fridge','ward','bar']) if(HOMEL[t][k]) S.spots[k]=toW(S,HOMEL[t][k][0],HOMEL[t][k][1]); }
 
 // ---- owned cars: they wait in the garage bays; drive one out and it's yours until it's wrecked ----
 function bayPos(S,i){ const col=i%3, row=(i/3)|0; return toW(S,(col-1)*5,row?10.8:4.6); }
@@ -342,6 +397,7 @@ function homeBuyMenu(i){ const H=HOMES[i], O=ONL.op, cur=O.home>=0?HOMES[O.home]
     else L.push({label:'Buy '+H.nm,sub:`${H.slots}-car garage · respawn here · a door only you can open`+(cur?` · trade in ${cur.nm} for ${money(trade)}`:''),right:money(cost),fn:()=>{
       if(!pay(cost)) return; for(const v of HM.gcars) if(v&&!v.removed&&!v.isPlayer) removeVehicle(v); HM.gcars=[]; for(const c of O.cars) c.out=false;
       O.home=i; homeLocks(); onlRP(500,'New home'); opSave(true); banner('Welcome home',H.nm+'. The door opens for you, and only you. Your cars wait in the garage next door.','gold'); return false; }});
+    L.push({head:true,label:'Inside'}); for(const h of H.has) L.push({label:h,sub:'',right:'',info:true});
     return L; }}); }
 
 // door panels and colliders: open for the owner when they walk (or drive) up, shut for everyone else
@@ -375,6 +431,31 @@ function carShopMenu(){ openMenu({title:'Auto Trader 6ix',sub:'Cash only. Delive
     for(const w of HM.gcars) if(w&&w.oc>i) w.oc--; opSave(true); $('menuS').textContent='Scrapped. That space is free.'; }})); }
   return L; }}); }
 function bedUse(){ fadeThen(()=>{ P.hp=100; P.st=stMax(); CLOCK.h=(CLOCK.h+6)%24; opSave(true); },1.2); toast('Slept it off. Health full, six hours later. Saved.','green'); }
+// the closest thing in your home that you can use (within reach)
+function homeSpot(S){ let best=null, bd=1.7; for(const k in S.spots){ const p=S.spots[k], d=hyp(p[0]-P.x,p[1]-P.z); if(d<bd){ bd=d; best=k; } } return best; }
+// the fridge and the bar: free, as much as you can carry (it goes in your hand when the menu closes)
+function homeFridge(S,kind){ const T=HOMEL[S.hi], ids=kind==='bar'?T.drinks:T.food;
+  openMenu({title:kind==='bar'?'The bar':S.hi?'The fridge':'Mini fridge',verb:'take',sub:kind==='bar'?'Top shelf, and all of it is yours.':S.hi?'Help yourself. It restocks itself, somehow.':'Not much, but it\'s cold.',build:()=>{ const L=[];
+    for(const id of ids){ const f=FOOD[id]; if(!f) continue; const n=P.inv.food[id]|0; L.push({label:f.name,sub:f.d+(n?` · carrying ${n}`:''),right:n>=FOODMAX?'Full':'Free',dis:n>=FOODMAX,why:`You're carrying ${FOODMAX}. That's plenty.`,
+      fn:()=>{ P.inv.food[id]=(P.inv.food[id]|0)+1; HAND.bought=id; $('menuS').textContent=`${f.name} · in your hand when you close this. More in Items (hold ${KEYL[inputMode].wheel}).`; uiSnd('buy'); }}); }
+    return L; }}); }
+// the wardrobe: outfits you keep ready. Save what you're wearing, put one back on (the mirror shows it first)
+const OUTK=['wear','top','legs','pants','shoes','shoeT','hat','hatC','eyes','chain','scarf','pack','tie'];
+const outfitOf=s=>{ const o={}; for(const k of OUTK) o[k]=s[k]; return o; };
+function outfitTxt(o){ const it=CLOTH.top.items[o.wear], cn=it&&it.c?it.c.find(q=>STC[q]===o.top):null, sh=SHOES[o.shoeT];
+  return [(cn?STCN[cn]+' ':'')+(it?it.nm.toLowerCase():'top'),o.legs==='shorts'?'shorts':'pants',sh?sh.nm.toLowerCase():'',o.hat?'a '+o.hat:''].filter(Boolean).join(' · '); }
+function homeWardrobe(S){ const T=HOMEL[S.hi], n=T.outfits||3, FS=()=>Array.isArray(P.style.fits)?P.style.fits:(P.style.fits=[]), go=p=>()=>{ page=p; MENU.sel=-1; setTimeout(()=>{ if(MENU.o) menuNav(1); },0); }; const wp=S.spots.ward, side=S.hi===2;
+  const h=side?Math.atan2(-S.a[0],-S.a[1]):Math.atan2(S.n[0],S.n[1]); let page='wear';
+  SHOPUI.S=S; SHOPUI.k='ward'; SHOPUI.fit={x:wp[0],z:wp[1],h,sit:false}; SHOPUI.cam=null; SHOPUI.shown=null; SHOPUI.base=null; SHOPUI.view='body'; SHOPUI.save={x:P.x,z:P.z,h:P.h}; SHOPUI.want=styleWith(); if(typeof handAway==='function') handAway();
+  openMenu({title:'Wardrobe',sub:`${n} outfits, ready to go.`,cam:styleCam,verb:'choose',build:()=>{ const L=[], F=FS(), st=P.style;
+      if(page==='wear'){ for(let i=0;i<n;i++){ const o=F[i]; if(o) L.push({label:'Outfit '+(i+1),sub:outfitTxt(o),right:JSON.stringify(outfitOf(st))===JSON.stringify(o)?'Wearing':'Wear',pv:o,fn:()=>{ Object.assign(P.style,o); P.style=styleClean(P.style); SHOPUI.want=styleWith(); $('menuS').textContent='Wearing outfit '+(i+1); blip(880,.05,'sine',.05); }});
+          else L.push({label:'Outfit '+(i+1),sub:'Empty · save what you have on',right:'Save',fn:()=>{ FS()[i]=outfitOf(P.style); $('menuS').textContent='Saved as outfit '+(i+1); uiSnd('buy'); }}); }
+        if(F.some(Boolean)) L.push({label:'Save over an outfit ›',sub:'Keep what you have on in a slot',right:'',fn:go('save')}); }
+      else { L.push({label:'‹ Back',sub:'',right:'',fn:go('wear')}); for(let i=0;i<n;i++){ const o=F[i]; L.push({label:'Save in slot '+(i+1),sub:o?'Replaces: '+outfitTxt(o):'Empty',right:'Save',fn:()=>{ FS()[i]=outfitOf(P.style); go('wear')(); $('menuS').textContent='Saved as outfit '+(i+1); uiSnd('buy'); }}); } }
+      return L; },
+    onSel:it=>{ SHOPUI.want=styleWith(it&&it.pv||{}); },
+    onClose:()=>{ const s=SHOPUI.save; if(s){ P.x=s.x; P.z=s.z; P.h=s.h; camA=P.h; } setWeapon(P.weapon); SHOPUI.fit=null; SHOPUI.want=null; styleApply(); dev.g.position.set(P.x,pY(),P.z); camPull=1; if(ONL.on) opSave(true); } }); }
+
 function lockerMenu(){ openMenu({title:'Gun locker',sub:'One box of ammo for every gun you own.',build:()=>{ const L=[{head:true,label:'Restock'}]; let tot=0;
   for(const row of GUNSHOP){ const k=row[0], ap=row[2], w=WEAPONS[k]; if(!w||!P.owned[k]||!w.give||!ap) continue; tot+=ap; L.push({label:w.name,sub:`+${w.give} · you have ${P.ammo[k]||0}`,right:money(ap),fn:()=>{ if(pay(ap)) P.ammo[k]=(P.ammo[k]||0)+w.give; }}); }
   if(!tot) L.push({label:'Nothing to restock',sub:'Buy guns at True North Arms.',dis:true});
@@ -387,8 +468,7 @@ mod({
   use(){ if(!ONL.on||P.zone) return false; const O=ONL.op, pp=playerPos();
     if(P.mode==='car'){ const G=homeG(), v=P.car; if(G&&!v.s.custom&&inShop(G,v.pos.x,v.pos.z)&&hyp(v.vx,v.vz)<1.5&&v.oc===undefined){ const why=keepWhy(v); if(why){ toast(why,'red'); return true; } garageStore(v); return true; } return false; }
     for(const S of SHOPS){ if(S.k!=='home'||S.mine) continue; if(hyp(S.fx-pp.x,S.fz-pp.z)<3.2){ homeBuyMenu(S.hi); return true; } }
-    const S=ONL.inside; if(S&&S.k==='home'){ const sp=S.spots, near=p=>hyp(p[0]-P.x,p[1]-P.z)<1.7;
-      if(near(sp.pc)){ laptopMenu(); return true; } if(near(sp.bed)){ bedUse(); return true; } if(near(sp.lock)){ lockerMenu(); return true; } }
+    const S=ONL.inside, k=S&&S.k==='home'?homeSpot(S):null; if(k){ ({pc:laptopMenu,bed:bedUse,lock:lockerMenu,fridge:()=>homeFridge(S,'fridge'),bar:()=>homeFridge(S,'bar'),ward:()=>homeWardrobe(S)})[k](); return true; }
     return false; },
   hint(){ if(!ONL.on||P.zone) return null; const pp=playerPos();
     if(P.mode==='car'){ const G=homeG(), v=P.car; if(G&&v&&!v.s.custom&&inShop(G,v.pos.x,v.pos.z)){ if(v.oc!==undefined) return 'Home. Park it anywhere in here.'; { const why=keepWhy(v); if(why) return why; }
@@ -396,8 +476,7 @@ mod({
     for(const S of SHOPS){ if(!S.lock) continue; const d=hyp(S.fx-pp.x,S.fz-pp.z); if(d>3.4) continue;
       if(S.k==='home'){ const H=HOMES[S.hi]; if(!S.mine) return btnK('use')+` ${H.nm} · for sale · ${money(H.price)}${onlRank()<H.r?' (rank '+H.r+')':''}`; if(WA.stars) return 'Lose the cops first. The door stays shut while they watch.'; }
       else if(!S.mine) return 'Private garage. Residents only.'; }
-    const S=ONL.inside; if(S&&S.k==='home'){ const sp=S.spots, near=p=>hyp(p[0]-P.x,p[1]-P.z)<1.7;
-      if(near(sp.pc)) return btnK('use')+' laptop · businesses, heists, cars'; if(near(sp.bed)) return btnK('use')+' sleep (heal, save)'; if(near(sp.lock)) return btnK('use')+' gun locker'; }
+    const S=ONL.inside, k=S&&S.k==='home'?homeSpot(S):null; if(k) return btnK('use')+' '+{pc:'laptop · businesses, heists, cars',bed:'sleep (heal, save)',lock:'gun locker',fridge:S.hi?'the fridge':'mini fridge',bar:'the bar',ward:'wardrobe · outfits'}[k];
     return null; }
 });
 // stolen cars you can keep: not emergency or job vehicles, nothing above your rank, and nothing flashy (buy those)
@@ -417,7 +496,7 @@ function homeBigmap(c,k){ for(const S of SHOPS){ if(S.k!=='home') continue; mapI
 // back, supplies turn into product while you play. Sell the product by driving it to buyers (other players can wreck the van).
 // Manage each one from its back office (or the laptop at home): buy or steal supplies, upgrade, hire, collect the safe ----
 const BIZ=[
-  {id:'laundry',k:'laundry',nm:'Suds City Laundromat',r:1,price:8000,prod:'washed cash',unit:40,till:20,sup:1000,mins:24,veh:'van',col:'#e9e4da',
+  {id:'laundry',k:'laundry',nm:'Suds City Laundromat',r:1,price:8000,prod:'washed cash',unit:40,till:20,sup:1000,mins:24,veh:'van',sellT:300,col:'#e9e4da',
     d:'Wash, dry and fold out front. In the back room, dirty money comes out clean.'},
   {id:'carwash',k:'carwash',nm:'Shine Time Car Wash',r:5,price:45000,prod:'hot car parts',unit:110,till:45,sup:2700,mins:28,veh:'pickup',col:'#2a7fd4',
     d:'Hand wash and wax out front. Out back, stolen cars come apart for parts.'},
@@ -494,9 +573,10 @@ function sellStart(B){ const st=bizSt(B), S=bizS(B); if(!st||!S||st.stock<5) ret
   const ride=B.veh==='pickup'?'pickup':'van';
   const n=st.stock<=40?1:st.stock<=75?2:3, val=bizVal(B,st), share=st.stock, boost=netOn()&&HN().roster.size>1?1.2:1;
   const far=SDROP.filter(p=>{ const d=hyp(p.x-S.fx,p.z-S.fz); return d>250&&d<650; }), drops=[]; while(drops.length<n&&far.length){ drops.push(far.splice(Math.random()*far.length|0,1)[0]); }
+  { let x=S.fx, z=S.fz; for(let i=0;i<drops.length;i++){ let b=i; for(let j=i+1;j<drops.length;j++) if(hyp(drops[j].x-x,drops[j].z-z)<hyp(drops[b].x-x,drops[b].z-z)) b=j; const q=drops[i]; drops[i]=drops[b]; drops[b]=q; x=drops[i].x; z=drops[i].z; } } // the nearest buyer first, then the next nearest
   const cw=nearRoad(S.fx+S.n[0]*6,S.fz+S.n[1]*6), v=newVehicle(B.veh,B.col,'parked',cw.x,cw.z,Math.atan2(S.a[0],S.a[1])); v.mods={eng:0,arm:0}; v.biz=true;
   st.stock=0;
-  const A={kind:'sell',nm:'Selling '+B.prod,t:600,got:0,val:val*boost,drops,di:0,v,in:false,
+  const sT=B.sellT||600, A={kind:'sell',nm:'Selling '+B.prod,t:sT,got:0,val:val*boost,drops,di:0,v,in:false,
     tick(dt){ this.t-=dt; const v=this.v;
       if(!v||v.removed||v.wrecked||v.exploded){ return this.fail(`The ${ride} is wrecked. The rest of the ${B.prod} is gone.`); }
       if(this.t<=0) return this.fail('Too slow. The buyers walked.');
@@ -514,7 +594,7 @@ function sellStart(B){ const st=bizSt(B), S=bizS(B); if(!st||!S||st.stock<5) ret
     clean(){ mkFree(this.m); },
     mm(ctx,k){ const D=this.drops[this.di]; if(D){ ctx.beginPath(); ctx.arc(D.x,D.z,6/k,0,TAU); ctx.fillStyle='#2ec4b6'; ctx.fill(); } if(this.v&&P.car!==this.v){ ctx.beginPath(); ctx.arc(this.v.pos.x,this.v.pos.z,5/k,0,TAU); ctx.fillStyle='#2ec4b6'; ctx.fill(); } } };
   if(!actStart(A)){ st.stock=share; removeVehicle(v); return; }
-  closeMenu(); setWaypoint(v.pos.x,v.pos.z,true); banner('Sell: '+B.prod,`The ${ride} is out front at ${B.nm}. ${drops.length} buyer${drops.length>1?'s':''}, 10 minutes. Other players can wreck it.`,'gold'); opSave(); }
+  closeMenu(); setWaypoint(v.pos.x,v.pos.z,true); banner('Sell: '+B.prod,`The ${ride} is out front at ${B.nm}. ${drops.length} buyer${drops.length>1?'s':''}, ${sT/60} minutes. Other players can wreck it.`,'gold'); opSave(); }
 
 // ---- stealing supplies: a crew is sitting on a truckload. Take the van, bring it home ----
 const SUPSPOT=[{x:-470,z:-120},{x:300,z:-245},{x:470,z:120},{x:-200,z:-395},{x:150,z:-470},{x:-500,z:180},{x:560,z:-150}];
@@ -543,7 +623,7 @@ function raidStart(B){ const S=bizS(B); if(!S) return; const st=bizSt(B), n=4+(s
       if(!this.sp&&d<110){ this.sp=true; for(let k=0;k<n;k++){ const w=toW(S,(k-n/2)*1.6,-4-(k%2)*2); const g=gSpawn(w[0],w[1],S.h+Math.PI,{chase:true}); if(g) this.gs.push(g); } }
       if(this.sp&&!gLeft(this.gs)){ onlPay(800,'Raid stopped',500); banner('Raid stopped',`${B.nm} is safe. The crew dropped some cash: +${money(800)}.`,'gold'); return actEnd(); }
       if(this.t<=0){ const lost=Math.round(st.stock*.3); st.stock-=lost; st.sup=Math.max(0,st.sup*.8); banner('Raid',`They cleaned out ${lost}% of the ${B.prod} at ${B.nm}. Better security helps.`,'red'); opSave(); return actEnd(); }
-      this.obj=this.sp?`Fight off the crew at ${B.nm}: ${gLeft(this.gs)} left · ${mmss2(this.t)}`:`Get to ${B.nm} before the crew cleans it out · ${mmss2(this.t)}`; this.tgt={x:S.fx,z:S.fz}; },
+      this.obj=this.sp?`Fight off the crew at ${B.nm}: ${gLeft(this.gs)} left · ${mmss2(this.t)}`:`Get to ${B.nm} before the crew cleans it out · ${mmss2(this.t)}`; this.tgt=(this.sp&&gLeft(this.gs)<=2&&gNear(this.gs))||{x:S.fx,z:S.fz}; },
     abort(){ const lost=Math.round(st.stock*.3); st.stock-=lost; banner('Raid','You stayed away. They took '+lost+'% of the stock.','red'); },
     clean(){ gClear(this.gs); }, mm(ctx,k){ gDots(ctx,k,this.gs); } };
   if(!actStart(A)) return; setWaypoint(S.fx,S.fz,true); banner('Raid!',`A crew is hitting ${B.nm}. You have 3 minutes to get there.`,'red'); }
@@ -563,7 +643,7 @@ function promoStart(B,kind){ const S=bizS(B), st=bizSt(B); if(!S||!st) return;
       if(!this.sp&&d<110){ this.sp=true; for(let k=0;k<4;k++){ const w=toW(S,-6+k*1.8,-5); const g=gSpawn(w[0],w[1],S.h,{chase:false,r:30}); if(g) this.gs.push(g); } }
       if(this.sp) gTick(this.gs);
       if(this.sp&&!gLeft(this.gs)){ st.pop=Math.min(100,st.pop+25); onlPay(0,'',350); banner('Door\'s clear',`The line is back: popularity ${Math.round(st.pop)}%.`,'gold'); return actEnd(); }
-      this.obj=this.sp?`Deal with the troublemakers at ${B.nm}: ${gLeft(this.gs)} left`:`Get to ${B.nm} · ${mmss2(this.t)}`; this.tgt={x:S.fx,z:S.fz}; },
+      this.obj=this.sp?`Deal with the troublemakers at ${B.nm}: ${gLeft(this.gs)} left`:`Get to ${B.nm} · ${mmss2(this.t)}`; this.tgt=(this.sp&&gLeft(this.gs)<=2&&gNear(this.gs))||{x:S.fx,z:S.fz}; },
     fail(why){ banner('Promotion failed',why,'red'); actEnd(); }, abort(){ this.fail('You called it off.'); }, clean(){ gClear(this.gs); }, mm(ctx,k){ gDots(ctx,k,this.gs); } };
   if(actStart(A)){ closeMenu(); setWaypoint(S.fx,S.fz,true); banner('Troublemakers','A crew is hassling the line outside '+B.nm+'. Go make them leave.','gold'); } }
 

@@ -84,6 +84,7 @@ const HX={cases:[],vault:null,vcol:null,tellers:[],drill:null,drillM:null,carts:
     const door=new THREE.Group(), dp=new THREE.Mesh(new THREE.BoxGeometry(1.2,1.3,.12),lam('#3a3f47')), dial=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.08,14),lam('#c9a227'));
     dp.position.x=-.6; dial.rotation.x=Math.PI/2; dial.position.set(-.85,0,.08); door.add(dp,dial); const dw=toW(S,-.6,D-1.37); door.position.set(dw[0],.8,dw[1]); door.rotation.y=S.h; scene.add(door);
     const P2=(u,v,h)=>{ const w=toW(S,u,v); return [w[0],w[1],h]; }, fr=toW(S,0,D-2.4), sf=toW(S,0,D-.8);
+    S.via=[3.4,4.55]; // the gap in the ticket counter (footVia)
     HX.office={S,door:{x:S.fx,z:S.fz},safe:{x:sf[0],z:sf[1]},front:{x:fr[0],z:fr[1]},sd:door,h0:S.h,
       posts:[P2(-3.5,-3,S.h),P2(3.5,-3,S.h),P2(-3,2.2,S.h),P2(3,2.2,S.h),P2(-3.5,7,S.h),P2(3.5,7.2,S.h)]}; } }
 function hVault(open){ if(HX.vault) HX.vault.want=open?1:0; }
@@ -151,7 +152,7 @@ function hjWin(J){ const H=J.H, O=ONL.op, s=hSt(H), N=HN(), crew=[...J.crew.keys
     opSave(true); actEnd(); return; }
   const pay=Math.round(J.take*J.pen/50)*50, cut=Math.round(pay*HCUT/50)*50; s.cd=O.play+H.cd; s.p={}; O.st.heists++;
   onlPay(pay,'Heist',H.rp);
-  banner(H.nm+': done',`Your take: ${money(pay)}${J.pen<1?` (Rook kept ${Math.round((1-J.pen)*100)}% for the mess)`:''}${crew.length?`. Crew cut: ${money(cut)} each (less if they missed the end).`:'.'} Rook needs ${Math.round(H.cd/60)} minutes before this one runs again.`,'gold');
+  celebrate({kick:'Heist complete',title:H.nm,pay,rp:H.rp,line:`${J.pen<1?`Rook kept ${Math.round((1-J.pen)*100)}% for the mess. `:''}${crew.length?`Crew cut: ${money(cut)} each (less if they missed the end). `:''}Rook needs ${Math.round(H.cd/60)} minutes before this one runs again.`});
   if(N&&netOn()) for(const id of crew) N.to(id,{t:'he',hid:H.id,k:'f',p:cut,rp:Math.round(H.rp*.8)});
   if(HSA()) try{ HSAudio.stinger('mission_pass'); }catch(e){}
   opSave(true); actEnd(); }
@@ -195,7 +196,7 @@ HFIN.truck=J=>{ const R=J.R, B=HSHOP('bank'), gq=B?toW(B,0,-9):[60,-40], goal=ne
    off(J){ const v=X.v; if(!live()) return; v.ai='none'; v.driver=false; v.vx*=.3; v.vz*=.3; const lx=Math.cos(v.h), lz=-Math.sin(v.h), fx=Math.sin(v.h), fz=Math.cos(v.h);
      for(const [s,f] of [[-1,0],[1,0],[0,-1]]){ const g=gSpawn(v.pos.x+lx*s*(v.s.w/2+1.2)+fx*f*(v.s.L/2+1.5),v.pos.z+lz*s*(v.s.w/2+1.2)+fz*f*(v.s.L/2+1.5),v.h,{chase:true}); if(g) J.gs.push(g); }
      toast('The guards are getting out!','red'); hStars(J,2,'Armoured truck robbery',2,v.pos.x,v.pos.z); }},
-  {o:J=>`Take out the guards: ${gLeft(J.gs)} left`,mk:false,tg:()=>live()?X.v.pos:null,tick:J=>{ gTick(J.gs); return !gLeft(J.gs); }},
+  {o:J=>`Take out the guards: ${gLeft(J.gs)} left`,mk:false,tg:J=>gLeft(J.gs)<=2&&gNear(J.gs)||(live()?X.v.pos:null),tick:J=>{ gTick(J.gs); return !gLeft(J.gs); }},
   {o:()=>X.fuse>0?'Charge set. Get back!':'Plant a charge on the back doors',r:1.2,
    tg:()=>live()?rear(X.v):null,
    on(){ X.fuse=0; },
@@ -302,7 +303,7 @@ HFIN.game=J=>{ const G=HX.office, X=J.x, drop={x:330,z:326};
   return [
   {o:'Go to the SkyLid box office on Front St',tg:()=>G.door,r:2.5,on(J){ X.q=hjQuay(); X.v=hjBoat(J,'#141518',X.q); hSafe(false); },
    tick(J){ const pp=playerPos(), d=hyp(G.door.x-pp.x,G.door.z-pp.z); if(!X.sp&&d<150) spawn(J); if(X.sp) gTick(J.gs); return inShop(G.S,P.x,P.z,1)||(J.st>1&&!gLeft(J.gs)&&d<12); }},
-  {o:J=>`Take out the security: ${gLeft(J.gs)} left`,mk:false,tg:()=>G.door,tick(J){ if(!X.sp) spawn(J); gTick(J.gs); return !gLeft(J.gs); }},
+  {o:J=>`Take out the security: ${gLeft(J.gs)} left`,mk:false,tg:J=>gLeft(J.gs)<=2&&gNear(J.gs)||G.door,tick(J){ if(!X.sp) spawn(J); gTick(J.gs); return !gLeft(J.gs); }},
   {o:()=>X.cr>0?`Cracking the safe: ${Math.floor(X.cr*100)}%${atSafe(2.8)?'':' · get back to the safe!'}`:'Swipe the keycard and crack the safe',r:1.1,tg:()=>G.front,
    on(){ X.cr=0; X.wave=0; },
    use(J){ if(X.cr>0||!atSafe(1.8)||P.mode!=='foot') return false; X.cr=.001; toast('The card works. Now the dial. Stay close.','gold'); hStars(J,2,'Stadium robbery',2,G.door.x,G.door.z); return true; },
@@ -334,7 +335,7 @@ function heistInv(){ const I=HJ.inv, N=HN(); if(!I||!ONL.on||!N||!netOn()||!N.ro
 function heistJoin(){ const I=heistInv(); if(!I) return; if(ONL.act){ toast('Finish what you\'re doing first.','red'); return; }
   HJ.want=I.from; HN().to(I.from,{t:'hj',hid:I.H.id}); toast('Asking '+netName(I.from)+' to join the crew...',''); if(state==='menu') closeMenu(); }
 function heistMenu(){ if(!ONL.on) return;
-  openMenu({title:'Heists',sub:'Rook\'s jobs. Preps first, then the finale. Other players can join your crew, and everyone gets paid.',build:()=>{ const rk=onlRank(), L=[], busy=!!ONL.act, I=heistInv();
+  openMenu({title:'Heists',verb:'choose',sub:'Rook\'s jobs. Preps first, then the finale. Other players can join your crew, and everyone gets paid.',build:()=>{ const rk=onlRank(), L=[], busy=!!ONL.act, I=heistInv();
     if(I) L.push({head:true,label:'Invite'},{label:`Join ${netName(I.from)}'s crew`,sub:I.nm+' · your cut is '+Math.round(HCUT*100)+'% of their take',right:'Join',dis:busy,why:'Finish what you\'re doing first.',fn:()=>{ heistJoin(); return false; }});
     for(const H of HEISTS){ const s=hSt(H), st=heistState(H);
       L.push({head:true,label:`${H.nm} · up to ${money(H.pay)}`});
@@ -366,7 +367,7 @@ function heistMsg(m){ if(!ONL.on) return; const N=HN(), f=m.f, J=hjCur();
       if(m.k==='p'){ onlRP(rp,'Prep done'); banner('Prep done','Nice work. '+netName(f)+' is one step closer.','gold'); actEnd(); return; }
       let p=clamp(m.p|0,0,200000); const lp=NET.rp.get(f), pp=playerPos(), far=lp&&rpLive(lp)&&hyp(lp.x-pp.x,lp.z-pp.z)>300; if(far) p=Math.round(p/3/50)*50;
       hSt(H).cd=Math.max(+hSt(H).cd||0,ONL.op.play+H.cd); ONL.op.st.heists++; onlPay(p,'Heist cut',rp);
-      banner(H.nm+': done',`Your cut: ${money(p)}${far?' (you weren\'t there at the end, so Rook paid you less)':''}.`,'gold'); if(HSA()) try{ HSAudio.stinger('mission_pass'); }catch(e){} opSave(true); actEnd(); break; }
+      celebrate({kick:'Heist complete',title:H.nm,pay:p,rp,line:far?'Your cut. You weren\'t there at the end, so Rook paid you less.':'Your cut.'}); if(HSA()) try{ HSAudio.stinger('mission_pass'); }catch(e){} opSave(true); actEnd(); break; }
     default: break; } }
 function heistLeave(id){ if(HJ.inv&&(id===-1||HJ.inv.from===id)) HJ.inv=null; if(HJ.want===id||id===-1) HJ.want=null; const J=hjCur(); if(!J) return;
   if(J.lead){ if(id===-1) J.crew.clear(); else if(J.crew.delete(id)) netFeed(`${netTag(id)} left your crew`); }

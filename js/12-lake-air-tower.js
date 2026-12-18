@@ -331,7 +331,7 @@ function lkPlane(v,dt){
     const yt=-Math.sin(v.roll)*s.turn*1.15*clamp(spd/30,.45,1.35)-yin*.42; v.yawRate+=(yt-v.yawRate)*Math.min(1,dt*4); v.h+=v.yawRate*dt;
     v.roll+=yin*.1*dt; // a touch of roll with the rudder, like the real thing
     // way out over the lake or past the edge of the city: bank home
-    const ox=v.pos.x-40, oz=v.pos.z+60; if(Math.abs(ox)>950||Math.abs(oz)>950){ v.h+=angDiff(v.h,Math.atan2(-ox,-oz))*Math.min(1,dt*.8); if(!v.backTip&&v.isPlayer){ v.backTip=true; toast('Turning back toward the city',''); } } else v.backTip=false;
+    const ox=v.pos.x+520, oz=v.pos.z+560; if(Math.abs(ox)>1580||Math.abs(oz)>1350){ v.h+=angDiff(v.h,Math.atan2(-ox,-oz))*Math.min(1,dt*.8); if(!v.backTip&&v.isPlayer){ v.backTip=true; toast('Turning back toward the city',''); } } else v.backTip=false;
   }
   v.spd=spd; const cp=v.air?Math.cos(v.pitch):1; v.vx=Math.sin(v.h)*spd*cp; v.vz=Math.cos(v.h)*spd*cp;
   v.vy=v.air?spd*Math.sin(v.pitch)*(.55+.45*Math.cos(v.roll))-(1-lift)*9:0; // a steep bank costs some climb
@@ -755,7 +755,7 @@ mod({
       return {pos:[P.x+tx*4.8-ox*.4,y+3.8,P.z+tz*4.8-oz*.4],look:[P.x+ox*2.6,y-1.8,P.z+oz*2.6],fov:68}; }
     const v=P.car;
     if(P.mode==='car'&&v&&v.s.custom){ const sp=hyp(v.vx,v.vz,v.vy||0);
-      if(v.s.air) return {tx:v.pos.x,ty:v.pos.y+1.8,tz:v.pos.z,head:v.h,dist:(v.s.air==='heli'?14:v.s.jet?17:15)+Math.min(10,sp*.12),ht:4.4+Math.min(4,sp*.04)};
+      if(v.s.air) return {tx:v.pos.x,ty:v.pos.y+(v.s.camY||1.8),tz:v.pos.z,head:v.h,dist:(v.s.camD||(v.s.air==='heli'?14:v.s.jet?17:15))+Math.min(10,sp*.12),ht:(v.s.camH||4.4)+Math.min(4,sp*.04)};
       return {tx:v.pos.x,ty:v.pos.y+1.5,tz:v.pos.z,head:v.h,dist:10.5+Math.min(6,sp*.15),ht:3.6+sp*.03}; }
     if(P.mode==='foot'&&P.wet&&!P.fly&&!P.zone) return {tx:P.x,ty:WATER_Y+1.1,tz:P.z,head:PAD.on&&inputMode!=='pad'&&(PAD.lx||PAD.ly)?camA:P.h,dist:6.2,ht:2.3}; // never chase the heading while the stick steers relative to the camera (that loop spun Dev in circles)
     if(P.mode==='foot'&&P.zone==='deck'){ // keep the camera out on the deck, not inside the pod's glass wall

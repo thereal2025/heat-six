@@ -177,7 +177,7 @@ function gPush(c,q){ let i=gHN++; while(i>0){ const p=(i-1)>>1; if(gHK[p]<c||gHK
 function gPop(){ const c=gHK[--gHN], q=gHI[gHN]; let i=0; for(;;){ let l=2*i+1; if(l>=gHN) break; const r=l+1; if(r<gHN&&(gHK[r]<gHK[l]||gHK[r]===gHK[l]&&gHI[r]<gHI[l])) l=r; if(gHK[l]>c||gHK[l]===c&&gHI[l]>q) break; gHK[i]=gHK[l]; gHI[i]=gHI[l]; i=l; } gHK[i]=c; gHI[i]=q; }
 const sid=(i,j,d)=>((i-IMIN)*GH+(j-JMIN))*4+d;      // search state: intersection + the direction you arrived in
 const dirIx=(dx,dz)=>dx>0?0:dx<0?1:dz>0?2:3;        // index into DIRS; d^1 is the opposite direction
-const roadSpeed=(i,j,d)=>d>1?(i===5?1.5:1):j===JMAX?1.3:(j===0||j===1||j===-2)?.8:1; // Lake Shore and the DVP are quick; streetcar streets are slow
+const roadSpeed=(i,j,d)=>d>1?1:j===JMAX?1.3:(j===0||j===1||j===-2)?.8:1; // Lake Shore is quick; streetcar streets are slow (the DVP is up on the highway now, not a street)
 const tieBias=(i,j,d)=>((i*73+j*151+d*37)&7)*.06;  // breaks exact ties the same way every time, so the line doesn't flicker
 const TURN=22, UTURN=70;
 const GPS={route:null,t:0,wrong:false};
@@ -320,12 +320,12 @@ function punch(){
   if(P.punchT>0) return; const stk=P.weapon==='stick', W=WEAPONS.stick; P.punchT=stk?STICK_T:.35; const fx=Math.sin(P.h), fz=Math.cos(P.h);
   if(stk) swingS();
   if(modAny('punch',fx,fz)) return; // online: another player in reach takes the hit
-  const reach=stk?W.reach:2.3, kb=stk?7.5:5, hitS=stk?()=>stickS():punchS; // the stick reaches further and hits harder
+  const reach=stk?W.reach:2.3, kb=(stk?7.5:5)*SPK.p, hitS=stk?()=>stickS():punchS; // the stick reaches further and hits harder
   for(const p of peds){ if(p.state==='fly'||p.state==='down') continue; const dx=p.x-P.x, dz=p.z-P.z, d=hyp(dx,dz);
     if(d<reach&&(dx*fx+dz*fz)/(d||1)>.3){ p.state='fly'; p.vx=fx*kb; p.vz=fz*kb; p.vy=stk?4.5:3.5; p.y=.1; hitS(); rumble(stk?.5:.3,.7,stk?130:90);
       if(Math.random()<.6) addCash(p.x+fx,p.z+fz,rnd(15,90)|0,false); crime(1,'Assault',.45,p.x,p.z); return; } }
   for(const o of officers){ if(!offUp(o)) continue; const dx=o.x-P.x, dz=o.z-P.z, d=hyp(dx,dz);
-    if(d<reach&&(dx*fx+dz*fz)/(d||1)>.3){ hitS(); rumble(stk?.5:.3,.7,stk?130:90); P.threatT=5; hitOfficer(o,stk?W.dmg:25,fx,fz); return; } }
+    if(d<reach&&(dx*fx+dz*fz)/(d||1)>.3){ hitS(); rumble(stk?.5:.3,.7,stk?130:90); P.threatT=5; hitOfficer(o,(stk?W.dmg:25)*SPK.p,fx,fz); return; } }
 }
 function swingS(){ if(HSA()) try{ HSAudio.gun('swing',null); }catch(e){} else blip(300,.12,'sawtooth',.05,900); }
 function stickS(){ if(HSA()) try{ HSAudio.impact('stick',null,.9); }catch(e){} else { bang(.4,.08,2200); thud(.3); } }

@@ -78,7 +78,7 @@ function updateCamera(dt){
   const sh=shakeAmt*GFX.shake*.01; shakeAmt*=Math.exp(-6*dt);
   const fx=Math.sin(camA), fz=Math.cos(camA), side=1.05*ab, look=4+21*ab+14*db;
   camera.position.set(tx-fx*dist-fz*side+(Math.random()-.5)*sh, ty+ht+(Math.random()-.5)*sh, tz-fz*dist+fx*side+(Math.random()-.5)*sh);
-  if(Math.abs(camera.position.z-240)<9.5&&camera.position.y>9.4&&ty<9) camera.position.y=9.4; // stay under the Gardiner deck
+  if(window.hwCam) hwCam(ty); // stay under a highway deck when you are under it
   { // keep the camera on this side of walls and buildings: pull in fast, ease back out
     const cx=camera.position.x, cy=camera.position.y, cz=camera.position.z, hy=ty+.4, w=segHit(tx,tz,cx,cz,hy,cy), L=hyp(cx-tx,cz-tz)||1;
     const want=w<=1?Math.max(.06,w-.45/L):1; camPull=want<camPull?want:Math.min(want,camPull+dt*1.6);
@@ -95,9 +95,43 @@ function updateCamera(dt){
 
 // ================= HUD =================
 const toastsEl=$('toasts');
-function toast(t,cls){ const d=document.createElement('div'); d.className='toast panel '+(cls||''); d.textContent=t; toastsEl.appendChild(d); while(toastsEl.children.length>4) toastsEl.firstChild.remove(); setTimeout(()=>d.remove(),2800); }
+const STARSVG='<svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.9 6.45.72-4.8 4.38 1.34 6.36L12 16.95l-5.74 3.21 1.34-6.36-4.8-4.38 6.45-.72z"/></svg>';
+function toast(t,cls){ const d=document.createElement('div'); d.className='toast panel '+(cls||''); t=String(t);
+  const m=/^(★+)\s*(.*)$/.exec(t); // a crime the cops saw: its stars in a red badge, then what you did
+  if(m){ d.classList.add('crime'); const b=document.createElement('span'); b.className='tst'; b.innerHTML=STARSVG.repeat(Math.min(6,m[1].length)); d.appendChild(b); d.appendChild(document.createTextNode(m[2])); }
+  else d.textContent=t;
+  toastsEl.appendChild(d); while(toastsEl.children.length>4) toastsEl.firstChild.remove(); setTimeout(()=>d.classList.add('out'),2500); setTimeout(()=>d.remove(),2900); }
 let bannerT=0;
-function banner(h,p,cls){ const b=$('banner'); b.querySelector('h2').textContent=h; b.querySelector('p').textContent=p||''; b.className='show '+(cls||''); bannerT=4.2; }
+function banner(h,p,cls){ if(CEL.on){ CEL.bq=[h,p,cls]; return; } // a celebration is on: this one waits its turn
+  const b=$('banner'); b.querySelector('h2').textContent=h; b.querySelector('p').textContent=p||''; b.className=''; void b.offsetWidth; b.className='show '+(cls||''); bannerT=4.2; }
+// ---- the good moments: a job paid out, a new rank. A short card that counts the money up, then gets out of the way ----
+const CEL={on:false,q:[],bq:null,el:null,t0:0};
+function celebrate(o){ CEL.q.push(o); if(!CEL.on) celNext(); }
+function celNext(){ const o=CEL.q.shift(); if(!o){ CEL.on=false; if(CEL.bq){ const b=CEL.bq; CEL.bq=null; banner(b[0],b[1],b[2]); } return; }
+  CEL.on=true; bannerT=0; $('banner').className='';
+  let e=CEL.el; if(!e){ e=CEL.el=document.createElement('div'); e.id='celeb'; $('banner').after(e); }
+  const tx=(tag,cls,t)=>{ const x=document.createElement(tag); if(cls) x.className=cls; if(t!=null) x.textContent=t; return x; };
+  e.textContent=''; e.className='';
+  if(o.kind==='rank'){ // a badge whose ring draws itself, the number rolls over, sparks fly
+    const b=tx('div','cbadge'); b.innerHTML='<svg viewBox="0 0 100 100"><circle class="tk" cx="50" cy="50" r="44"/><circle class="rg" cx="50" cy="50" r="44" pathLength="100"/></svg>';
+    const n=tx('b','cn',String(o.from==null?o.n:o.from)); b.appendChild(n);
+    for(let i=0;i<14;i++){ const s=tx('i','csp'), a=i/14*Math.PI*2+Math.random()*.3, r=70+Math.random()*50; s.style.setProperty('--dx',(Math.cos(a)*r).toFixed(0)+'px'); s.style.setProperty('--dy',(Math.sin(a)*r).toFixed(0)+'px'); s.style.animationDelay=(.55+Math.random()*.15).toFixed(2)+'s'; b.appendChild(s); }
+    e.appendChild(b); e.appendChild(tx('div','ck','Rank up')); if(o.line) e.appendChild(tx('p','cl',o.line));
+    if(o.from!=null&&o.from!==o.n) setTimeout(()=>{ n.textContent=o.n; n.classList.add('pop'); },650);
+  } else {
+    e.appendChild(tx('div','ck',o.kick||'Mission passed')); e.appendChild(tx('h3','ct',o.title||''));
+    if(o.pay>0){ const m=tx('div','cm','$0'); e.appendChild(m); const t0=performance.now(), dur=Math.min(1800,700+Math.log10(o.pay+1)*220);
+      const step=()=>{ if(!m.isConnected) return; const k=Math.min(1,(performance.now()-t0-450)/dur), f=k<0?0:1-Math.pow(1-k,3); m.textContent=money(Math.round(o.pay*f)); if(k<1) requestAnimationFrame(step); };
+      requestAnimationFrame(step); }
+    if(o.rp>0) e.appendChild(tx('div','crp','+'+Math.round(o.rp).toLocaleString('en-CA')+' RP'));
+    if(o.line) e.appendChild(tx('p','cl',o.line));
+    if(o.cls) e.classList.add(o.cls); }
+  void e.offsetWidth; e.classList.add('show',o.kind==='rank'?'rank':'job'); const hold=o.hold||(o.line&&o.line.length>90?6.4:5.2);
+  clearTimeout(CEL.tm); CEL.tm=setTimeout(()=>{ e.classList.add('out'); CEL.tm=setTimeout(()=>{ e.className=''; celNext(); },550); },hold*1000); }
+// the neighbourhood you're in, for under the street name
+function areaName(x,z){ if(z>256){ for(const L of LAND) if(inPoly(x,z,L.pts)) return ISLANDN[L.n]; return 'Lake Ontario'; } if(z>246) return 'Waterfront';
+  const k=Math.floor(x/CELL)+','+Math.floor(z/CELL); return PARKN[k]||NAMES[blockInfo[k]]||'Toronto'; }
+const HUDQ={cash:null,cashT:0,w:null,st:'',hp:-1,ar:-1,spd:-1};
 const btnK=a=>{ const l=KEYL[inputMode][a]; return `<kbd class="${inputMode==='pad'?'pad pad-'+l.split(' ')[0]:''}">${l}</kbd>`; };
 const mc=$('mm').getContext('2d'), V3=new THREE.Vector3();
 let hudT=0, radioT=0, radioI=0;
@@ -113,13 +147,13 @@ function streetName(x,z){
 function drawMinimap(){
   const pp=playerPos(), S=.85, W2=100, th=camA-Math.PI;
   mc.save(); mc.clearRect(0,0,200,200); mc.beginPath(); mc.arc(W2,W2,99,0,TAU); mc.clip();
-  mc.fillStyle='#2a2c30'; mc.fillRect(0,0,200,200);
+  mc.fillStyle='#0d1016'; mc.fillRect(0,0,200,200);
   mc.translate(W2,W2); mc.rotate(th); mc.scale(S,S); mc.translate(-pp.x,-pp.z);
   const flash=(time*6|0)%2;
-  const span=170; mc.drawImage(mapc,(pp.x-span-MAPB.x0)*MAPK,(pp.z-span-MAPB.z0)*MAPK,span*2*MAPK,span*2*MAPK,pp.x-span,pp.z-span,span*2,span*2);
+  const span=170; mapAtlasDraw(mc,pp.x-span,pp.z-span,pp.x+span,pp.z+span); // the same dark atlas as the big map
   const dot=(x,z,r,c,stroke)=>{ mc.beginPath(); mc.arc(x,z,r/S,0,TAU); mc.fillStyle=c; mc.fill(); if(stroke){mc.lineWidth=1.5/S;mc.strokeStyle=stroke;mc.stroke();} };
   if(WA.stars>0&&!WA.seen&&WA.alert<=0&&WA.lastSeen){ const ls=WA.lastSeen, rr=35+WA.stars*8; mc.beginPath(); mc.arc(ls.x,ls.z,rr,0,TAU); mc.fillStyle=flash?'rgba(255,60,60,.22)':'rgba(70,110,255,.22)'; mc.fill(); mc.lineWidth=2/S; mc.strokeStyle='rgba(255,255,255,.5)'; mc.stroke(); }
-  modAll('minimap',mc,S); // subway lines, property and job icons
+  MMV.on=1; MMV.x=pp.x; MMV.z=pp.z; modAll('minimap',mc,S); MMV.on=0; // subway lines, property and job icons
   const rt=GPS.route; // the GPS line: dark edge, gold core, over everything on the map
   if(rt&&rt.pts.length>1){ mc.beginPath(); mc.moveTo(pp.x,pp.z); for(let k=1;k<rt.pts.length;k++) mc.lineTo(rt.pts[k][0],rt.pts[k][1]);
     mc.lineJoin='round'; mc.lineCap='round'; mc.lineWidth=8/S; mc.strokeStyle='rgba(21,22,26,.85)'; mc.stroke(); mc.lineWidth=4.5/S; mc.strokeStyle=WPT.p?'#c86bff':'#ffc23d'; mc.stroke(); }
@@ -150,17 +184,25 @@ function hud(dt){
   hudT-=dt; if(hudT>0) return; hudT=.1;
   gpsHud(); $('devtag').hidden=!DEV.on;
   $('cash').textContent=money(P.cash);
-  const st=$('stars'); [...st.children].forEach((s,i)=>s.classList.toggle('on',i<WA.stars)); st.classList.toggle('flash',WA.stars>0&&!WA.seen);
-  $('hpb').style.width=Math.max(0,P.hp)+'%';
-  $('armw').hidden=P.armor<=0; $('armb').style.width=P.armor+'%';
+  { const ce=$('cash'), cd=$('cashd'); // money in or out: the amount slides in under it for a moment
+    if(HUDQ.cash!==null&&P.cash!==HUDQ.cash&&!CUT.on){ const d=P.cash-HUDQ.cash, up=d>0; cd.textContent=(up?'+':'−')+money(Math.abs(Math.round(d*100)/100)); cd.className=''; void cd.offsetWidth; cd.className='on'+(up?'':' down');
+      ce.className=up?'up':'down'; HUDQ.cashT=.6; }
+    HUDQ.cash=P.cash; if(HUDQ.cashT>0){ HUDQ.cashT-=.1; if(HUDQ.cashT<=0) ce.className=''; } }
+  const st=$('stars'); [...st.children].forEach((s,i)=>s.classList.toggle('on',i<WA.stars)); st.classList.toggle('flash',WA.stars>0&&!WA.seen); st.classList.toggle('any',WA.stars>0);
+  { const hp=Math.round(clamp(P.hp,0,100)), ar=Math.round(clamp(P.armor||0,0,100)); // health and armour round the map
+    if(hp!==HUDQ.hp){ HUDQ.hp=hp; const e=$('hpa'); e.setAttribute('stroke-dasharray',hp+' 100'); e.classList.toggle('low',hp<30); }
+    if(ar!==HUDQ.ar){ HUDQ.ar=ar; $('ara').setAttribute('stroke-dasharray',ar+' 100'); } }
   modAll('hud');
+  if(HUDQ.w!==P.weapon){ HUDQ.w=P.weapon; $('wico').innerHTML=WICON[P.weapon]||''; }
   $('wn').textContent=WEAPONS[P.weapon].name; $('wa').textContent=melee(P.weapon)?'':infAmmo()?'∞':P.ammo[P.weapon];
   $('bagp').hidden=BAG.where!=='held';
   const c=P.car; $('carw').hidden=!c; $('spdw').hidden=!c; $('radio').hidden=!c;
-  if(c){ $('carb').style.width=Math.max(0,c.hp/c.s.hp*100)+'%'; $('spd').firstChild.textContent=Math.round(hyp(c.vx,c.vz)*3.6);
+  if(HUDQ.car!==!!c){ HUDQ.car=!!c; document.body.classList.toggle("incar",!!c); } // (the phone's notes sit above the speedometer)
+  if(c){ const hpc=Math.max(0,c.hp/c.s.hp); $('carb').style.width=hpc*100+'%'; $('carw').classList.toggle('low',hpc<.3); const kmh=Math.round(hyp(c.vx,c.vz)*3.6); $('spd').firstChild.textContent=kmh;
+    if(kmh!==HUDQ.spd){ HUDQ.spd=kmh; $('spa').setAttribute('stroke-dasharray',Math.min(100,kmh/2.4).toFixed(1)+' 100'); $('spdw').classList.toggle('fast',kmh>160); }
     if(!radioHud()){ radioT-=.1; if(radioT<=0){ radioT=9; radioI=(radioI+1)%RADIO.length; $('radio').textContent='THE 6IX 96.6 · '+RADIO[radioI]; } } }
   $('objT').textContent=objText; $('objD').textContent=objTarget&&P.zone!=='subway'?Math.round(hyp(objTarget.x-pp.x,objTarget.z-pp.z))+' m':'';
-  $('street').textContent=modAny('street')||streetName(pp.x,pp.z);
+  { const sn=modAny('street')||streetName(pp.x,pp.z), ar=P.zone?'':areaName(pp.x,pp.z), k=sn+'|'+ar; if(k!==HUDQ.st){ HUDQ.st=k; const e=$('street'); e.textContent=sn; if(ar&&ar!==sn){ const s=document.createElement('small'); s.textContent=ar; e.appendChild(s); } } }
   let hint='';
   const mh=P.lock<=0&&!CUT.on?modAny('hint'):null;
   if(mh) hint=mh;
@@ -171,7 +213,7 @@ function hud(dt){
         if(best.role==='crew'&&best.driver) hint='Locked. The crew is inside.';
         else hint=btnK('use')+(best.driver?(best.role==='cop'?' steal the cop car (big trouble)':bk?' knock the rider off':' carjack'):(best.dev?' get in your car':bk?' get on the bike':' get in')); } } }
   else if(c&&c.wrecked) hint=btnK('use')+' bail out';
-  const h=$('hint'); h.hidden=!hint; if(hint) h.innerHTML=hint;
+  const h=$('hint'); h.hidden=!hint||hint==='-'; if(hint&&hint!=='-') h.innerHTML=hint; // '-': a module wants no tip at all
   $('cuff').hidden=WA.cuff<=0; $('cuffb').style.width=(WA.cuff*100)+'%';
 }
 

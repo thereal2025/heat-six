@@ -19,6 +19,9 @@ function mission_(m){ m.need=m.need||[]; MI.push(m); MIX[m.id]=m; return m; }
 const stOn=()=>!ONL.on&&M.phase===4&&!!STORY.bs;
 const stDone=id=>id==='seventh'?STORY.done>=3:!!STORY.ids[id];
 const stAvail=m=>stOn()&&m.need.every(stDone);
+const stHeist=m=>/^HEIST\./.test(m.desc||'');
+// how many story missions are left before (and including) this one: everything it needs that isn't done yet
+const stAway=m=>{ const seen=new Set(); let n=0; const go=id=>{ if(seen.has(id)||stDone(id)) return; seen.add(id); const q=MIX[id]; if(q){ n++; q.need.forEach(go); } else if(id==='seventh') n+=Math.max(1,3-STORY.done); }; go(m.id); return n; };
 const stMain=()=>MI.filter(m=>!m.side);
 const storyBusy=()=>SM.act>=0||!!SM.ko||!!ST.m||!!ST.ko;          // on a story job of any kind
 const storyBusyName=()=>ST.m?ST.m.name:SM.act>=0?SJ[SM.act].name:'your job';
@@ -310,7 +313,7 @@ function stRestart(){ const m=ST.m; if(!m) return; stCutOff(); stClean(); ST.kit
 function stQuit(quiet){ const m=ST.m; if(!m) return; stCutOff(); stClean(); ST.m=null; ST.steps=null; ST.failing=false; ST.ko=null; ST.armed=null; if(P.zone==='tunnel') stPlace({x:m.at.x,z:m.at.z,h:m.at.h||0}); if(!quiet) toast(m.name+': you walked away. Start it again from its letter on the map, or from Jobs on your phone.',''); }
 function stWin(){ const m=ST.m, first=!STORY.ids[m.id], X=Object.assign({},ST.x); let pay=typeof m.reward==='function'?m.reward(X):m.reward||0; if(!first&&!m.side) pay=Math.round(pay/2/50)*50; const line=typeof m.end==='function'?m.end(X):m.end;
   STORY.ids[m.id]=(STORY.ids[m.id]||0)+1; stClean(true); ST.m=null; ST.steps=null; ST.offT=-4; if(pay) P.cash+=pay; chime(); smSting('mission_pass');
-  banner(m.name+(m.prep?': ready':': passed'),(pay?'+'+money(pay)+'. ':'')+(line||''),'gold'); storySave(); hudT=0; if(m.won) try{ m.won(first,X); }catch(e){ console.error(e); } }
+  celebrate({kick:m.prep?'Prep done':stHeist(m)?'Heist complete':m.side?'Job done':'Mission passed',title:m.name,pay,line:line||''}); storySave(); hudT=0; if(m.won) try{ m.won(first,X); }catch(e){ console.error(e); } }
 // the chapter card, and the credits: big type over whatever the camera is doing
 const CARD=document.createElement('div'); CARD.id='stcard'; CARD.innerHTML='<b></b><span></span>'; document.body.appendChild(CARD);
 function stCard(a,b,secs){ CARD.firstChild.textContent=a; CARD.lastChild.textContent=b; CARD.classList.add('on'); clearTimeout(CARD.to); CARD.to=setTimeout(()=>CARD.classList.remove('on'),(secs||4.2)*1000); }
@@ -335,12 +338,17 @@ const SMOD16=MODS.find(m=>m.skipIntro&&m.story&&m.jobs); // missions 2 to 4 live
 const STCALL={}; // who you get when you ring them: STCALL[id]=()=>[[who,text],...] or null
 MODS.unshift({
   jobs(){ const L=SMOD16&&SMOD16.jobs(); if(!L) return null; const at=L.findIndex(j=>j.id==='story_reset'), add=[]; let hid=0;
-    for(const m of MI){ const done=!!STORY.ids[m.id], av=stAvail(m)&&(!m.side||!m.hide||!m.hide()); if(!done&&!av&&!m.side){ hid++; continue; } if(m.side&&!av) continue; add.push({id:m.id,name:m.name,desc:m.desc,reward:typeof m.reward==='number'?m.reward:m.pay||null,state:ST.m===m?'active':done&&!m.side?'done':'available'}); }
+    const heists=[];
+    for(const m of MI){ const done=!!STORY.ids[m.id], av=stAvail(m)&&(!m.side||!m.hide||!m.hide()); if(!done&&!av&&!m.side){ if(stHeist(m)) heists.push(m); else hid++; continue; } if(m.side&&!av) continue; add.push({id:m.id,name:m.name,desc:m.desc,reward:typeof m.reward==='number'?m.reward:m.pay||null,state:ST.m===m?'active':done&&!m.side?'done':'available'}); }
     if(hid&&STORY.done>=3) add.push({id:'st_more',name:`${hid} more to come`,desc:'Keep going. People will call.',state:'locked',reward:null});
+    // the big heists show from the start, locked, with what opens them: so you know they're there and what to play next
+    for(const m of heists){ const n=stAway(m), next=(m.need||[]).filter(k=>!stDone(k)).map(k=>MIX[k]?MIX[k].name:k==='seventh'?'Seventh Inning':k);
+      add.push({id:'st_lock_'+m.id,name:m.name,desc:`${m.desc} Unlocks after ${next.length?next.join(' and '):'the story so far'}${n>2?` (${n-1} story missions to go)`:''}.`,reward:m.pay||null,state:'locked'}); }
     if(ST.m) add.unshift({id:'story_quit',name:'Walk away from '+ST.m.name,desc:'Quit the job you are on. You can start it again from here.',state:'available',reward:null});
     L.splice(at<0?L.length:at,0,...add); return L; },
   phoneAction(name,arg){ if(name!=='start_job'||ONL.on) return false; const m=MIX[arg];
     if(arg==='story_quit'&&ST.m){ stQuit(); return true; } if(arg==='st_more') return true;
+    if(String(arg).startsWith('st_lock_')){ const m=MIX[String(arg).slice(8)]; if(m){ const n=Math.max(1,stAway(m)-1); toast(`${m.name} opens up later in the story: ${n} mission${n>1?'s':''} to go.`,''); } return true; }
     if(ST.m&&(m||SJ.some(j=>j.id===arg)||arg==='backseat'||arg==='story_reset'&&false)){ toast(ST.m.name+' is already under way.',''); return true; }
     if(!m) { if(SJ.some(j=>j.id===arg)) ST.armed=null; return false; } if(SM.act>=0||M.phase!==4){ toast('Finish what you\'re doing first.',''); return true; }
     if(!stAvail(m)){ toast('Not yet.',''); return true; } if(m.go){ m.go(); return true; }

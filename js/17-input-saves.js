@@ -139,6 +139,7 @@ addEventListener('keydown',e=>{
   if(state==='saves'){ e.preventDefault(); svKey(e); return; }
   if(state==='set'){ e.preventDefault(); setKey(e); return; }
   if(state==='dev'){ // dev menu has the keyboard
+    if(DEVI[devSel].amt&&!e.ctrlKey&&!e.metaKey&&damtKey(e)){ e.preventDefault(); renderDev(); return; } // typing an amount of money
     const c=e.code;
     if(c==='ArrowUp'||c==='KeyW'){ e.preventDefault(); devNav(-1); }
     else if(c==='ArrowDown'||c==='KeyS'){ e.preventDefault(); devNav(1); }
@@ -215,6 +216,7 @@ function readPad(){
   else if(state==='map') mapPad(edge);
   else if(state==='dev'){
     if(edge(12)) devNav(-1); if(edge(13)) devNav(1); if(edge(0)) devAct(); else if(edge(1)||edge(9)) closeDev();
+    if(DEVI[devSel].amt&&(edge(14)||edge(15))){ damtStep(edge(15)?1:-1); renderDev(); }
     if(Math.abs(PAD.ly)>.6){ if(!PAD.nav){ PAD.nav=true; devNav(PAD.ly>0?1:-1); } } else PAD.nav=false;
   }
   else if(CUT.on){ if(edge(0)||edge(3)||edge(9)) skipCut(); }
@@ -308,7 +310,7 @@ function newGame(){
   try{ location.reload(); }catch(e){}
   setTimeout(()=>{ // still here: this page wasn't allowed to reload itself, so start over in place
     svResetWorld(); SV.loaded=false; SV.play=0;
-    P.cash=P0.cash; P.hp=P0.hp; P.armor=P0.armor; P.owned=JSON.parse(JSON.stringify(P0.owned)); P.ammo=JSON.parse(JSON.stringify(P0.ammo)); setWeapon(P0.weapon);
+    P.cash=P0.cash; if(typeof HUDQ!=="undefined") HUDQ.cash=null; P.hp=P0.hp; P.armor=P0.armor; P.owned=JSON.parse(JSON.stringify(P0.owned)); P.ammo=JSON.parse(JSON.stringify(P0.ammo)); setWeapon(P0.weapon);
     closePhone(); if(state==='pause') setPause(false); camA=P.h; introCut(); },2500);
 }
 $('newbtn').addEventListener('click',newGamePress);
@@ -343,7 +345,7 @@ function applySave(S){
   STORY.ids=STORY.bs&&S.story.ids&&typeof S.story.ids==='object'?Object.assign({},S.story.ids):{}; STORY.f=STORY.bs&&S.story.f&&typeof S.story.f==='object'?Object.assign({},S.story.f):{}; // (saves from before the long story simply carry on into it)
   stPerks();
   if(STORY.bs){ M.phase=4; BAG.where='locker'; }
-  P.cash=Math.max(0,+S.cash||0); P.hp=clamp(+S.hp||100,1,100); P.armor=clamp(+S.armor||0,0,100);
+  P.cash=Math.max(0,+S.cash||0); if(typeof HUDQ!=="undefined") HUDQ.cash=null; // (a loaded save: no "+$" for the difference) P.hp=clamp(+S.hp||100,1,100); P.armor=clamp(+S.armor||0,0,100);
   P.owned=Object.assign({fists:true},S.owned||{}); P.ammo=Object.assign(JSON.parse(JSON.stringify(P0.ammo)),S.ammo||{});
   setWeapon(P.owned[S.weapon]?S.weapon:'fists');
   if(S.clock&&isFinite(S.clock.h)) CLOCK.h=S.clock.h;

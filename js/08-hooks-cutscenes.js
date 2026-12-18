@@ -205,7 +205,7 @@ function openMenu(o){ if(CUT.on) return; // o: {title, sub, build()->[{label, su
 }
 function renderMenu(){
   const o=MENU.o; if(!o) return; MENU.items=o.build(); const L=$('menuL'); L.innerHTML='';
-  MENU.items.forEach((it,i)=>{ const d=document.createElement('div'); d.className='mi'+(it.head?' head':'')+(it.dis?' dis':'')+(i===MENU.sel?' sel':'');
+  MENU.items.forEach((it,i)=>{ const d=document.createElement('div'); d.className='mi'+(it.head?' head':'')+(it.dis?' dis':'')+(it.info?' info':'')+(it.read?' read':'')+(i===MENU.sel?' sel':'');
     if(it.head) d.textContent=it.label;
     else { d.innerHTML='<span></span><b></b>'; d.firstChild.textContent=it.label; if(it.sub){ const s=document.createElement('small'); s.textContent=it.sub; d.firstChild.appendChild(s); } d.lastChild.textContent=it.right||'';
       d.addEventListener('mouseenter',()=>{ MENU.sel=i; hlMenu(); }); d.addEventListener('click',()=>{ MENU.sel=i; menuPick(); }); }
@@ -215,16 +215,19 @@ function renderMenu(){
   $('cash').textContent=money(P.cash);
 }
 function hlMenu(){ [...$('menuL').children].forEach((d,i)=>d.classList.toggle('sel',i===MENU.sel)); const d=$('menuL').children[MENU.sel]; if(d&&d.scrollIntoView) d.scrollIntoView({block:'nearest'}); }
-function menuNav(d){ const n=MENU.items.length; if(!n) return; let i=MENU.sel; for(let k=0;k<n;k++){ i=(i+d+n)%n; if(!MENU.items[i].head) break; } MENU.sel=i; hlMenu(); blip(700,.03,'sine',.05); }
+function menuNav(d){ const n=MENU.items.length; if(!n) return; let i=MENU.sel, ok=false; for(let k=0;k<n;k++){ i=(i+d+n)%n; if(!MENU.items[i].head&&!MENU.items[i].info){ ok=true; break; } } if(!ok){ MENU.sel=-1; hlMenu(); return; } // (a page you only read: nothing to pick)
+  MENU.sel=i; if(MENU.items[i].amt){ DAMT.fresh=true; renderMenu(); } hlMenu(); blip(700,.03,'sine',.05); }
 function menuPick(){ const it=MENU.items[MENU.sel]; if(!it||it.head) return;
   if(it.dis){ blip(220,.12,'square',.08); if(it.why) $('menuS').textContent=it.why; return; }
   const keep=it.fn(); if(keep===false) closeMenu(true); else renderMenu(); }
 function closeMenu(done){ if(!MENU.o||(MENU.o.must&&done!==true)) return; const f=MENU.o.onClose; MENU.o=null; $('menu').hidden=true; state='play'; hudT=0; camPull=1; if(f) f(); }
 function menuInput(e){ // keyboard while a menu is open
-  const c=e.code; if(['ArrowUp','KeyW'].includes(c)) menuNav(-1); else if(['ArrowDown','KeyS'].includes(c)) menuNav(1);
+  const c=e.code, it=MENU.items[MENU.sel]; if(it&&it.amt&&!e.ctrlKey&&!e.metaKey&&damtKey(e)){ renderMenu(); return; } // a row with an amount of money: type it
+  if(['ArrowUp','KeyW'].includes(c)) menuNav(-1); else if(['ArrowDown','KeyS'].includes(c)) menuNav(1);
   else if(['Enter','NumpadEnter','Space','KeyE'].includes(c)){ if(!e.repeat) menuPick(); } else if(['Escape','Backspace','KeyQ','KeyP'].includes(c)) closeMenu(); }
 function menuPad(edge,ly){
   if(edge(12)) menuNav(-1); if(edge(13)) menuNav(1); if(edge(0)) menuPick(); else if(edge(1)||edge(9)) closeMenu();
+  { const it=MENU.items[MENU.sel]; if(it&&it.amt&&(edge(14)||edge(15))){ damtStep(edge(15)?1:-1); renderMenu(); } }
   MENU.navT-=1/60; if(Math.abs(ly)>.55){ if(MENU.navT<=0){ menuNav(ly>0?1:-1); MENU.navT=.2; } } else MENU.navT=0; }
 const money=n=>'$'+n.toLocaleString('en-CA',{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 function pay(n){ if(P.cash<n){ blip(220,.12,'square',.08); $('menuS').textContent="You're $"+(n-P.cash).toLocaleString('en-CA')+' short.'; return false; } P.cash-=n; chime(); return true; }

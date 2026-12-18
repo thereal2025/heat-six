@@ -103,7 +103,7 @@ const TWB=new THREE.Group(); TWB.position.set(TWK.X0-2.2,TWK.Y0,TWK.Z0); TWB.rot
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex})); m.frustumCulled=false; scene.add(m); } }
 
 // ---- the ground: the city's far ground becomes a frame around the map, so the stair holes show stairs, not more ground ----
-{ const gs=[]; for(const [x0,x1,z0,z1] of [[-2500,-560,-2344,256],[640,2500,-2344,256],[-560,640,-2344,-560]]){ const g=new THREE.PlaneGeometry(x1-x0,z1-z0); g.translate((x0+x1)/2,-((z0+z1)/2+1044),0); gs.push(g); }
+{ const gs=[]; for(const [x0,x1,z0,z1] of [[-2500,CITYB.x0,-2344,256],[CITYB.x1,2500,-2344,256],[CITYB.x0,CITYB.x1,-2344,CITYB.z0]]){ const g=new THREE.PlaneGeometry(x1-x0,z1-z0); g.translate((x0+x1)/2,-((z0+z1)/2+1044),0); gs.push(g); }
   farGround.geometry=mergeGeos(gs); }
 function twHoles(){ TWS.holes=true; // cut each kiosk's stairwell out of the painted ground (once everything else has been painted)
   for(const s of TTC.stations){ const b=s.ent, c=Math.cos(b.rot), sn=Math.sin(b.rot); let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;

@@ -91,7 +91,9 @@ function postSize(){ // (re)make the off-screen pictures for the current window 
   const v=renderer.getDrawingBufferSize(new THREE.Vector2()), w=v.x|0, h=v.y|0, key=[w,h,GFX.aa,GFX.bloom>0,GFX.ao,GFX.refl>1,GFX.light>0,GFX.lens>1,POST.plain].join(); if(POST.need===key) return; POST.need=key; postFree(); POST.w=w; POST.h=h;
   const hf=POST.hdr&&!POST.plain?THREE.HalfFloatType:THREE.UnsignedByteType, o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:hf,depthBuffer:true,stencilBuffer:false};
   const ms=GFX.aa>1&&renderer.capabilities.isWebGL2; POST.rt=ms?new THREE.WebGLMultisampleRenderTarget(w,h,o):new THREE.WebGLRenderTarget(w,h,o); if(ms) POST.rt.samples=Math.min(GFX.aa,renderer.getContext().getParameter(renderer.getContext().MAX_SAMPLES)||4);
-  if(GFX.ao||GFX.refl>1){ const d=new THREE.DepthTexture(w,h); d.type=THREE.UnsignedIntType; d.format=THREE.DepthFormat; d.minFilter=d.magFilter=THREE.NearestFilter; POST.rt.depthTexture=d; }
+  // a 24-bit depth texture on every preset but Classic: without one the off-screen picture gets 16-bit depth, too coarse to tell a roof from
+  // the parapet on it or an island from the lake under it a few hundred metres away, so they flicker through each other in zig-zag stripes
+  if((GFX.ao||GFX.refl>1||!POST.plain)&&(renderer.capabilities.isWebGL2||renderer.extensions.has('WEBGL_depth_texture'))){ const d=new THREE.DepthTexture(w,h); d.type=THREE.UnsignedIntType; d.format=THREE.DepthFormat; d.minFilter=d.magFilter=THREE.NearestFilter; POST.rt.depthTexture=d; }
   const p={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:hf,depthBuffer:false,stencilBuffer:false}, hw=Math.max(1,w>>1), hh=Math.max(1,h>>1);
   if(GFX.ao){ const q=Object.assign({},p,{type:THREE.UnsignedByteType}), f=GFX.ao>1?1:2; POST.ao2=new THREE.WebGLRenderTarget(hw,hh,q); POST.ao=new THREE.WebGLRenderTarget((w/f)|0,(h/f)|0,q); if(f===1) POST.ao1=new THREE.WebGLRenderTarget(hw,hh,q); else POST.ao1=POST.ao; } // High: worked out at half size, sharpened back up along the edges in the last step
   if(GFX.lens>1&&GFX.bloom&&GFX.light) POST.ry=new THREE.WebGLRenderTarget(hw,hh,p);
@@ -137,8 +139,17 @@ function shwFrame(){ const on=GQ.shw&&GQ.light>0; for(const L of [sun,sun2]){ co
   if(on){ if(!SHW.dummy){ SHW.dummy=shwNew(1); shwInit(SHW.dummy); } const d=SHW.dummy.depthTexture; GU.hShw0.value=sun.shadow.map?sun.shadow.map.depthTexture:d; GU.hShw1.value=sun2.visible&&sun2.shadow.map?sun2.shadow.map.depthTexture:d; } }
 
 // ================= drawing a frame, and switching quality =================
+// cars and people out of view are skipped whole for the main picture: three.js would otherwise test every one of their parts, every frame.
+// Their shadows still count: one that falls into view keeps its car or person. Reflections and the game itself see everything as always.
+const VCU={F:new THREE.Frustum(),M:new THREE.Matrix4(),S:new THREE.Sphere(),D:new THREE.Vector3(),H:[]};
+function vcHide(){ const F=VCU.F, S=VCU.S, H=VCU.H, D=VCU.D.copy(sun.position).sub(sun.target.position); H.length=0; if(sun2.visible&&sun2.shadow.needsUpdate) return; // (the far shadow picture is only redrawn now and then: let it see everything) F.setFromProjectionMatrix(VCU.M.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const L=D.length()||1, sh=sun.castShadow&&L>1, dy=Math.max(.2,D.y/L), kx=-D.x/L/dy, kz=-D.z/L/dy; // where a shadow lands, per metre of height
+  const out=(g,x,y,z,r,h)=>{ const s=sh?h:0; S.center.set(x+kx*s*.5,y+h*.5,z+kz*s*.5); S.radius=r+h*.5+Math.hypot(kx,kz)*s*.5+2; if(F.intersectsSphere(S)) return; g.visible=false; H.push(g); };
+  for(const v of vehicles){ const g=v.mesh; if(!g||!g.visible||g.parent!==scene||v.isPlayer) continue; const s=v.s, r=Math.max(s.L||5,s.span||s.w||2)*.5+1; out(g,g.position.x,g.position.y,g.position.z,r,s.air?12:4.5); }
+  for(const A of [peds,officers]) for(const p of A){ const g=p.g; if(!g||!g.visible||g.parent!==scene) continue; out(g,g.position.x,g.position.y,g.position.z,1.2,2.2); } }
+function vcShow(){ const H=VCU.H; for(let i=0;i<H.length;i++) H[i].visible=true; H.length=0; }
 let gfxBusy=false;
-function gfxRender(){ camera.updateMatrixWorld(); shwFrame(); GU.hCam.value.setFromMatrixPosition(camera.matrixWorld); if(SKYD.visible){ SKYD.matrix.makeTranslation(camera.position.x,camera.position.y,camera.position.z); SKYD.matrixWorldNeedsUpdate=true; } if(POST.on){ postSize(); culFrame(camera); renderer.setRenderTarget(POST.rt); renderer.render(scene,camera); CUL.ready=false; postRun(); } renderer.setRenderTarget(null); if(!POST.on){ culFrame(camera); renderer.render(scene,camera); CUL.ready=false; } }
+function gfxRender(){ camera.updateMatrixWorld(); shwFrame(); GU.hCam.value.setFromMatrixPosition(camera.matrixWorld); if(SKYD.visible){ SKYD.matrix.makeTranslation(camera.position.x,camera.position.y,camera.position.z); SKYD.matrixWorldNeedsUpdate=true; } if(POST.on){ postSize(); culFrame(camera); renderer.setRenderTarget(POST.rt); vcHide(); renderer.render(scene,camera); vcShow(); CUL.ready=false; postRun(); } renderer.setRenderTarget(null); if(!POST.on){ culFrame(camera); vcHide(); renderer.render(scene,camera); vcShow(); CUL.ready=false; } }
 function gfxPR(){ return Math.min(window.devicePixelRatio||1,1.6)*GFX.scale*(GFX.smart?POST.dyn:1); }
 function gfxResize(){ if(GP.busy) return; const r=gfxPR(); if(Math.abs(renderer.getPixelRatio()-r)>.001) renderer.setPixelRatio(r); }
 function gfxApply(first){ // make the screen match GFX

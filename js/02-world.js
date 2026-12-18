@@ -19,7 +19,7 @@ const NAMES = {kens:'Kensington Market',tower:'Financial District',brick:'Corkto
   exhibit:'Exhibition Place',fort:'Fort York',union:'Union Station',arena:'Harbour Arena',market:'St. Lawrence Market',distill:'Distillery District',port:'Port Lands',liberty:'Liberty Village',clubs:'King West',
   qwest:'Queen West',china:'Chinatown',mall:'The Eatin\' Centre',square:'Yonge-Dundas Square',italy:'Little Italy',hospital:'Hospital Row',cabbage:'Cabbagetown',uoft:'U of T',village:'Church-Wellesley Village',
   korea:'Koreatown',stjames:'St. James Town',danforth:'The Danforth',rom:'Royal Museum',yorkville:'Yorkville',rosedale:'Rosedale',casa:'Casa Loma',brickworks:'Evergreen Brick Works',valley:'Don Valley',outer:'Toronto',riverdale:'Riverdale'};
-const ISLANDN={ontario:'Ontario Place',airport:'Island Airport',centre:'Centre Island',wards:"Ward's Island",ferry:'Ferry Docks',harbourfront:'Harbourfront',sugar:'Sugar Beach',marina:'Marina',cherry:'Cherry Beach'};
+const ISLANDN={ontario:'Ontario Place',airport:'Island Airport',centre:'Centre Island',wards:"Ward's Island",ferry:'Ferry Docks',harbourfront:'Harbourfront',sugar:'Sugar Beach',marina:'Marina',cherry:'Cherry Beach',sunnyside:'Sunnyside Beach',woodbine:'Woodbine Beach'};
 const PARKN={'-5,-1':'Trinity Bellwoods','6,-1':'Riverdale Park','2,-2':'Allan Gardens','-1,-4':'Ramsden Park'};
 function district(i,j){
   const s=DIST[i+','+j]; if(s) return s;
@@ -36,10 +36,14 @@ function solid(geo,color,x,y,z,shadow){ const m=new THREE.Mesh(geo,lam(color)); 
 const TRUNK=new THREE.CylinderGeometry(.22,.32,2.4,6), CROWN=new THREE.IcosahedronGeometry(1.9,0);
 const TREES=[], TREEM=[]; // TREEM: the plain trees' meshes (put away when the leafy ones are on)
 function tree(x,z,s,c){ s=s||rnd(.8,1.3); TREES.push({x,z,s,c:c||pick(['#4f7f3a','#5f8f3f','#3f6f35','#6f9a44']),col:addCollider(x-.4,x+.4,z-.4,z+.4,6,true)}); }
-function flushTrees(){
-  const n=TREES.length, tr=new THREE.InstancedMesh(TRUNK,lam('#6b4a2f'),n), cr=new THREE.InstancedMesh(CROWN,new THREE.MeshLambertMaterial({color:0xffffff}),n), m4=new THREE.Matrix4(), col=new THREE.Color();
-  TREES.forEach((t,k)=>{ m4.makeScale(t.s,t.s,t.s); m4.setPosition(t.x,1.2*t.s,t.z); tr.setMatrixAt(k,m4); m4.makeScale(t.s,t.s*rnd(.85,1.15),t.s); m4.setPosition(t.x,3.6*t.s,t.z); cr.setMatrixAt(k,m4); cr.setColorAt(k,col.set(t.c)); });
-  cr.instanceColor.needsUpdate=true; for(const m of [tr,cr]){ m.castShadow=true; m.receiveShadow=true; m.frustumCulled=false; scene.add(m); TREEM.push(m); }
+function flushTrees(){ // the city's trees in one pair of meshes (as always); the woods out past the city in a pair for each side of town, drawn only when in view
+  const G=new Map(), tm=lam('#6b4a2f'), cm=new THREE.MeshLambertMaterial({color:0xffffff}), m4=new THREE.Matrix4(), col=new THREE.Color();
+  for(const t of TREES){ const g=t.out?(t.z<-906?1:t.x<-900?2:3):0; if(!G.has(g)) G.set(g,[]); G.get(g).push(t); }
+  for(const g of [0,1,2,3]){ const L=G.get(g); if(!L) continue; const n=L.length; let tg=TRUNK, cg=CROWN;
+    if(g){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const t of L){ x0=Math.min(x0,t.x); x1=Math.max(x1,t.x); z0=Math.min(z0,t.z); z1=Math.max(z1,t.z); } const bs=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,4,(z0+z1)/2),Math.hypot(x1-x0,z1-z0)/2+8); tg=TRUNK.clone(); tg.boundingSphere=bs; cg=CROWN.clone(); cg.boundingSphere=bs.clone(); }
+    const tr=new THREE.InstancedMesh(tg,tm,n), cr=new THREE.InstancedMesh(cg,cm,n);
+    L.forEach((t,k)=>{ t.k=k; t.mt=tr; t.mc=cr; m4.makeScale(t.s,t.s,t.s); m4.setPosition(t.x,1.2*t.s,t.z); tr.setMatrixAt(k,m4); m4.makeScale(t.s,t.s*rnd(.85,1.15),t.s); m4.setPosition(t.x,3.6*t.s,t.z); cr.setMatrixAt(k,m4); cr.setColorAt(k,col.set(t.c)); });
+    cr.instanceColor.needsUpdate=true; for(const m of [tr,cr]){ m.castShadow=true; m.receiveShadow=true; m.frustumCulled=!!g; m._icg=!!g; scene.add(m); TREEM.push(m); } }
 }
 function parkingLot(x,z){
   if(reserved(x,z,22,22)) return;
@@ -174,13 +178,13 @@ function genBlock(cx,cz,t,i,j){
     CITYSIGN.push([cx,cz+21]);
   } else if(t==='cntower'){
     R(cx-27.5,cz-27.5,55,55,'#b5afa5');
-    const C='#cfcac1';
-    solid(new THREE.CylinderGeometry(3,10,42,3),C,cx,21,cz);
-    solid(new THREE.CylinderGeometry(1.8,3.2,200,8),C,cx,140,cz);
-    TOWER.pod=solid(new THREE.CylinderGeometry(10,7.5,11,24),C,cx,176,cz);
-    TOWER.ring=solid(new THREE.CylinderGeometry(10.4,10.4,3.2,24),'#2c3440',cx,177,cz);
-    solid(new THREE.CylinderGeometry(3.6,3.6,4,12),C,cx,236,cz);
-    solid(new THREE.CylinderGeometry(.5,1.6,52,6),'#e6e2da',cx,264,cz);
+    const C='#cfcac1', tp=m=>(TOWER.parts.push(m),m); TOWER.parts=[]; // (the new looks swap these for a detailed tower: 45-cn-tower)
+    tp(solid(new THREE.CylinderGeometry(3,10,42,3),C,cx,21,cz));
+    tp(solid(new THREE.CylinderGeometry(1.8,3.2,200,8),C,cx,140,cz));
+    TOWER.pod=tp(solid(new THREE.CylinderGeometry(10,7.5,11,24),C,cx,176,cz));
+    TOWER.ring=tp(solid(new THREE.CylinderGeometry(10.4,10.4,3.2,24),'#2c3440',cx,177,cz));
+    tp(solid(new THREE.CylinderGeometry(3.6,3.6,4,12),C,cx,236,cz));
+    tp(solid(new THREE.CylinderGeometry(.5,1.6,52,6),'#e6e2da',cx,264,cz));
     addCollider(cx-9,cx+9,cz-9,cz+9,290); TOWER.x=cx; TOWER.z=cz;
   } else if(t==='stadium'){
     R(cx-27.5,cz-27.5,55,55,'#b5afa5');
@@ -270,10 +274,70 @@ for(let i=-7;i<=7;i++) for(let j=-7;j<=2;j++){
   if(!outer&&t!=='valley'&&t!=='brickworks') blocks.push({cx,cz,t,i,j});
   genBlock(cx,cz,t,i,j);
 }
+// ---- the bigger city: west to Keele, east to Coxwell, north past Lawrence ----
+// Built after downtown with its own seed, so every old block stays exactly where it was. CI0..CI1, CJ0..CJ1: all the city's blocks.
+const CI0=-11, CI1=10, CJ0=-10, CJ1=2, NBRND=Math.random, NBK={}; // NBK: the neighbourhood of each new block
+Object.assign(NAMES,{sunny:'Sunnyside',parkdale:'Parkdale',roncy:'Roncesvalles',highpark:'High Park',junction:'The Junction',bloorwest:'Bloor West Village',brockton:'Little Portugal',
+  beach:'The Beaches',leslie:'Leslieville',india:'Little India',eastyork:'East York',thorncliffe:'Thorncliffe Park',jamaica:'Little Jamaica',oakwood:'Oakwood Village',wychwood:'Wychwood',
+  foresthill:'Forest Hill',deerpark:'Deer Park',eglinton:'Yonge-Eglinton',lawrence:'Lawrence Park',cemetery:'Mount Pleasant Cemetery',leaside:'Leaside'});
+function nbOf(i,j){ // the neighbourhood of a block out past the old downtown
+  if(i===5) return 'valley';
+  if(i<=-7){ if(j===2) return i<=-8?'sunny':'parkdale'; if(i<=-10&&j>=-4&&j<=1) return 'highpark'; if(j<=-6) return 'junction'; if(j===-5&&i<=-9) return 'bloorwest'; if(j>=-1) return 'parkdale'; return i<=-8?'roncy':'brockton'; }
+  if(i>=7&&j>=-7){ if(j===2) return 'beach'; if(j>=0) return 'leslie'; if(j>=-2) return 'india'; if(j===-3) return 'riverdale'; if(j>=-5) return 'danforth'; return 'eastyork'; }
+  if(j===-7) return i<=-4?'wychwood':i<=-2?'foresthill':i<=0?'deerpark':'eastyork';
+  if(i>=7) return 'eastyork'; if(i===6) return 'thorncliffe'; if(i===4) return 'leaside'; if(i>=2) return j===-8?'cemetery':'lawrence';
+  if(i>=-1) return j===-10?'lawrence':'eglinton'; if(i>=-3) return 'foresthill'; return j===-10?'oakwood':'jamaica';
+}
+const NBGEN={foresthill:'rosedale',lawrence:'rosedale',deerpark:'yorkville',oakwood:'annex',wychwood:'annex',riverdale:'riverdale',danforth:'danforth',valley:'valley'};
+const NBHOME={foresthill:1,lawrence:1,oakwood:1,wychwood:1,riverdale:1,eastyork:1,leaside:1,brockton:1,beach:1};
+function genNB(cx,cz,t,i,j){
+  const ga=NBGEN[t]; if(ga) return genBlock(cx,cz,ga,i,j);
+  const shops=(pal,awn,signs,signC,o)=>lowrise(cx,cz,Object.assign({pal,h0:7,h1:12,awn,signs,signC,trees:1},o));
+  if(t==='parkdale'){ if(j>=1&&Math.random()<.55){ building(cx,cz-12,46,18,rnd(30,52),'res',pick(['#c4b8a8','#b0a493','#d9cfc1','#9aa1a6'])); for(let k=0;k<5;k++) tree(cx+rnd(-24,24),cz+rnd(6,24)); }
+    else shops(['#9c4a35','#c9b59a','#7d3b2c','#e3ddd2','#3f6f8f','#b5654a'],['#1d1d1d','#7d3b2c','#2a9d8f'],.45); }
+  else if(t==='roncy') shops(['#d8c3a5','#b5654a','#e3ddd2','#9c4a35','#f2efe9'],['#c8102e','#f2f2f2','#1b4f8c'],.55);
+  else if(t==='bloorwest') shops(['#c9b59a','#e3ddd2','#9c4a35','#d9cfc1'],['#1b4f8c','#f2b134','#2f6b3a'],.6);
+  else if(t==='brockton') lowrise(cx,cz,{pal:['#3f78b5','#e3b23c','#f2efe9','#7fb3d5','#c8102e','#e3ddd2'],h0:6,h1:9,house:true,trees:2,roofs:['#7d3b2c','#4a4a4f']});
+  else if(t==='junction'){ shops(['#7d3b2c','#8e4a35','#9c5a3c','#5a4a3f','#c9b59a'],['#1d1d1d','#2b2b2b','#7d3b2c'],.35,null,{h0:8,h1:15});
+    if(Math.random()<.4) building(cx,cz,22,20,rnd(10,14),'plain',pick(['#8e4a35','#7f8b8f','#9aa1a6'])); }
+  else if(t==='leslie') shops(['#9c4a35','#d9cfc1','#3f6f8f','#e3ddd2','#c27b5c','#2f4858'],['#1d1d1d','#c44536','#e9c46a'],.4,null,{trees:2});
+  else if(t==='india') shops(['#e3b23c','#c8102e','#d9cfc1','#e85d75','#1b7f3a','#ff8a00'],['#c8102e','#ff8a00','#1b7f3a','#7b2cbf'],.95,['#ff8a00','#ff2d75','#7dff6a','#ffe14d']);
+  else if(t==='jamaica') shops(['#e3b23c','#1b7f3a','#d9cfc1','#2b2b2b','#c8102e','#e3ddd2'],['#1b7f3a','#e3b23c','#111111'],.7,['#7dff6a','#ffe14d','#ff2d2d']);
+  else if(t==='beach'){ lowrise(cx,cz,{pal:['#f2efe9','#c9d6df','#e3ddd2','#9bb7c9','#d8c3a5'],h0:7,h1:10,house:true,trees:4,roofs:['#3f4a52','#4a4a4f','#5a3e36']}); }
+  else if(t==='eastyork'||t==='leaside'){ if(t==='eastyork'&&Math.random()<.3){ building(cx-10,cz,18,44,rnd(32,58),'res',pick(['#c4b8a8','#d9cfc1','#b0a493'])); for(let k=0;k<5;k++) tree(cx+rnd(8,24),cz+rnd(-24,24)); }
+    else lowrise(cx,cz,{pal:t==='leaside'?['#9c4a35','#b5654a','#7d3b2c','#c9b59a']:HOUSEC,h0:6,h1:9,house:true,trees:3,n:t==='leaside'?4:5}); }
+  else if(t==='thorncliffe'){ for(const [x,z,w,d] of [[cx-12,cz-10,16,40],[cx+13,cz+12,36,15]]) building(x,z,w,d,rnd(50,85),'res',pick(['#c4b8a8','#d9cfc1','#b0a493','#9aa1a6'])); for(let k=0;k<6;k++) tree(cx+rnd(-25,25),cz+rnd(14,25)); }
+  else if(t==='eglinton'){ for(const qx of [-1,1]) for(const qz of [-1,1]){ const x=cx+qx*13.5, z=cz+qz*13.5; if(Math.random()<.12){ parkingLot(x,z); continue; }
+      const tall=Math.random()<.7, gl=Math.random()<.6; building(x,z,rnd(15,22),rnd(15,22),tall?rnd(55,130):rnd(14,26),gl?'glass':'res',gl?pick(GLASS):pick(CONC)); } }
+  else if(t==='highpark'||t==='sunny'||t==='cemetery'){
+    R(cx-27.5,cz-27.5,55,55,t==='cemetery'?'#7d9a5a':'#6c9a4a');
+    if(t==='cemetery'){ gline(cx-27,cz,cx+27,cz,'#cfc8bb',3); gline(cx,cz-27,cx,cz+27,'#cfc8bb',3);
+      for(let a=-24;a<=24;a+=4) for(let b=-24;b<=24;b+=5){ if(Math.abs(a)<3||Math.abs(b)<3||Math.random()<.3) continue; pbox(cx+a+rnd(-.3,.3),0,cz+b,.9,rnd(.8,1.3),.25,pick(['#9a968e','#b5b0a6','#6f6c66','#c9c4ba']),null,1); }
+      for(let k=0;k<8;k++) tree(cx+rnd(-25,25),cz+rnd(-25,25),rnd(1.1,1.6),pick(['#3f6f35','#2f5f2f','#4f7f3a']));
+      if(i===2){ building(cx+16,cz-16,12,8,6,'res','#b5a487'); gable(cx+16,cz-16,12.5,8.5,6,3,'#4f5a52'); } }
+    else { const pond=t==='highpark'&&i===-11&&(j===-1||j===0);
+      if(pond){ gpoly([[cx-22,cz-28],[cx+4,cz-30],[cx+10,cz-6],[cx+6,cz+20],[cx-10,cz+30],[cx-24,cz+12]].map(p=>[p[0],p[1]+(j===0?-20:20)]),'#3f7fa6'); }
+      gline(cx-27,cz+rnd(-10,10),cx+27,cz+rnd(-10,10),'#d8cfb8',2.4); if(Math.random()<.6) gline(cx+rnd(-10,10),cz-27,cx+rnd(-10,10),cz+27,'#d8cfb8',2.4);
+      const n=t==='highpark'?16:8; for(let k=0;k<n;k++){ const x=cx+rnd(-25,25), z=cz+rnd(-25,25); if(pond&&x<cx+8) continue; tree(x,z,rnd(1,1.6),pick(['#3f6f35','#4f7f3a','#2f5f2f','#5f8f3f','#6f9a44'])); }
+      if(t==='highpark'&&i===-10&&j===-2){ building(cx+6,cz+8,14,9,5,'res','#c9b59a'); gable(cx+6,cz+8,14.5,9.5,5,3,'#5a3e36'); } // Colborne Lodge-ish
+      if(t==='sunny'&&i===-9){ building(cx,cz+10,34,12,8,'res','#efe6d2'); pbox(cx,8,cz+10,36,.6,14,'#d9cfc1'); for(let k=-3;k<=3;k++) pbox(cx+k*5,0,cz+16.6,.9,8,.9,'#efe6d2',null,8); } } // the Sunnyside bathing pavilion
+  }
+  else lowrise(cx,cz,{pal:HOUSEC,h0:7,h1:11,house:true,trees:3});
+}
+{ let a=CITY*7919+11; Math.random=()=>{ a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+for(let i=CI0;i<=CI1;i++) for(let j=CJ0;j<=CJ1;j++){
+  const old=i>=-7&&i<=7&&j>=-7; if(old&&district(i,j)!=='outer') continue;
+  const cx=(i+.5)*CELL, cz=(j+.5)*CELL, t=nbOf(i,j); NBK[i+','+j]=t; if(t==='valley') DIST[i+','+j]='valley';
+  if(t!=='valley') blocks.push({cx,cz,t,i,j}); blockInfo[i+','+j]=t; if(old) continue; // the old edge blocks keep their buildings, and get a name
+  const green=t==='highpark'||t==='sunny'||t==='cemetery';
+  R(cx-32,cz-32,64,64,'#c3bdb3'); R(cx-27.5,cz-27.5,55,55,green?'#6c9a4a':NBHOME[t]||NBGEN[t]==='rosedale'||NBGEN[t]==='annex'?'#93a07a':'#a29b8f');
+  genNB(cx,cz,t,i,j);
+}
+Math.random=NBRND;
 // roads
-const ASP='#3b3d42', RZ0=-560, RZ1=248;
+const ASP='#3b3d42', RZ0=CITYB.z0, RZ1=248;
 for(let i=IMIN;i<=IMAX;i++){ R(i*CELL-8,RZ0,16,RZ1-RZ0,ASP); }
-for(let j=JMIN;j<=JMAX;j++){ R(-560,j*CELL-8,1200,16,ASP); }
+for(let j=JMIN;j<=JMAX;j++){ R(CITYB.x0,j*CELL-8,CITYB.x1-CITYB.x0,16,ASP); }
 function paintArrow(x,z,dx,dz){ // a lane arrow on the asphalt, pointing along (dx,dz)
   const px=-dz, pz=dx, q=(a,b)=>[x+dx*a+px*b,z+dz*a+pz*b];
   gpoly([q(-2.2,-.22),q(.5,-.22),q(.5,-.85),q(2.3,0),q(.5,.85),q(.5,.22),q(-2.2,.22)],'#e6e6e6');
@@ -286,8 +350,8 @@ for(let i=IMIN;i<=IMAX;i++){
 }
 for(let j=JMIN;j<=JMAX;j++){
   const o=ONE_EW[j];
-  if(o===undefined){ gline(-560,j*CELL-.25,640,j*CELL-.25,'#e8c33a',.24); gline(-560,j*CELL+.25,640,j*CELL+.25,'#e8c33a',.24); continue; }
-  g.setLineDash([3,3]); gline(-560,j*CELL,640,j*CELL,'#e6e6e6',.2); g.setLineDash([]);
+  if(o===undefined){ gline(CITYB.x0,j*CELL-.25,CITYB.x1,j*CELL-.25,'#e8c33a',.24); gline(CITYB.x0,j*CELL+.25,CITYB.x1,j*CELL+.25,'#e8c33a',.24); continue; }
+  g.setLineDash([3,3]); gline(CITYB.x0,j*CELL,CITYB.x1,j*CELL,'#e6e6e6',.2); g.setLineDash([]);
   for(let i=IMIN;i<IMAX;i++) for(const f of [.3,.7]) for(const s of [-4,4]) paintArrow((i+f)*CELL,j*CELL+s,o,0);
 }
 for(let i=IMIN;i<=IMAX;i++) for(let j=JMIN;j<=JMAX;j++){
@@ -302,8 +366,12 @@ for(let i=IMIN;i<=IMAX;i++) for(let j=JMIN;j<=JMAX;j++){
 const TRAMLINES={ew:[80,0,-160],ns:[-240]};
 for(const lz of TRAMLINES.ew) for(const o of [-4.7,-3.3,3.3,4.7]) gline(-480,lz+o,560,lz+o,'#25262a',.22);
 for(const lx of TRAMLINES.ns) for(const o of [-4.7,-3.3,3.3,4.7]) gline(lx+o,-320,lx+o,240,'#25262a',.22);
+// where two tram streets cross, the tracks also curve round every corner (like King and Spadina)
+for(const X of TRAMLINES.ns) for(const Z of TRAMLINES.ew) for(const sx of [-1,1]) for(const sz of [-1,1]){
+  const r=6.6, x0=X+sx*4, z0=Z+sz*4, cx=x0+sx*r, cz=z0+sz*r, a0=Math.atan2(-sz,0), a1=sx>0?Math.PI:0; let d=a1-a0; if(d>Math.PI) d-=2*Math.PI; if(d<-Math.PI) d+=2*Math.PI;
+  for(const q of [-.7,.7]){ const R0=r+q; g.strokeStyle='#25262a'; g.lineWidth=.22; g.beginPath(); for(let k=0;k<=14;k++){ const a=a0+d*k/14, x=cx+Math.cos(a)*R0, z=cz+Math.sin(a)*R0; k?g.lineTo(x,z):g.moveTo(x,z); } g.stroke(); } }
 // the quay: a concrete edge along the whole waterfront
-R(-560,248,1200,8,'#c9c2b6');
+R(CITYB.x0,248,CITYB.x1-CITYB.x0,8,'#c9c2b6');
 
 // ================= the lake: islands, piers and the island airport =================
 // Land polygons south of the quay (z > 256). Water is everything else; its surface sits a metre below the quay.
@@ -317,7 +385,9 @@ const LAND=[
   {n:'harbourfront',pts:[[-24,256],[22,256],[22,292],[-24,292]]},
   {n:'sugar',pts:[[96,256],[146,256],[146,272],[96,272]]},
   {n:'marina',pts:[[52,256],[56,256],[56,286],[52,286]]},
-  {n:'cherry',pts:[[480,256],[640,256],[640,300],[480,288]]}
+  {n:'cherry',pts:[[480,256],[640,256],[640,300],[480,288]]},
+  {n:'sunnyside',pts:[[-880,256],[-566,256],[-566,264],[-600,280],[-700,290],[-800,293],[-880,297]]},
+  {n:'woodbine',pts:[[648,256],[880,256],[880,302],[800,306],[720,298],[662,284],[648,270]]}
 ];
 function inPoly(x,z,pts){ let ins=false; for(let a=0,b=pts.length-1;a<pts.length;b=a++){ const [xa,za]=pts[a],[xb,zb]=pts[b]; if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa) ins=!ins; } return ins; }
 function isLand(x,z){ if(z<256) return true; for(const L of LAND) if(inPoly(x,z,L.pts)) return true; return false; }
@@ -451,7 +521,7 @@ const FERRY=new THREE.Group();
 
 // ---- ground meshes, water, the Gardiner, the skyline beyond the map ----
 for(const t of GT){ if(t===ISLE) continue; t.tex=new THREE.CanvasTexture(t.c); t.tex.anisotropy=MAXANI;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(t.w,t.h),new THREE.MeshLambertMaterial({map:t.tex})); m.rotation.x=-Math.PI/2; m.position.set(t.x0+t.w/2,0,t.z0+t.h/2); m.receiveShadow=true; scene.add(m); }
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(t.w,t.h),new THREE.MeshLambertMaterial(t.alpha?{map:t.tex,alphaTest:.5}:{map:t.tex})); m.rotation.x=-Math.PI/2; m.position.set(t.x0+t.w/2,0,t.z0+t.h/2); m.receiveShadow=true; scene.add(m); }
 ISLE.tex=islandTex;
 const farGround = new THREE.Mesh(new THREE.PlaneGeometry(5000,2600), lam('#a7a196'));
 farGround.rotation.x=-Math.PI/2; farGround.position.set(0,-.05,256-1300); scene.add(farGround);
@@ -459,20 +529,8 @@ const waterMat=new THREE.MeshPhongMaterial({color:'#3a7ca5',shininess:80,specula
 const water = new THREE.Mesh(new THREE.PlaneGeometry(5000,2600), waterMat);
 water.rotation.x=-Math.PI/2; water.position.set(0,WATER_Y,256+1300); scene.add(water);
 solid(new THREE.BoxGeometry(5000,2.6,1.2),'#a9a49a',0,-1.3,256.6,false); // the quay wall
-// Gardiner expressway (ends at the Don Valley)
-solid(new THREE.BoxGeometry(1000,1.6,15),'#9c9890',-60,11,240);
-solid(new THREE.BoxGeometry(1000,1.1,.4),'#8a867e',-60,12.3,232.7); solid(new THREE.BoxGeometry(1000,1.1,.4),'#8a867e',-60,12.3,247.3);
-const PIL=new THREE.BoxGeometry(1.6,10.2,1.6);
-for(let x=-520;x<=400;x+=80){ for(const z of [230,250]){ solid(PIL,'#8f8b83',x,5.1,z); addCollider(x-.8,x+.8,z-.8,z+.8,10.2,true);} }
-// distant skyline ring
-{
-  const N=420, inst=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshLambertMaterial({map:texRes,emissiveMap:texResE,emissive:0x000000}), N);
-  const m4=new THREE.Matrix4(), col=new THREE.Color(); let n=0;
-  while(n<N){ const x=rnd(-1700,1700), z=rnd(-1700,230); if(x>-680&&x<760&&z>-680) continue;
-    const w=rnd(14,32), h=rnd(8,55)*(Math.random()<.12?2.6:1);
-    m4.makeScale(w,h,rnd(14,32)); m4.setPosition(x,h/2,z); inst.setMatrixAt(n,m4); inst.setColorAt(n,col.set(pick(CONC))); n++; }
-  inst.instanceColor.needsUpdate=true; inst.frustumCulled=false; scene.add(inst); SKYLINE.mat=inst.material;
-}
+// (the Gardiner, the DVP, the 401 and the 427 are built in 48-highways.js)
+// (the suburbs out past the city are built in 48-highways.js, round the highways)
 
 
 Math.random=CITYRND; // the city is built: chance is chance again
@@ -518,18 +576,22 @@ const RAIN=(()=>{ const n=1800, p=new Float32Array(n*6); for(let k=0;k<n;k++){ c
   const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(p,3));
   const m=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:'#a9bfd6',transparent:true,opacity:0,depthWrite:false})); m.frustumCulled=false; m.visible=false; scene.add(m); return {m,p,n}; })();
 // ---- street lights: a pole, a lamp, and a pool of light on the ground (all instanced) ----
-const LAMPS=[];
-for(let j=JMIN;j<=JMAX;j++) for(let x=-540;x<=620;x+=40){ if(Math.abs(((x%80)+80)%80)<12||Math.abs(((x%80)+80)%80)>68) continue; for(const s of [-1,1]) if(!(j===JMAX&&s>0)) LAMPS.push([x,j*80+s*10.6,s<0?Math.PI:0]); }
-for(let i=IMIN;i<=IMAX;i++) for(let z=-540;z<=230;z+=40){ if(Math.abs(((z%80)+80)%80)<12||Math.abs(((z%80)+80)%80)>68) continue; for(const s of [-1,1]) LAMPS.push([i*80+s*10.6,z,s<0?-Math.PI/2:Math.PI/2]); }
+const LAMPS=[], LAMPM={}; // LAMPM: the pole, head and light-pool meshes (a post a car knocks down is taken out of them, see 27-fire-falls.js)
+for(let j=JMIN;j<=JMAX;j++) for(let x=CITYB.x0+20;x<=CITYB.x1-20;x+=40){ if(Math.abs(((x%80)+80)%80)<12||Math.abs(((x%80)+80)%80)>68) continue; for(const s of [-1,1]) if(!(j===JMAX&&(s>0||x<372))) LAMPS.push([x,j*80+s*10.6,s<0?Math.PI:0]); }
+for(let i=IMIN;i<=IMAX;i++) for(let z=CITYB.z0+20;z<=230;z+=40){ if(Math.abs(((z%80)+80)%80)<12||Math.abs(((z%80)+80)%80)>68) continue; for(const s of [-1,1]) LAMPS.push([i*80+s*10.6,z,s<0?-Math.PI/2:Math.PI/2]); }
 const lampHeadMat=new THREE.MeshBasicMaterial({color:'#cfd3d6'});
 const poolTex=canvasTex(128,128,(x)=>{ const g2=x.createRadialGradient(64,64,0,64,64,64); g2.addColorStop(0,'rgba(255,214,150,1)'); g2.addColorStop(.45,'rgba(255,190,110,.45)'); g2.addColorStop(1,'rgba(255,170,90,0)'); x.fillStyle=g2; x.fillRect(0,0,128,128); });
 const poolMat=new THREE.MeshBasicMaterial({map:poolTex,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
-{
-  const n=LAMPS.length, pole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.11,.15,7,6).translate(0,3.5,0),lam('#3a3d44'),n),
-    head=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,.2,1.4).translate(0,7,-.9),lampHeadMat,n),
-    pool=new THREE.InstancedMesh(new THREE.PlaneGeometry(15,15).rotateX(-Math.PI/2).translate(0,.07,-3.2),poolMat,n), m4=new THREE.Matrix4(), q4=new THREE.Quaternion(), e3=new THREE.Euler(), one=new THREE.Vector3(1,1,1), v3=new THREE.Vector3();
-  LAMPS.forEach(([x,z,ry],k)=>{ q4.setFromEuler(e3.set(0,ry,0)); m4.compose(v3.set(x,0,z),q4,one); pole.setMatrixAt(k,m4); head.setMatrixAt(k,m4); pool.setMatrixAt(k,m4); addCollider(x-.2,x+.2,z-.2,z+.2,7,true); });
-  pole.castShadow=true; for(const m of [pole,head,pool]){ m.frustumCulled=false; scene.add(m); } pool.renderOrder=1;
+{ // in four groups (downtown, west, east, north), each only drawn when it's in view
+  const pg=new THREE.CylinderGeometry(.11,.15,7,6).translate(0,3.5,0), hg=new THREE.BoxGeometry(.5,.2,1.4).translate(0,7,-.9), qg=new THREE.PlaneGeometry(15,15).rotateX(-Math.PI/2).translate(0,.07,-3.2), poleMat=lam('#3a3d44'),
+    m4=new THREE.Matrix4(), q4=new THREE.Quaternion(), e3=new THREE.Euler(), one=new THREE.Vector3(1,1,1), v3=new THREE.Vector3(), grp=[[],[],[],[]];
+  for(const l of LAMPS) grp[l[0]<-560?1:l[0]>640?2:l[1]<-560?3:0].push(l);
+  LAMPM.all=[]; LAMPM.pg=pg; LAMPM.hg=hg; grp.forEach((L,gi)=>{ if(!L.length) return; let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const l of L){ x0=Math.min(x0,l[0]); x1=Math.max(x1,l[0]); z0=Math.min(z0,l[1]); z1=Math.max(z1,l[1]); }
+    const bs=new THREE.Sphere(new THREE.Vector3((x0+x1)/2,3.5,(z0+z1)/2),Math.hypot(x1-x0,z1-z0)/2+12), mk=(geo,mat)=>{ const g2=geo.clone(); g2.boundingSphere=bs.clone(); return new THREE.InstancedMesh(g2,mat,L.length); },
+      pole=mk(pg,poleMat), head=mk(hg,lampHeadMat), pool=mk(qg,poolMat);
+    L.forEach((l,k)=>{ const [x,z,ry]=l; q4.setFromEuler(e3.set(0,ry,0)); m4.compose(v3.set(x,0,z),q4,one); pole.setMatrixAt(k,m4); head.setMatrixAt(k,m4); pool.setMatrixAt(k,m4); l.k=k; l.mp=pole; l.mh=head; l.mq=pool; l.col=addCollider(x-.2,x+.2,z-.2,z+.2,7,true); });
+    if(!gi){ LAMPM.pole=pole; LAMPM.head=head; LAMPM.pool=pool; }
+    pole.castShadow=true; for(const m of [pole,head,pool]){ m._icg=1; scene.add(m); LAMPM.all.push(m); } pool.renderOrder=1; });
 }
 // headlight pools on the road in front of cars at night
 const hlTex=canvasTex(64,128,(x)=>{ const g2=x.createLinearGradient(0,128,0,0); g2.addColorStop(0,'rgba(255,240,200,.9)'); g2.addColorStop(1,'rgba(255,240,200,0)'); x.fillStyle=g2; x.beginPath(); x.moveTo(22,128); x.lineTo(42,128); x.lineTo(64,0); x.lineTo(0,0); x.closePath(); x.fill(); });

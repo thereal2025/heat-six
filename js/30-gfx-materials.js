@@ -6,7 +6,7 @@
 
 // ================= shared values every shader reads =================
 const V4=THREE.Vector4, HLMAX=14, GU={ // GU: one object per value, shared by every material, filled in once a frame by gfxLight()
-  hCam:{value:new THREE.Vector3()}, hT:{value:0}, hNight:{value:0}, hOut:{value:1}, hWet:{value:0}, hRain:{value:0}, hExpo:{value:1}, hLampI:{value:0}, hWind:{value:.4}, hCloud:{value:0}, hSunD:{value:new THREE.Vector3(0,1,0)}, hDay:{value:1},
+  hCam:{value:new THREE.Vector3()}, hT:{value:0}, hNight:{value:0}, hOut:{value:1}, hWet:{value:0}, hRain:{value:0}, hExpo:{value:1}, hLampI:{value:0}, hDL:{value:new THREE.Vector4(1e5,1e5,1e5,1e5)}, hWind:{value:.4}, hCloud:{value:0}, hSunD:{value:new THREE.Vector3(0,1,0)}, hDay:{value:1},
   hSunC:{value:new THREE.Vector3()}, hTop:{value:new THREE.Vector3()}, hMid:{value:new THREE.Vector3()}, hHor:{value:new THREE.Vector3()}, hFogC:{value:new THREE.Vector3()}, hAU:{value:new THREE.Vector3()}, hAD:{value:new THREE.Vector3()}, hGrd:{value:new THREE.Vector3()},
   hGr:{value:new THREE.Vector4(1,1,1,0)}, hGt:{value:new THREE.Vector3(1,1,1)}, hFlash:{value:0}, hShw0:{value:null}, hShw1:{value:null},
   hNoi:{value:null}, hAsp:{value:null}, hCon:{value:null}, hGrs:{value:null}, hIsl:{value:null},
@@ -21,6 +21,8 @@ function gfxBake(size){
   vec2 h2(vec2 p){ return vec2(h1(p),h1(p+19.7)); }
   float vn(vec2 x,float per,float s){ vec2 i=floor(x),f=fract(x); f=f*f*f*(f*(f*6.-15.)+10.); vec2 a=mod(i,per),b=mod(i+1.,per);
     return mix(mix(h1(a+s),h1(vec2(b.x,a.y)+s),f.x),mix(h1(vec2(a.x,b.y)+s),h1(b+s),f.x),f.y); }
+  float vn2(vec2 x,vec2 per,float s){ vec2 i=floor(x),f=fract(x); f=f*f*f*(f*(f*6.-15.)+10.); vec2 a=mod(i,per),b=mod(i+1.,per);
+    return mix(mix(h1(a+s),h1(vec2(b.x,a.y)+s),f.x),mix(h1(vec2(a.x,b.y)+s),h1(b+s),f.x),f.y); } // (stretched noise that still wraps at the tile edge)
   float fbm(vec2 u,float per,float s){ float a=.5,r=0.,n=0.; for(int k=0;k<6;k++){ r+=a*vn(u*per,per,s+float(k)*7.3); n+=a; a*=.5; per*=2.; } return r/n; }
   vec3 wor(vec2 u,float per,float s){ vec2 x=u*per,i=floor(x),f=fract(x); float d=9.,d2=9.,id=0.; for(int a=-1;a<=1;a++) for(int b=-1;b<=1;b++){ vec2 o=vec2(float(a),float(b)),c=mod(i+o,per); float q=length(o+h2(c+s)-f); if(q<d){ d2=d; d=q; id=h1(c+s+3.1); } else if(q<d2) d2=q; } return vec3(d,d2,id); }`;
   const bake=(sz,body)=>{ const rt=new THREE.WebGLRenderTarget(sz,sz,{wrapS:THREE.RepeatWrapping,wrapT:THREE.RepeatWrapping,minFilter:THREE.LinearMipmapLinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:true,depthBuffer:false,stencilBuffer:false});
@@ -32,7 +34,7 @@ function gfxBake(size){
   GU.hAsp.value=bake(size,`vec4 H(vec2 u){ vec3 w=wor(u,90.,1.), w2=wor(u,47.,9.); float st=smoothstep(.62,.1,w.x), s2=smoothstep(.5,.1,w2.x)*step(.62,w2.z); float n=fbm(u,12.,3.);
     float sh=.42+.2*(w.z-.5)*st+.3*s2*(w2.z-.4)+.34*(n-.5); return vec4(sh,0.,0.,.55*st+.5*s2+.3*n); }`+nrm('2.6'));
   GU.hCon.value=bake(size,`vec4 H(vec2 u){ float a=fbm(u,6.,2.), b=fbm(u,48.,8.); vec3 w=wor(u,40.,4.); float po=smoothstep(.16,.05,w.x)*step(.72,w.z); float sh=.5+.42*(a-.5)+.3*(b-.5)-.22*po; return vec4(sh,0.,0.,.6*a+.35*b-.5*po); }`+nrm('3.'));
-  GU.hGrs.value=bake(size,`vec4 H(vec2 u){ float w=fbm(u,5.,6.); vec2 q=u+vec2(fbm(u,10.,1.),fbm(u,10.,2.))*.03; float a=vn(q*vec2(170.,60.),1e4,1.);
+  GU.hGrs.value=bake(size,`vec4 H(vec2 u){ float w=fbm(u,5.,6.); vec2 q=u+vec2(fbm(u,10.,1.),fbm(u,10.,2.))*.03; float a=vn2(q*vec2(170.,60.),vec2(170.,60.),1.);
     float b1=wor(u,70.,3.).x, b2=wor(u+.31,110.,8.).x; float h=1.-min(b1,b2*1.1); return vec4(.3+.5*h*h+.4*(w-.5)+.12*(a-.5),0.,0.,h); }`+nrm('2.2'));
 }
 const FSQ=(()=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3)); g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),1e9);
@@ -41,7 +43,7 @@ function gfxQuad(mat,target){ const sh=renderer.shadowMap.autoUpdate, ac=rendere
 
 // ================= the shader =================
 const GLCOM=`
-uniform float hT,hNight,hOut,hWet,hRain,hExpo,hLampI,hCloud,hFlash,hDay; uniform vec3 hCam,hSunD,hSunC,hTop,hMid,hHor,hFogC,hAU,hAD,hGrd; uniform vec4 hGr; uniform vec3 hGt;
+uniform float hT,hNight,hOut,hWet,hRain,hExpo,hLampI,hCloud,hFlash,hDay; uniform vec4 hDL; uniform vec3 hCam,hSunD,hSunC,hTop,hMid,hHor,hFogC,hAU,hAD,hGrd; uniform vec4 hGr; uniform vec3 hGt;
 uniform sampler2D hNoi;
 float hH(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 hLin(vec3 c){ c=max(c,0.); return c*(c*(c*.305306011+.682171111)+.012522878); }
@@ -141,9 +143,9 @@ void hGround(inout HS s,vec3 m){
   float L=dot(m,vec3(.299,.587,.114)), mx=max(m.r,max(m.g,m.b)), sa=mx-min(m.r,min(m.g,m.b));
   float gr=smoothstep(.015,.07,m.g-max(m.r,m.b)), asph=(1.-smoothstep(.29,.43,L))*(1.-smoothstep(.07,.16,sa)), sand=smoothstep(.13,.2,m.r-m.b)*smoothstep(.6,.7,L)*(1.-gr);
   vec2 cell=floor(p/80.+.5), q=p-cell*80.; vec2 bl=abs(p-(floor(p/80.)+.5)*80.); // q: metres from the nearest street centre lines, bl: from the middle of the block
-  bool ns=cell.x>=-6.&&cell.x<=7.&&p.y<248., ew=cell.y>=-6.&&cell.y<=3.&&p.y<250.;
+  bool ns=cell.x>=-10.&&cell.x<=10.&&p.y<248., ew=cell.y>=-9.&&cell.y<=3.&&p.y<250.;
   vec2 c2=max(bl-29.5,0.); float sd=(max(bl.x,bl.y)>29.5?length(c2):max(bl.x,bl.y)-29.5)-2.5; // under 0: inside the block (rounded corners)
-  bool inC=p.x>-560.&&p.x<640.&&p.y>-560.&&p.y<247.5; bool nr=inC&&((ns&&abs(q.x)<14.)||(ew&&abs(q.y)<14.));
+  bool inC=p.x>-880.&&p.x<880.&&p.y>-800.&&p.y<247.5; bool nr=inC&&hWP.y<.02&&((ns&&abs(q.x)<14.)||(ew&&abs(q.y)<14.));
   vec4 n1=texture2D(hNoi,p*.011), n2=texture2D(hNoi,p*.071+.3);
   vec2 nn=vec2(0.); float road=asph, paint=0., curb=0., walk=0.; vec3 base=m;
   const vec3 AC=vec3(.272,.270,.272);
@@ -158,7 +160,7 @@ void hGround(inout HS s,vec3 m){
     if(walk>0.){ // sidewalk: slabs, a banded strip and the curb stone
       float e=-sd; curb=1.-smoothstep(.2-fw*.5,.2+fw*.5,e); float strip=smoothstep(.2,.2+fw,e)*(1.-smoothstep(1.0-fw*.5,1.0+fw*.5,e));
       base=mix(base,vec3(.70,.685,.655),step(L,.6)); }
-  } else { float isl=step(300.,p.y), wf=mix(smoothstep(.84,.92,L),clamp((L-.29)/.64,0.,1.),isl)*(1.-smoothstep(.03,.055,sa)), yf=isl*clamp((sa-.05)/.66,0.,1.)*step(m.b,m.g*.74)*step(.02,m.r-m.g)*smoothstep(.22,.32,sa), f=max(wf,yf), mk=smoothstep(.04,.14,f); // paint on the runway, the helipad and parking lots
+  } else { float isl=max(step(300.,p.y),max(step(.02,hWP.y),step(0.,max(abs(p.x)-880.,-800.-p.y)))), wf=mix(smoothstep(.84,.92,L),clamp((L-.29)/.64,0.,1.),isl)*(1.-smoothstep(.03,.055,sa)), yf=isl*clamp((sa-.05)/.66,0.,1.)*step(m.b,m.g*.74)*step(.02,m.r-m.g)*smoothstep(.22,.32,sa), f=max(wf,yf), mk=smoothstep(.04,.14,f); // paint on the runway, the helipad and parking lots
     paint=smoothstep(.5-min(.4,fw*2.),.5+min(.4,fw*2.),f)*mix(.35,1.,smoothstep(.28,.48,n2.a*.55+n1.g*.5+.08)); sand*=1.-mk; gr*=1.-mk; asph=max(asph,mk); road=max(road,mk); base=mix(base,yf>wf?vec3(.93,.72,.16):vec3(.92),mk); m=mix(m,AC,mk); }
   #if HTX>0
   vec3 alb=base;
@@ -175,9 +177,10 @@ void hGround(inout HS s,vec3 m){
     nn+=a.xy*.5*(1.-paint*.6);
     vec3 pc2=base*(.86+.3*a.z); alb=mix(alb,mix(ac,pc2,paint),road); s.ro=mix(s.ro,.86,road);
     // streetcar tracks: steel rails set in a concrete bed
-    { float ez=min(abs(p.y),min(abs(p.y-80.),abs(p.y+160.))); float ex=abs(p.x+240.); bool hz=p.x>-480.&&p.x<560.&&ez<5.5, vt=p.y>-320.&&p.y<240.&&ex<5.5; float rd=hz?ez:99.; if(vt) rd=min(rd,ex);
-      if(nr&&rd<5.5&&road>.5){ float bed=smoothstep(fw+.02,0.,abs(rd-4.)-1.15); float jt=hz&&!(vt&&ex<ez)?p.x:p.y; float bj=hPul(jt/4.,0.,.012,fw/4.); alb=mix(alb,vec3(.43,.42,.40)*(.7+.6*hTexN(hCon,p*.21).z)*(1.-.4*bj),bed*(1.-paint)*.85);
-        float rl=min(abs(rd-3.3),abs(rd-4.7)); float st=smoothstep(fw,0.,rl-.045), gv=smoothstep(fw,0.,abs(rl-.085)-.035); alb=mix(alb,vec3(.06),gv); alb=mix(alb,vec3(.62,.6,.58),st); s.ro=mix(s.ro,.3,st); s.metal=max(s.metal,st*.9); } }
+    { float ez=min(abs(p.y),min(abs(p.y-80.),abs(p.y+160.))); float ex=abs(p.x+240.); bool hz=p.x>-480.&&p.x<560.&&ez<5.5, vt=p.y>-320.&&p.y<240.&&ex<5.5; float rd=hz?ez:99.; if(vt) rd=min(rd,ex); float tk=min(hz?abs(ez-4.):99.,vt?abs(ex-4.):99.);
+      if(ex<17.&&p.y>-177.&&p.y<97.){ vec2 d=p-vec2(-240.,p.y>40.?80.:p.y>-80.?0.:-160.); if(abs(d.y)<17.){ vec2 sg=sign(d), e=d-sg*10.6; if(e.x*sg.x<=0.&&e.y*sg.y<=0.) tk=min(tk,abs(length(e)-6.6)); } } // the tracks also curve round every corner where two tram streets cross
+      if(nr&&tk<1.5&&road>.5){ float bed=smoothstep(fw+.02,0.,tk-1.15); float jt=hz&&!(vt&&ex<ez)?p.x:p.y; float bj=hPul(jt/4.,0.,.012,fw/4.); alb=mix(alb,vec3(.43,.42,.40)*(.7+.6*hTexN(hCon,p*.21).z)*(1.-.4*bj),bed*(1.-paint)*.85);
+        float rl=abs(tk-.7); float st=smoothstep(fw,0.,rl-.045), gv=smoothstep(fw,0.,abs(rl-.085)-.035); alb=mix(alb,vec3(.06),gv); alb=mix(alb,vec3(.62,.6,.58),st); s.ro=mix(s.ro,.3,st); s.metal=max(s.metal,st*.9); } }
   }
   float hard=(1.-gr)*(1.-sand)*(nr?walk:1.-asph);
   if(hard>.001){ vec4 c=hTexN(hCon,p*.27), c2=hTexN(hCon,p*.061+.4); float lot=nr?smoothstep(4.4,4.6,-sd):1.; // concrete: big slabs by the road, pavers in the lots
@@ -190,7 +193,10 @@ void hGround(inout HS s,vec3 m){
       cc=mix(cc,vec3(.66,.65,.63)*(.7+.6*c.z)*(1.-.5*hPul((bl.x>bl.y?p.y:p.x)/2.,0.,.008,fw/2.)),curb); }
     nn+=c.xy*.4*(1.-j)*hard; alb=mix(alb,cc,hard); s.ro=mix(s.ro,.8,hard); }
   if(nr){ float gut=smoothstep(.55,0.,sd)*road; alb*=1.-.42*gut*(.6+.8*n2.g); s.ao*=1.-.35*smoothstep(.14,0.,abs(sd-.02))*smoothstep(2.,.05,fw*20.); } // grime in the gutter
-  if(gr>.001){ vec4 g1=hTexN(hGrs,p*.4), g2=hTexN(hGrs,p.yx*.09+.6); vec3 gc=m*(.34+.9*g1.z)*(.72+.6*g2.z)*(.78+.5*n1.r); gc=mix(gc,gc*vec3(1.25,1.08,.6),smoothstep(.5,.75,n2.r)*.6);
+  if(gr>.001){ vec4 g1=hTexN(hGrs,p*.4), g2=hTexN(hGrs,p.yx*.09+.6);
+    // half of a turned, rescaled copy, so the 2.5 m tile never lines up into a grid (the spread put back up around the average, .554)
+    { vec2 pr=vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8); vec4 g1b=hTexN(hGrs,pr*.43+.29); g1.xy=(g1.xy+vec2(g1b.x*.8+g1b.y*.6,g1b.y*.8-g1b.x*.6))*.71; g1.z=.554+(g1.z+g1b.z-1.108)*.71; }
+    vec3 gc=m*(.34+.9*g1.z)*(.72+.6*g2.z)*(.78+.5*n1.r); gc=mix(gc,gc*vec3(1.25,1.08,.6),smoothstep(.5,.75,n2.r)*.6);
     float mow=.5+.5*sin(p.x*.9+p.y*.35); gc*=1.+.05*(step(.5,mow)-.5); alb=mix(alb,gc,gr); nn+=g1.xy*.75*gr; s.ro=mix(s.ro,.95,gr); s.wrap=max(s.wrap,.35*gr); }
   if(sand>.001){ vec4 c=hTexN(hCon,p*.5); alb=mix(alb,m*(.6+.75*c.z)*(.85+.3*n1.g),sand); nn+=c.xy*.6*sand; }
   #else
@@ -456,13 +462,13 @@ float hSAA(vec3 N,float ro){ vec3 a=dFdx(N),b=dFdy(N); float k=min(.5*(dot(a,a)+
 // ---- one light on one surface: soft diffuse plus a highlight ----
 vec3 hBR(HS s,vec3 V,vec3 L,vec3 I,out vec3 sp){ float nl=dot(s.N,L), d=clamp((nl+s.wrap)/(1.+s.wrap)/(1.+s.wrap),0.,1.); sp=vec3(0.); if(nl>0.){ vec3 H=normalize(L+V); float nh=max(dot(s.N,H),0.),nv=max(dot(s.N,V),.05),lh=max(dot(L,H),.05),a=max(s.ro*s.ro,.012),a2=a*a,q=nh*nh*(a2-1.)+1.; vec3 F0=mix(vec3(s.f0),s.alb,s.metal); vec3 F=F0+(1.-F0)*pow(1.-lh,5.); sp=I*nl*F*min(a2/(3.1416*q*q)*.25/(lh*lh*(s.ro+.5)),40.); }
   return I*d*s.alb*(1.-s.metal); }
-// ---- every street lamp in the city, from the street grid itself ----
+// ---- every street lamp in the city, from the street grid itself (but not the posts in hDL: up to two that a car knocked over, see 27-fire-falls.js) ----
 #if HSQ>1
-vec3 hLampAt(HS s,vec3 V,vec3 p,vec2 l){ vec3 d=vec3(l.x,6.85,l.y)-p; float r2=dot(d,d); if(r2>900.||d.y<.2) return vec3(0.); vec3 L=d*inversesqrt(r2); float co=smoothstep(.12,.75,L.y), at=1./(r2+6.)*smoothstep(900.,250.,r2); vec3 sp,c=hBR(s,V,L,vec3(1.,.66,.34)*hLampI*co*at,sp); return c+sp*(.4+.6*s.wet); }
+vec3 hLampAt(HS s,vec3 V,vec3 p,vec2 l){ vec3 d=vec3(l.x,6.85,l.y)-p; float r2=dot(d,d); if(r2>900.||d.y<.2) return vec3(0.); vec2 e1=l-hDL.xy, e2=l-hDL.zw; if(min(dot(e1,e1),dot(e2,e2))<1.) return vec3(0.); vec3 L=d*inversesqrt(r2); float co=smoothstep(.12,.75,L.y), at=1./(r2+6.)*smoothstep(900.,250.,r2); vec3 sp,c=hBR(s,V,L,vec3(1.,.66,.34)*hLampI*co*at,sp); return c+sp*(.4+.6*s.wet); }
 vec3 hStreet(HS s,vec3 V){ vec3 p=hWP,c=vec3(0.); if(hLampI<.01||p.y>9.||p.y<-2.||p.z>262.) return c; p.y=max(p.y,0.);
   float j=floor(p.z/80.+.5), i=floor(p.x/80.+.5), bx=floor((p.x-20.)/40.+.5)*40.+20., bz=floor((p.z-20.)/40.+.5)*40.+20.; float sx=p.x>bx?40.:-40., sz=p.z>bz?40.:-40.;
-  if(j>=-6.&&j<=3.&&abs(p.z-j*80.)<36.) for(int k=-1;k<=1;k+=2){ float z=j*80.+float(k)*9.7; if(j==3.&&k==1) continue; if(bx>-545.&&bx<625.) c+=hLampAt(s,V,p,vec2(bx,z)); if(bx+sx>-545.&&bx+sx<625.) c+=hLampAt(s,V,p,vec2(bx+sx,z)); }
-  if(i>=-6.&&i<=7.&&abs(p.x-i*80.)<36.) for(int k=-1;k<=1;k+=2){ float x=i*80.+float(k)*9.7; if(bz>-545.&&bz<235.) c+=hLampAt(s,V,p,vec2(x,bz)); if(bz+sz>-545.&&bz+sz<235.) c+=hLampAt(s,V,p,vec2(x,bz+sz)); }
+  if(j>=-9.&&j<=3.&&abs(p.z-j*80.)<36.) for(int k=-1;k<=1;k+=2){ float z=j*80.+float(k)*9.7; if(j==3.&&k==1) continue; float g3=j==3.?372.:-865.; if(bx>g3&&bx<865.) c+=hLampAt(s,V,p,vec2(bx,z)); if(bx+sx>g3&&bx+sx<865.) c+=hLampAt(s,V,p,vec2(bx+sx,z)); }
+  if(i>=-10.&&i<=10.&&abs(p.x-i*80.)<36.) for(int k=-1;k<=1;k+=2){ float x=i*80.+float(k)*9.7; if(bz>-785.&&bz<235.) c+=hLampAt(s,V,p,vec2(x,bz)); if(bz+sz>-785.&&bz+sz<235.) c+=hLampAt(s,V,p,vec2(x,bz+sz)); }
   return c; }
 #endif
 vec3 hEnv(vec3 d,float ro){
@@ -497,8 +503,8 @@ vec2 hWv(vec2 p,float t,float near){ vec4 a=texture2D(hNoi,p*.021+vec2(t*.008,t*
 #endif
 void main(){
  vec4 dc=vec4(diffuse,opacity);
- #if SURF==2
-  dc.rgb*=vec3(.945,.925,.894);
+ #if SURF==2||SURF==13
+  dc.rgb*=vec3(.945,.925,.894); // (the far skyline too: its window picture stretched over a whole box made a zig-zag lattice; the windows are drawn below)
  #elif SURF==3
   dc.rgb*=vec3(.45,.55,.66);
  #elif defined(USE_MAP)
@@ -657,7 +663,7 @@ function gfxTag(){ const s=(m,k,g)=>{ if(m){ if(k) m.userData.surf=k; if(g) m.us
 const HC1=new THREE.Color(), lin1=x=>Math.pow(Math.max(0,x),2.2), toLin=(c,k,o)=>o.set(lin1(c.r)*k,lin1(c.g)*k,lin1(c.b)*k);
 let hAdapt=1;
 function gfxLight(dt){ // runs after updateSky and after the modules have had their say (tunnels and story sets change the light)
-  const out=Math.abs(scene.fog.color.r-SKYC.fog.r)+Math.abs(scene.fog.color.g-SKYC.fog.g)+Math.abs(scene.fog.color.b-SKYC.fog.b)<.02&&camera.position.y>-20&&camera.position.x<1000, N=NIGHT, G=GU;
+  const out=Math.abs(scene.fog.color.r-SKYC.fog.r)+Math.abs(scene.fog.color.g-SKYC.fog.g)+Math.abs(scene.fog.color.b-SKYC.fog.b)<.02&&camera.position.y>-20&&camera.position.x<1200, N=NIGHT, G=GU;
   const day=1-N; G.hT.value=time; G.hNight.value=N; G.hOut.value=out?1:0; G.hDay.value=day; G.hCloud.value=WX.cloud; G.hRain.value=out?WX.rain:0; G.hWind.value=.35+WX.rain*.5+(WX.cur==='storm'?.6:0)+WX.cloud*.15; G.hFlash.value=Math.max(0,WX.flash);
   GFXR.wet+=((out&&WX.rain>.15?1:0)-GFXR.wet)*Math.min(1,dt*(WX.rain>.15?.12:.02)); G.hWet.value=out&&GFX.wet?GFXR.wet:0; // roads stay wet a while after the rain
   G.hSunD.value.copy(SUNDIR); const si=sun.intensity;

@@ -1592,6 +1592,42 @@
     try { return wrap(new Skid()); } catch (e) { return dummyLoop(); }
   };
 
+  // ------------------------------------------------------------------ fire: a low roar, and the crackle and pop of things burning
+  //   HSAudio.fire() -> {set({amount 0..1, pos}), stop()}
+  function Fire() {
+    this.em = new Emitter({ range: 110, ref: 5, air: 30 });
+    this.out = G(0, this.em.in);
+    var b = NS('brown'), w = NS('white');
+    this.lo = F('lowpass', 420, 0.7, this.out); b.connect(this.lo);
+    this.cg = G(0, this.out); this.hp = F('highpass', 2600, 0.8, this.cg); w.connect(this.hp);
+    this.srcs = [b, w]; this.nodes = [this.out, this.lo, this.cg, this.hp];
+    var t = ctx.currentTime; b.start(t, Math.random()); w.start(t, Math.random());
+    this.amt = 0; this.pop = 0; this.dead = false;
+    loops.push(this);
+  }
+  Fire.prototype.set = function (o) {
+    if (this.dead || !o) return;
+    if (o.amount !== undefined) this.amt = clamp(fin(o.amount, 0), 0, 1);
+    if (o.pos !== undefined) this.em.setPos(o.pos);
+  };
+  Fire.prototype.tick = function (dt) {
+    this.em.place(dt, 1);
+    var a = this.amt;
+    sp(this.out.gain, 0.95 * a, 0.08);
+    sp(this.lo.frequency, 240 + 420 * a + 90 * Math.random(), 0.06);
+    this.pop -= dt;
+    if (this.pop <= 0 && a > 0.01) { // a crackle: a few milliseconds of hiss, at random
+      this.pop = (0.03 + Math.random() * 0.2) / (0.35 + a);
+      var t = ctx.currentTime, g = this.cg.gain, pk = (0.2 + Math.random() * 0.8) * a;
+      g.cancelScheduledValues(t); g.setValueAtTime(pk, t); g.linearRampToValueAtTime(0, t + 0.01 + Math.random() * 0.035);
+    }
+  };
+  Fire.prototype.stop = Engine.prototype.stop;
+  HS.fire = function () {
+    if (!ok) return dummyLoop();
+    try { return wrap(new Fire()); } catch (e) { return dummyLoop(); }
+  };
+
   // ------------------------------------------------------------------ city ambience
   var AMBK = ['city', 'night', 'rain', 'wind', 'water', 'crowd', 'birds', 'height'];
   var AMB = {

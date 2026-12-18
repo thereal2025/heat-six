@@ -75,9 +75,14 @@ function hitOfficer(o,dmg,dx,dz){
 }
 // On foot after you: straight at you when there's a clear line, otherwise through the door of the store you (or they) are in.
 function footShop(x,z){ for(const S of SHOPS) if(S.walls&&Math.abs(S.x-x)<13&&Math.abs(S.z-z)<13&&inShop(S,x,z)) return S; return null; }
-function footGoal(o,t,clear){ if(clear||P.zone) return t;
+// A store with a counter right across it (S.via: the gap in it, in store coordinates): from one side to the other, go through the gap
+function footVia(S,a,bv){ const vu=S.via[0], vv=S.via[1], sa=a[1]>vv; if(sa===(bv>vv)) return null;
+  const w=Math.abs(a[0]-vu)>.35?toW(S,vu,sa?vv+.9:vv-.9):toW(S,vu,sa?vv-.9:vv+.9); return {x:w[0],z:w[1],wp:1}; }
+function footGoal(o,t,clear){ if(P.zone) return t;
   o.gsT=(o.gsT||0)-1; if(o.gsT<=0){ o.gsT=12; o.gsA=footShop(o.x,o.z); o.gsB=footShop(t.x,t.z); } // (looked up a few times a second, not every frame)
-  const A=o.gsA, B=o.gsB; if(A===B) return t;
+  const A=o.gsA, B=o.gsB;
+  if(A&&A.via){ const q=footVia(A,toL(A,o.x,o.z),A===B?toL(A,t.x,t.z)[1]:0); if(q) return q; } // behind the counter: round it, even when they can see you over it
+  if(clear||A===B) return t;
   const S=A||B, v=toL(S,o.x,o.z), p=q=>{ const w=toW(S,0,q); return {x:w[0],z:w[1],wp:1}; };
   if(A) return Math.abs(v[0])<.8||v[1]<.2?p(-2):p(1.1);    // inside: line up with the door, then walk out
   return Math.abs(v[0])<.8&&v[1]>-2.6?p(1.8):p(-1.6); }     // outside: to the front of the door, then in
@@ -105,6 +110,7 @@ function hitPlayerCar(v,sx,sz,dmg){
 function updateOfficers(dt){
   const pp=playerPos(), inCar=P.mode==='car', psp=inCar?hyp(P.car.vx,P.car.vz):0;
   for(const o of officers){ if(!o.active) continue;
+    if(!isFinite(o.x)||!isFinite(o.z)||!isFinite(o.y)){ if(!(o.guard&&o.post&&gBack(o,true))){ retireOfficer(o); continue; } } // a broken position: nobody could ever find them
     const dx=pp.x-o.x, dz=pp.z-o.z, d=hyp(dx,dz);
     if(d>220&&!o.guard){ retireOfficer(o); continue; }
     if(o.state==='fly'){ o.vy-=22*dt; o.x+=o.vx*dt; o.z+=o.vz*dt; o.y+=o.vy*dt; o.g.rotation.x-=dt*6; resolve(o,.4);
@@ -119,6 +125,11 @@ function updateOfficers(dt){
       else if(o.state==='return') o.state='chase';
       let mvx=0,mvz=0,spd=0,face=Math.atan2(dx,dz),shooting=false;
       if(o.state==='guard') face=o.h; // standing their post (heist guards): they turn when they spot you
+      if(o.guard&&o.post&&(o.state==='chase'||o.state==='home')){ // guards keep to their patch: run off and they go back to their post
+        const far=hyp(pp.x-o.post.x,pp.z-o.post.z)>(o.leash||75); if(far&&o.state==='chase') o.state='home'; else if(!far&&o.state==='home') o.state='chase'; }
+      if(o.state==='home'){ const ph=hyp(o.post.x-o.x,o.post.z-o.z);
+        if(ph<.8){ o.state='guard'; o.h=o.post.h||0; face=o.h; }
+        else { const g=footGoal(o,o.post,false), tx=g.x-o.x, tz=g.z-o.z, td=hyp(tx,tz)||1; mvx=tx/td; mvz=tz/td; spd=Math.min(2.6,ph*3); face=Math.atan2(tx,tz); } }
       if(o.state==='return'){
         if(carOK){ const c=o.car, lx=Math.cos(c.h), lz=-Math.sin(c.h), tx=c.pos.x+lx*(c.s.w/2+.7)-o.x, tz=c.pos.z+lz*(c.s.w/2+.7)-o.z, ed=hyp(tx,tz);
           if(ed<1.6||hyp(c.pos.x-o.x,c.pos.z-o.z)<c.r+.7){ boardCar(o); continue; }
@@ -147,11 +158,19 @@ function updateOfficers(dt){
       if(shooting){ o.AR.rotation.x=-Math.PI/2; o.AL.rotation.x=-1.1; }
       if(o.lungeT>0){ o.lungeT-=dt; o.AR.rotation.x=o.AL.rotation.x=-1.5; } // the grab
       o.g.rotation.set(o.flinch>0?-.25:o.lungeT>0?.3:0,o.h,0);
+      if(o.guard&&o.post){ // stuck somewhere they can't get out of (and you can't get to): back to their post, while you're not looking
+        const k=o.gk||(o.gk={x:o.x,z:o.z,t:0,s:0}); k.t+=dt;
+        if(k.t>=2){ const mv=hyp(o.x-k.x,o.z-k.z), busy=o.state==='chase'||o.state==='home', seen=o.state==='chase'&&(d<14||los(o.x,o.z,pp.x,pp.z));
+          k.x=o.x; k.z=o.z; k.t=0; k.s=busy&&mv<.8&&!seen?k.s+2:0; if(k.s>=16&&gBack(o)) k.s=0; } }
     }
     o.g.position.set(o.x,o.y,o.z);
     if(o.state==='down'||o.state==='getup') o.g.rotation.set(-Math.PI/2,o.h,0);
   }
 }
+// a guard back at their post. Not where you'd see them pop up, unless they had no real position at all
+function gBack(o,force){ const p=o.post, e=camera.matrixWorld.elements, cx=e[12], cz=e[14], dx=p.x-cx, dz=p.z-cz, dd=hyp(dx,dz)||1, fx=-e[8], fz=-e[10], fl=hyp(fx,fz)||1;
+  if(!force&&dd<70&&(dx*fx+dz*fz)/(dd*fl)>.3&&los(p.x,p.z,cx,cz)) return false;
+  o.x=p.x; o.z=p.z; o.y=0; o.vx=o.vy=o.vz=0; o.h=p.h||0; o.state='guard'; o.flinch=0; if(o.gk){ o.gk.x=p.x; o.gk.z=p.z; o.gk.s=0; } o.g.position.set(o.x,0,o.z); return true; }
 
 // ================= cash pickups =================
 const pickups=[], cashGeo=new THREE.BoxGeometry(1.1,.14,.6), cashMat=new THREE.MeshLambertMaterial({color:0x5fd35a,emissive:0x1c5a1a});
