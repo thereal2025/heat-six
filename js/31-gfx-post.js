@@ -142,7 +142,7 @@ function shwFrame(){ const on=GQ.shw&&GQ.light>0; for(const L of [sun,sun2]){ co
 // cars and people out of view are skipped whole for the main picture: three.js would otherwise test every one of their parts, every frame.
 // Their shadows still count: one that falls into view keeps its car or person. Reflections and the game itself see everything as always.
 const VCU={F:new THREE.Frustum(),M:new THREE.Matrix4(),S:new THREE.Sphere(),D:new THREE.Vector3(),H:[]};
-function vcHide(){ const F=VCU.F, S=VCU.S, H=VCU.H, D=VCU.D.copy(sun.position).sub(sun.target.position); H.length=0; if(sun2.visible&&sun2.shadow.needsUpdate) return; // (the far shadow picture is only redrawn now and then: let it see everything) F.setFromProjectionMatrix(VCU.M.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+function vcHide(){ const F=VCU.F, S=VCU.S, H=VCU.H, D=VCU.D.copy(sun.position).sub(sun.target.position); H.length=0; if(sun2.visible&&sun2.shadow.needsUpdate) return; /* the far shadow picture is only redrawn now and then: let it see everything */ F.setFromProjectionMatrix(VCU.M.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   const L=D.length()||1, sh=sun.castShadow&&L>1, dy=Math.max(.2,D.y/L), kx=-D.x/L/dy, kz=-D.z/L/dy; // where a shadow lands, per metre of height
   const out=(g,x,y,z,r,h)=>{ const s=sh?h:0; S.center.set(x+kx*s*.5,y+h*.5,z+kz*s*.5); S.radius=r+h*.5+Math.hypot(kx,kz)*s*.5+2; if(F.intersectsSphere(S)) return; g.visible=false; H.push(g); };
   for(const v of vehicles){ const g=v.mesh; if(!g||!g.visible||g.parent!==scene||v.isPlayer) continue; const s=v.s, r=Math.max(s.L||5,s.span||s.w||2)*.5+1; out(g,g.position.x,g.position.y,g.position.z,r,s.air?12:4.5); }

@@ -132,7 +132,7 @@ const PXM={rw:new THREE.MeshLambertMaterial({map:PXX.rw,polygonOffset:true,polyg
   mk:new THREE.MeshLambertMaterial({map:PXX.mk,alphaTest:.45,polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),fn:new THREE.MeshLambertMaterial({map:PXX.fn,alphaTest:.35,side:THREE.DoubleSide}),
   sg:new THREE.MeshBasicMaterial({map:PXS.tex}),gl:new THREE.MeshPhongMaterial({color:'#5d7886',transparent:true,opacity:.46,shininess:120,specular:0xcfe4ef,side:THREE.DoubleSide,depthWrite:false}),lt:new THREE.MeshBasicMaterial({color:'#ffffff'})};
 PXM.pool=HWY.pool.clone(); PXM.pool.polygonOffset=true; PXM.pool.polygonOffsetFactor=-10; PXM.pool.polygonOffsetUnits=-10; // light on the ground: its own, drawn over the painted apron
-for(const k of ['rw','tw','gr','as','mk','tj']) PXM[k].userData.surf='ground'; // (not the apron: out here the ground shader takes light concrete for road paint) PXM.sg.userData.glow=1.1; PXM.lt.userData.glow=2.4;
+for(const k of ['rw','tw','gr','as','mk','tj']) PXM[k].userData.surf='ground'; /* not the apron: out here the ground shader takes light concrete for road paint */ PXM.sg.userData.glow=1.1; PXM.lt.userData.glow=2.4;
 
 // ================= the builders =================
 const PXB=new Map(), PXC=new THREE.Color();

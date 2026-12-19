@@ -345,7 +345,7 @@ function applySave(S){
   STORY.ids=STORY.bs&&S.story.ids&&typeof S.story.ids==='object'?Object.assign({},S.story.ids):{}; STORY.f=STORY.bs&&S.story.f&&typeof S.story.f==='object'?Object.assign({},S.story.f):{}; // (saves from before the long story simply carry on into it)
   stPerks();
   if(STORY.bs){ M.phase=4; BAG.where='locker'; }
-  P.cash=Math.max(0,+S.cash||0); if(typeof HUDQ!=="undefined") HUDQ.cash=null; // (a loaded save: no "+$" for the difference) P.hp=clamp(+S.hp||100,1,100); P.armor=clamp(+S.armor||0,0,100);
+  P.cash=Math.max(0,+S.cash||0); if(typeof HUDQ!=="undefined") HUDQ.cash=null; /* a loaded save: no "+$" for the difference */ P.hp=clamp(+S.hp||100,1,100); P.armor=clamp(+S.armor||0,0,100);
   P.owned=Object.assign({fists:true},S.owned||{}); P.ammo=Object.assign(JSON.parse(JSON.stringify(P0.ammo)),S.ammo||{});
   setWeapon(P.owned[S.weapon]?S.weapon:'fists');
   if(S.clock&&isFinite(S.clock.h)) CLOCK.h=S.clock.h;
