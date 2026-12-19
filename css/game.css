@@ -689,7 +689,18 @@ body.padmode .mn .play.cmlink.sel::after{min-width:18px;margin-left:7px;font-siz
 /* leaderboard section labels in the tab row, and the dashboard's Give list */
 .stabs .cmtg{align-self:flex-end;padding:0 6px 13px 0;font:800 11px/1 Archivo,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:rgba(246,239,226,.5);white-space:nowrap}
 #cmB.cmmany{flex-wrap:wrap;column-gap:18px;row-gap:6px;border-bottom:0}#cmB.cmmany .cmgrp{display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid rgba(255,255,255,.14)}#cmB.cmmany button{padding:9px 10px 10px;font-size:17.5px}
-.cmgsub{margin:-2px 0 4px;font-size:13.5px;opacity:.7}.cmgift td{font-size:15px}.cmgift tr.sel .cmacts button{background:var(--gold);color:#17181d}.cmgift tr .cmacts button.arm{background:var(--red);color:#fff}
+.cmgsub{margin:-2px 0 4px;font-size:13.5px;opacity:.7;max-width:110ch}
+/* the dashboard's detail: losses by how sure we are, money up and down, wide tables that scroll sideways, side-by-side tables */
+.cmtab tr.sev-red td{background:rgba(255,77,77,.1)}.cmtab tr.sev-red td:first-child{box-shadow:inset 4px 0 0 #ff5a5a}
+.cmtab tr.sev-orange td{background:rgba(255,150,50,.09)}.cmtab tr.sev-orange td:first-child{box-shadow:inset 4px 0 0 #ff9a3d}
+.cmtab tr.sev-yellow td{background:rgba(255,214,102,.06)}.cmtab tr.sev-yellow td:first-child{box-shadow:inset 4px 0 0 #ffd666}
+.cmtab tr.sev-gray td{opacity:.72}
+.cmtab tr.sel.sev-red td,.cmtab tr.sel.sev-orange td,.cmtab tr.sel.sev-yellow td{background:rgba(246,239,226,.16)}
+.cmloss td{white-space:normal;vertical-align:top}.cmloss td:first-child,.cmloss td:last-child{white-space:nowrap}.cmtab td small{display:block;margin-top:3px;font-size:12.5px;font-weight:600;opacity:.66;max-width:80ch}
+.cmup{color:#6ee7a0}.cmdn{color:#ff7a7a}
+.cmwide{overflow-x:auto}.cmrec td{font-size:12.5px;padding:5px 8px}
+.cmcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:4px 18px}
+#cmL h3{margin:16px 0 4px}.cmgift td{font-size:15px}.cmgift tr.sel .cmacts button{background:var(--gold);color:#17181d}.cmgift tr .cmacts button.arm{background:var(--red);color:#fff}
 .cmlive{display:inline-block;width:8px;height:8px;margin-left:4px;border-radius:50%;background:var(--cash);vertical-align:1px;box-shadow:0 0 8px var(--cash)}
 /* the dashboard: headline numbers and charts */
 .cmtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
