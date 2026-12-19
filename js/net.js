@@ -49,7 +49,7 @@
     if(!p) throw {type:'server-error'};
     Object.assign(N,{on:true,host:true,me:HOST,code,peer:p,hc:null,nextId:2}); N.conns.clear(); N.roster.clear(); N.last.clear();
     N.roster.set(HOST,{id:HOST,name:clean(name),col:0});
-    p.on('connection',accept); p.on('error',e=>{ if(e&&e.type==='peer-unavailable') return; console.warn('HSNet',e&&e.type); }); keepUp(p); heartbeat();
+    p.on('connection',accept); p.on('call',c=>emit({type:'call',call:c})); p.on('error',e=>{ if(e&&e.type==='peer-unavailable') return; console.warn('HSNet',e&&e.type); }); keepUp(p); heartbeat();
     return code;
   }
   function accept(c){
@@ -76,6 +76,7 @@
     if(N.on) leave(true);
     code=String(code||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     const Peer=await load(), p=await open(Peer,null);
+    p.on('call',c=>{ if(N.peer===p) emit({type:'call',call:c}); else try{ c.close(); }catch(e){} }); // voice chat (52-online-social.js) answers these
     return new Promise((res,rej)=>{
       let done=false; const to=setTimeout(()=>fail({type:'timeout'}),20000);
       function fail(e){ if(done) return; done=true; clearTimeout(to); try{ p.destroy(); }catch(_){} rej(e); }
@@ -111,8 +112,9 @@
   addEventListener('pagehide',()=>{ if(N.on) leave(true); });
 
   // on: connected · host: we're the host · me: our player id (the host is 1) · roster: id -> {id, name, col}
-  // listen(f) gets {type:'msg', m} · {type:'join', p} · {type:'leave', id, p} · {type:'end', why}
-  window.HSNet={ get on(){ return N.on; }, get host(){ return N.host; }, get me(){ return N.me; }, get code(){ return N.code; },
+  // listen(f) gets {type:'msg', m} · {type:'join', p} · {type:'leave', id, p} · {type:'end', why} · {type:'call', call} (a PeerJS media call)
+  // peer: our PeerJS Peer while connected (voice chat calls the other players with it; its id is how they're reached)
+  window.HSNet={ get on(){ return N.on; }, get host(){ return N.host; }, get me(){ return N.me; }, get code(){ return N.code; }, get peer(){ return N.on?N.peer:null; },
     roster:N.roster, hostGame:host, join, leave:()=>leave(false), send, to, toHost, why, HOST, MAX,
     preload(){ load().catch(()=>{}); }, listen(f){ N.handlers.push(f); } };
 })();
