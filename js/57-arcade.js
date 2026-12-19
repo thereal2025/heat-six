@@ -257,7 +257,7 @@ function arcAmbient(dt){ ARCX.amb-=dt; if(ARCX.amb>0) return; ARCX.amb=.3+Math.r
 const ARCM={on:false,fly:null,S:null,c:null,G:null,g:null,demo:null,mode:'',pg:0,pt:0,acc:0,cred:0,hold:0,sel:0,run:false,nm:[],cur:0,nT:0,hl:-1,hlB:'',tab:'dev',ol:{},rp:0,out:[],hp0:100,t:0,fr:0,ret:'',msgT:0};
 const ARCKEY={}, ARCKD={}, ARCIN={v:{},p:{},e:{},n:0};
 function arcPoll(){ const k=ARCKEY, d=ARCKD, gp=getPad(), B=i=>!!(gp&&gp.buttons[i]&&gp.buttons[i].pressed), ax=gp&&Math.abs(gp.axes[0]||0)>.35?gp.axes[0]:0, ay=gp&&Math.abs(gp.axes[1]||0)>.35?gp.axes[1]:0;
-  if(gp&&(gp.buttons.some(b=>b&&b.pressed)||ax||ay)) setInput('pad');
+  if(gp&&(gp.buttons.some(b=>b&&b.pressed)||ax||ay)){ setInput('pad'); if(typeof cmPoke==='function') cmPoke(); } // cmPoke: playing a machine on a controller isn't AFK (js/50-community.js)
   const K=c=>!!(k[c]||d[c]), nm=ARCM.mode==='name', v=ARCIN.v, p=ARCIN.p;
   for(const q in v) p[q]=v[q];
   v.u=K('ArrowUp')||!nm&&K('KeyW')||B(12)||ay<-.5; v.d=K('ArrowDown')||!nm&&K('KeyS')||B(13)||ay>.5; v.l=K('ArrowLeft')||!nm&&K('KeyA')||B(14)||ax<-.5; v.r=K('ArrowRight')||!nm&&K('KeyD')||B(15)||ax>.5;
