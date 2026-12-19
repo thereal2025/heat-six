@@ -526,3 +526,96 @@ body.padmode.nsw .mn .play.sel::after{background:#3a3d44}
 #wkbar.rest .wt i,#wkbar.rest .wt u{opacity:.25}#wkbar.busy .wt i{opacity:.55}
 #wkbar .wm{height:0;overflow:hidden;text-align:center;color:var(--gold);font-weight:700;transition:height .2s,margin .2s}#wkbar .wm.on{height:16px;margin-top:6px}
 #wkbar .wf{margin-top:7px;color:var(--dim);font-weight:500;font-size:11.5px;text-align:center}#wkbar .wf kbd{margin:0 2px}
+/* ===== Updates and the Christmas menus (js/51-updates.js) ===== */
+/* one update as a card: the date in gold, the title, a line about it, then New / Fixed / Better lists with coloured dots */
+.upda{padding:15px 0 17px;border-top:1px solid rgba(255,255,255,.1)}
+.upda:first-child{border-top:0;padding-top:8px}
+.updd{display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;font:800 11.5px/1.3 Archivo,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.updago{color:var(--dim);letter-spacing:.06em}
+.updnew{display:inline-block;padding:1px 7px;border-radius:99px;background:var(--red);color:#fff;font:800 10px/1.5 Archivo,sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;vertical-align:2px;box-shadow:0 0 0 2px rgba(215,38,46,.22)}
+.upda h2{margin:5px 0 0;font:27px/1.05 Anton,Impact,sans-serif;letter-spacing:.01em;text-wrap:balance}
+.upda .upds{margin:6px 0 0;font:600 14.5px/1.45 Archivo,sans-serif;color:rgba(246,239,226,.84);opacity:1}
+.upda h3{display:flex;align-items:center;gap:7px;margin:13px 0 3px;font:800 11px/1.2 Archivo,sans-serif;letter-spacing:.13em;text-transform:uppercase}
+.upda h3::before{content:"";width:8px;height:8px;border-radius:2px;background:currentColor}
+.upda h3 small{font:700 11px/1 Archivo,sans-serif;letter-spacing:0;color:inherit;opacity:.55}
+.upda h3.un{color:var(--gold)}.upda h3.uf{color:var(--cash)}.upda h3.ub{color:#7fc0ff}
+.upda ul{margin:0;padding:0;list-style:none}
+.upda li{position:relative;padding:3px 0 3px 16px;font:500 14px/1.45 Archivo,sans-serif;color:rgba(246,239,226,.93)}
+.upda li::before{content:"";position:absolute;left:3px;top:.78em;width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.upda ul.uf li::before{background:var(--cash)}.upda ul.ub li::before{background:#7fc0ff}
+.updend{margin:18px 0 0;font:700 12.5px/1.4 Archivo,sans-serif;letter-spacing:.04em;color:var(--dim);text-align:center}
+/* the panel on the title screen: the pause screen's info card made tall, beside the menu */
+.pinfo.updp{display:flex;flex-direction:column;flex:0 1 auto;align-self:center;width:min(480px,34vw);min-width:300px;height:min(820px,calc(100vh - 2*(clamp(12px,3vh,44px) + var(--sy))));margin:0 0 0 auto;padding:16px 0 0;position:sticky;top:calc(clamp(12px,3vh,44px) + var(--sy));bottom:calc(clamp(12px,3vh,44px) + var(--sy));transition:box-shadow .15s}
+.pinfo.updp[hidden]{display:none}
+.updp.foc{box-shadow:inset 0 0 0 2px rgba(255,194,61,.75),0 0 0 4px rgba(255,194,61,.12)}
+.updph{flex:none;padding:0 20px 11px;border-bottom:1px solid rgba(255,255,255,.14)}
+.pinfo .updph h2{font-size:34px}
+.updpl{flex:1;min-height:0;position:relative;overflow-y:auto;overscroll-behavior:contain;padding:2px 20px 16px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+.updp .upda h2{font-size:23px}.updp .upda .upds{font-size:13.5px}.updp .upda li{font-size:13.5px}
+.updpf{flex:none;display:flex;align-items:center;gap:12px;padding:12px 16px 14px 16px;border-top:1px solid rgba(255,255,255,.14)}
+.mn .updpf .play{flex:none;min-height:44px;padding:8px 18px;font-size:20px}
+.updk{margin:0;font:600 12px/1.55 Archivo,sans-serif;opacity:.72}
+.updk kbd{margin:0 1px}
+.updp:not(.foc) .updk .u1,.updp.foc .updk .u0{display:none!important}
+.mn .play .updnew,.play .updnew{float:right;margin:5px 0 0 10px;font-size:10px;line-height:1.5}
+@media (max-width:980px){.pinfo.updp{display:none}}
+@media (max-height:640px){.pinfo .updph h2{font-size:28px}.updph{padding-bottom:8px}.updpf{padding:9px 14px 10px}.mn .updpf .play{min-height:38px;font-size:18px}}
+/* the Updates screen: the list of updates down the side, every one in full beside it */
+#updm{padding:0!important;align-items:stretch!important;overflow:hidden;background:linear-gradient(90deg,rgba(16,17,21,.97) 0,rgba(16,17,21,.95) min(1080px,88%),rgba(16,17,21,.6) 100%)!important}
+.updw{width:min(1120px,100%);height:100%;display:flex;flex-direction:column;padding:calc(clamp(14px,3.4vh,34px) + var(--sy)) calc(clamp(16px,3vw,40px) + var(--sx)) calc(clamp(12px,2.4vh,24px) + var(--sy)) calc(clamp(16px,3.4vw,48px) + var(--sx))}
+.updtop{flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+#updm .title{font-size:clamp(40px,7.4vh,66px);text-shadow:4px 4px 0 var(--red)}
+#updm .play.alt{margin:0 0 4px;min-height:42px;padding:8px 20px;font-size:20px}
+.updw>.who{flex:none;margin:8px 0 0}
+.updb{flex:1;min-height:0;display:flex;gap:24px;margin-top:14px;padding-top:12px;border-top:2px solid rgba(255,255,255,.14)}
+.updn{flex:none;width:252px;display:flex;flex-direction:column;gap:5px;overflow-y:auto;overscroll-behavior:contain;padding:0 6px 8px 0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+#updN .dv{flex:none;min-height:0;padding:7px 11px 7px 12px;gap:10px;font:700 14.5px/1.2 Archivo,sans-serif}
+#updN .dv small{margin-top:2px;font-size:11.5px;letter-spacing:.04em}
+#updN .dv .updnew{flex:none}
+.updl{flex:1;min-width:0;max-width:780px;position:relative;overflow-y:auto;overscroll-behavior:contain;padding:0 16px 46vh 2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+.updl .upda{padding:18px 0 22px}.updl .upda:first-child{padding-top:4px}
+.updl .upda h2{font-size:36px}.updl .upda .upds{font-size:15.5px}.updl .upda li{font-size:15.5px;padding:4px 0 4px 17px}.updl .upda h3{margin-top:16px;font-size:11.5px}
+.updl .updend{margin-top:26px;text-align:left}
+.updkeys{flex:none;margin:10px 0 0;padding-top:10px;border-top:2px solid rgba(255,255,255,.14);font:600 13px/1.6 Archivo,sans-serif;opacity:.78}
+.updkeys kbd{margin:0 1px}
+.updon .hud{opacity:0}.updon #sub,.updon #cine,.updon #stcard{visibility:hidden}.updon #hsp-card{opacity:0!important;transition:none}
+@media (max-width:900px){.updn{display:none}.updl{max-width:none}.updb{gap:0}}
+@media (max-width:700px){#updm{background:rgba(16,17,21,.95)!important}.updl .upda h2{font-size:28px}.updl .upda li,.updl .upda .upds{font-size:14.5px}.updkeys{display:none}}
+@media (max-height:560px){.updw>.who{display:none}.updb{margin-top:8px;padding-top:8px}}
+
+/* ---- Christmas: snow behind the menu, lights along the top, snow on the panels, a hat on the title (only with body.xmas) ---- */
+.xmsnow,.xmlights,.xmline{display:none}
+body.xmas .xmsnow{display:block;position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+:where(body.xmas .xmhost)>:where(:not(.xmsnow):not(.xmlights)){position:relative;z-index:1}
+body.xmas .xmlights{display:block;position:fixed;left:0;right:0;top:var(--sy);height:48px;pointer-events:none;z-index:0}
+.xmlights svg{position:absolute;left:0;top:0;overflow:visible}
+.xmlights path{fill:none;stroke:#0f2016;stroke-width:2.4;stroke-linecap:round}
+.xmlights path.hi{stroke:rgba(140,190,150,.22);stroke-width:.8;transform:translateY(-.6px)}
+.xmlights i{position:absolute;width:9px;height:14px;margin-left:-4.5px;border-radius:46% 46% 50% 50%/36% 36% 64% 64%;transform:rotate(var(--r,0deg));transform-origin:50% -3px;
+  background:radial-gradient(circle at 38% 62%,rgba(255,255,255,.95) 0 9%,var(--c) 42%,var(--d) 100%);box-shadow:0 0 6px 1px var(--g);animation:xmTw var(--du,2.6s) ease-in-out infinite}
+.xmlights i::before{content:"";position:absolute;left:1.5px;top:-4px;width:6px;height:5px;border-radius:1.5px 1.5px 1px 1px;background:#26332a;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.xmlights i::after{content:"";position:absolute;left:50%;top:62%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:radial-gradient(circle,var(--g) 0,transparent 66%);animation:xmGl var(--du,2.6s) ease-in-out infinite;animation-delay:inherit}
+.xmlights .xmr{--c:#ff5148;--d:#a8111a;--g:rgba(255,72,64,.5)}
+.xmlights .xmg{--c:#4fe08a;--d:#11703a;--g:rgba(70,224,130,.42)}
+.xmlights .xmy{--c:#ffd45e;--d:#c27f06;--g:rgba(255,196,64,.5)}
+.xmlights .xmb{--c:#64b8ff;--d:#1b5cb5;--g:rgba(96,178,255,.48)}
+.xmlights .xmw{--c:#fff4d8;--d:#cfa865;--g:rgba(255,236,190,.42)}
+@keyframes xmTw{0%,100%{opacity:1}50%{opacity:.58}}
+@keyframes xmGl{0%,100%{opacity:1}50%{opacity:.12}}
+/* snow settled on the panels and the big button */
+body.xmas .xmhost .play.main{position:relative}
+body.xmas .xmhost .pinfo::before,body.xmas .xmhost .play.main::before{content:"";position:absolute;left:-3px;right:-3px;top:-9px;height:15px;pointer-events:none;z-index:2;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3));
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 22' preserveAspectRatio='none'><defs><linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='%23ffffff'/><stop offset='.7' stop-color='%23eef3fb'/><stop offset='1' stop-color='%23cfdbea'/></linearGradient></defs><path fill='url(%23s)' d='M0 16C5 9 13 6 21 9C29 3 41 2 49 7C58 1 71 2 79 7C89 2 103 3 111 8C121 2 135 3 143 8C152 3 165 4 173 8C183 3 194 7 200 14L200 18C197 21 191 22 186 19C181 22 174 22 169 18L46 18C41 22 34 22 29 18C22 21 14 21 9 18C6 20 2 20 0 18Z'/></svg>") 0 0/100% 100% no-repeat}
+body.xmas .xmhost .play.main::before{top:-7px;height:12px;left:-2px;right:-2px}
+/* the Santa hat on the title, and holly at the end of it */
+body.xmas #start .title,body.xmas #pause .title{position:relative}
+body.xmas #start .title::before,body.xmas #pause .title::before{content:"";position:absolute;left:-.15em;top:-.19em;width:.56em;height:.47em;transform:rotate(-17deg);pointer-events:none;filter:drop-shadow(.025em .035em 0 rgba(0,0,0,.4));
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 84'><path fill='%23d7262e' d='M12 64C14 36 33 12 59 10C77 9 91 18 95 35C90 30 83 30 79 36C81 45 84 55 86 64Z'/><path fill='%23a3151c' d='M59 10C77 9 91 18 95 35C90 30 83 30 79 36C76 25 70 16 59 10Z'/><path fill='%23ff5a5f' opacity='.35' d='M20 60C22 40 33 22 50 15C38 26 31 42 30 60Z'/><rect x='4' y='57' width='88' height='20' rx='10' fill='%23f6efe2'/><rect x='4' y='70' width='88' height='7' rx='3.5' fill='%23d9cfbe'/><circle cx='94' cy='40' r='9' fill='%23f6efe2'/><circle cx='96' cy='43' r='5' fill='%23d9cfbe' opacity='.7'/></svg>") center/contain no-repeat}
+body.xmas #start .title::after,body.xmas #pause .title::after{content:"";display:inline-block;width:.36em;height:.27em;margin-left:.06em;vertical-align:.52em;
+  background:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 44'><path fill='%232f8f4e' stroke='%23164d2a' stroke-width='1.4' stroke-linejoin='round' d='M30 26C24 18 14 13 3 14C7 17 5 21 9 23C5 25 8 28 5 32C16 33 25 31 30 26Z'/><path fill='%23257a41' stroke='%23164d2a' stroke-width='1.4' stroke-linejoin='round' d='M30 26C36 18 46 13 57 14C53 17 55 21 51 23C55 25 52 28 55 32C44 33 35 31 30 26Z'/><path fill='none' stroke='%23164d2a' stroke-width='1.2' d='M29 25C20 21 12 18 6 17M31 25C40 21 48 18 54 17'/><circle cx='25' cy='29' r='5.5' fill='%23e02a31'/><circle cx='35' cy='29' r='5.5' fill='%23c81f27'/><circle cx='30' cy='35' r='5.5' fill='%23e8343a'/><circle cx='23.5' cy='27.5' r='1.6' fill='%23ffc9c9'/><circle cx='28.5' cy='33.5' r='1.6' fill='%23ffc9c9'/></svg>") center/contain no-repeat}
+/* "Happy holidays from the 6ix" under the tag line */
+body.xmas .xmline{display:inline-flex;align-items:center;gap:9px;margin:12px 0 0;padding:5px 13px 5px 11px;border-radius:99px;background:var(--red);color:#fff;font:800 12px/1.3 Archivo,sans-serif;letter-spacing:.13em;text-transform:uppercase;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),0 4px 14px rgba(0,0,0,.25)}
+.xmline svg{width:13px;height:13px;flex:none;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media (max-height:640px){body.xmas .xmline{margin-top:8px;padding:4px 11px 4px 9px;font-size:11px}}
+body.xmas .updw{padding-top:calc(clamp(14px,3.4vh,34px) + var(--sy) + 18px)}
+@media (prefers-reduced-motion:reduce){body.xmas .xmsnow{display:none}.xmlights i,.xmlights i::after{animation:none}}
