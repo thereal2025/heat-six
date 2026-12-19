@@ -96,7 +96,7 @@ PHONE_API.emails=function(){ return fzMailAll().filter(e=>!e.del).slice(0,40).ma
 PHONE_API.emailRead=function(id){ fzMailRead(String(id)); };
 
 // ================= Coldmail: the webmail =================
-const CMQ={f:'i',sel:null};
+const CMLQ={f:'i',sel:null};
 const CMLOGO='<svg viewBox="0 0 40 40" class="cm-mark"><rect width="40" height="40" rx="10" fill="#1aa3d9"/><path d="M8 13h24v15H8z" fill="#fff"/><path d="M8.5 13.5L20 22l11.5-8.5" fill="none" stroke="#1aa3d9" stroke-width="2.6" stroke-linejoin="round"/><path d="M30 5v8M26.5 7l7 4M33.5 7l-7 4" stroke="#bfeaff" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const fzWho=f=>String(f).replace(/\s*<.*$/,''), fzAddr=f=>{ const m=String(f).match(/<([^>]+)>/); return m?m[1]:''; };
 const fzAv=(f,s)=>{ const n=fzWho(f), h=fzHash(n)%360, i=n.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?'; return `<i class="cm-av" style="background:hsl(${h},55%,${s?46:42}%)">${fzE(i)}</i>`; };
