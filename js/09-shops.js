@@ -35,7 +35,8 @@ const KINDS={
   pharm:{wall:'#f2f4f5',trim:'#1f9a6b',sign:['#1f9a6b','#ffffff'],floor:'#dfe3e4',lin:'#f4f6f7',rob:[400,900],shirt:'#f4f6f7',label:'Pharmacy'},
   liquor:{wall:'#2b2420',trim:'#b5892f',sign:['#1d1a17','#e6c068'],floor:'#8a7a66',lin:'#e9e1d2',rob:[600,1300],shirt:'#3a2f28',label:'Beer, wine & spirits'},
   bakery:{wall:'#f3e9d8',trim:'#b5542f',sign:['#f3e9d8','#8a3a1f'],floor:'#c9a27a',lin:'#f7efe2',rob:[250,600],shirt:'#f3e9d8',label:'Bakery'},
-  hotel:{wall:'#1e2a3a',trim:'#c9a227',sign:['#141b26','#e6c068'],floor:'#e8e2d6',lin:'#f4efe6',rob:null,shirt:'#1e2a3a',label:'Hotel'}
+  hotel:{wall:'#1e2a3a',trim:'#c9a227',sign:['#141b26','#e6c068'],floor:'#e8e2d6',lin:'#f4efe6',rob:null,shirt:'#1e2a3a',label:'Hotel'},
+  arcade:{wall:'#1d1a2b',trim:'#ff3fa4',sign:['#120f1f','#ff5fbf'],floor:'#221c38',lin:'#26203a',rob:[300,700],shirt:'#2b1f4a',label:'Arcade',verb:'get snacks and see the high scores'} // js/57-arcade.js
 };
 // every gym has the same floor plan. u: across the room, v: from the front window to the back wall, f: which way you face using it
 const GYMEQ=[{k:'tread',u:3.2,v:2.3,f:'f'},{k:'tread',u:5.2,v:2.3,f:'f'},{k:'tread',u:7.2,v:2.3,f:'f'},{k:'bike',u:-3.6,v:6.2,f:'f'},{k:'bike',u:-3.6,v:8.0,f:'f'},
@@ -337,7 +338,7 @@ const ICONS={conv:['#3fae5a','24'],coffee:['#8d5a3b','C'],burger:['#e8b23a','F']
   dumpling:['#e85d75','R'],souvlaki:['#e85d75','R'],trattoria:['#e85d75','R'],bar:['#c27b2c','B'],club:['#c56bff','♪'],gun:['#e0453a','G'],garage:['#3b82f6','P'],
   laundry:['#18a999','L'],carwash:['#18a999','W'],print:['#18a999','P'],bank:['#1f4e8c','$'],jewel:['#c9a227','◆'],boxoff:['#1f4e8c','T'],home:['#2ec4b6','⌂'],hgar:['#2ec4b6','G'],
   cloth:['#ff7ab6','S'],shoes:['#ff7ab6','K'],tattoo:['#ff7ab6','I'],barber:['#ff7ab6','H'],gym:['#4cd3a5','D'],
-  pharm:['#1f9a6b','+'],liquor:['#b5892f','B'],bakery:['#e8b23a','C'],hotel:['#1f4e8c','H']};
+  pharm:['#1f9a6b','+'],liquor:['#b5892f','B'],bakery:['#e8b23a','C'],hotel:['#1f4e8c','H'],arcade:['#e83e9c','A']};
 // ---- map icons: a white line drawing on a coloured dot (the minimap, the big map, the legend) ----
 const GLYS={
   plus:'M12 5v14 M5 12h14 M8.5 3.5h7a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z',
