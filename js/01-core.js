@@ -247,6 +247,14 @@ const SHOPS=[
   {i:-5,j:-4,f:'s',o:6.5,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'Koreatown · open 24 hours'},
   {i:6,j:-6,f:'s',o:6.5,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'East End · open 24 hours'}
 ];
+// arcades (js/57-arcade.js, games in js/58-arcade-games.js): all of them here, in one list. Each one stands where a parking lot or an
+// empty corner was, so every other building in the city still comes out exactly the same. ai: which arcade (its colours and cabinets)
+const ARC_AT=[
+  {i:0,j:-2,f:'w',o:-13.5,W:18,D:16,k:'arcade',cl:[5.2,14.05],sv:[5.2,11.75],ai:0,nm:'Pixel Palace',t:'Yonge Street · arcade · open late'},
+  {i:-6,j:-1,f:'s',o:-13.5,W:18,D:16,k:'arcade',cl:[5.2,14.05],sv:[5.2,11.75],ai:1,nm:'Level 6ix',t:'Queen West · arcade bar · two bucks a game'},
+  {i:0,j:-9,f:'s',o:-13.5,W:18,D:16,k:'arcade',cl:[5.2,14.05],sv:[5.2,11.75],ai:2,nm:'Toonie Town',t:'Yonge & Eglinton · arcade · family fun'},
+  {i:8,j:-6,f:'n',o:13.5,W:18,D:16,k:'arcade',cl:[5.2,14.05],sv:[5.2,11.75],ai:3,nm:'Galaxy Games',t:'East York · arcade · since 1983'}
+]; SHOPS.push(...ARC_AT);
 const FACE={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 for(const S of SHOPS){
   const gar=S.k==='garage'||!!S.wide, W=S.W||(gar?16:12), D=S.D||(gar?15:11), cx=(S.i+.5)*CELL, cz=(S.j+.5)*CELL, n=FACE[S.f], a=[-n[1],n[0]];
