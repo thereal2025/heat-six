@@ -476,7 +476,7 @@ mod({
     for(const S of SHOPS){ if(!S.lock) continue; const d=hyp(S.fx-pp.x,S.fz-pp.z); if(d>3.4) continue;
       if(S.k==='home'){ const H=HOMES[S.hi]; if(!S.mine) return btnK('use')+` ${H.nm} · for sale · ${money(H.price)}${onlRank()<H.r?' (rank '+H.r+')':''}`; if(WA.stars) return 'Lose the cops first. The door stays shut while they watch.'; }
       else if(!S.mine) return 'Private garage. Residents only.'; }
-    const S=ONL.inside, k=S&&S.k==='home'?homeSpot(S):null; if(k) return btnK('use')+' '+{pc:'laptop · businesses, heists, cars',bed:'sleep (heal, save)',lock:'gun locker',fridge:S.hi?'the fridge':'mini fridge',bar:'the bar',ward:'wardrobe · outfits'}[k];
+    const S=ONL.inside, k=S&&S.k==='home'?homeSpot(S):null; if(k) return btnK('use')+' '+{pc:'laptop · businesses, heists, the internet',bed:'sleep (heal, save)',lock:'gun locker',fridge:S.hi?'the fridge':'mini fridge',bar:'the bar',ward:'wardrobe · outfits'}[k];
     return null; }
 });
 // stolen cars you can keep: not emergency or job vehicles, nothing above your rank, and nothing flashy (buy those)

@@ -188,6 +188,7 @@
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="#fff" stroke-width="3.4" stroke-dasharray="2.75 2.75"/><circle cx="12" cy="12" r="5.7" fill="#fff"/><circle cx="12" cy="12" r="2.3" fill="#8b929c"/></svg>',
     bets: '<svg viewBox="0 0 24 24"><path fill="#15161a" d="M3 7.5A2.5 2.5 0 0 0 5.5 5h13A2.5 2.5 0 0 0 21 7.5v2.3a2.2 2.2 0 0 0 0 4.4v2.3a2.5 2.5 0 0 0-2.5 2.5h-13A2.5 2.5 0 0 0 3 16.5v-2.3a2.2 2.2 0 0 0 0-4.4z"/><path fill="#c6ff3d" d="M12 7.4l1.35 2.75 3.03.44-2.19 2.14.52 3.02L12 14.32l-2.71 1.43.52-3.02-2.19-2.14 3.03-.44z"/></svg>',
     fitness: '<svg viewBox="0 0 24 24"><path d="M3 12.5h4l2.2-5 3.6 10 2.4-6.2 1.3 1.2H21" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    rakoon: '<svg viewBox="0 0 24 24"><path d="M6 9L5 4.5l4 2.4M18 9l1-4.5-4 2.4" fill="#9aa0a8"/><ellipse cx="12" cy="13" rx="7.4" ry="6.2" fill="#9aa0a8"/><path d="M5.4 12.2c1.8-2 3.9-1.7 5 .1h3.2c1.1-1.8 3.2-2.1 5-.1-.8 2.3-3.2 2.9-4.8 1.6l-1.8.6-1.8-.6c-1.6 1.3-4 .7-4.8-1.6z" fill="#16171c"/><circle cx="9.6" cy="12.6" r="1" fill="#fff"/><circle cx="14.4" cy="12.6" r="1" fill="#fff"/><circle cx="12" cy="16.2" r="1.1" fill="#16171c"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 18a2 2 0 0 0 4 0z"/></svg>'
   };
   var CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -294,6 +295,7 @@
     { id: 'bets', name: 'LongShot', bg: '#c6ff3d' },
     { id: 'jobs', name: 'Jobs', bg: '#3d4b5c' },
     { id: 'fitness', name: 'Fitness', bg: 'linear-gradient(160deg,#4cd3a5,#157a5c)' },
+    { id: 'rakoon', name: 'Rakoon', bg: '#16171c' },
     { id: 'settings', name: 'Settings', bg: '#8b929c' }
   ];
   var APPMAP = {};
@@ -681,6 +683,22 @@
     '.hsp-ft-perks{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hsp-ft-perks div{display:flex;justify-content:space-between;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.06);font:600 11.5px/1.2 var(--hsp-t);color:#b9c9c3}.hsp-ft-perks b{color:#fff}',
     '.hsp-ft-tip{margin:10px 2px;padding:10px 12px;border-left:3px solid #7dffcf;border-radius:4px 10px 10px 4px;background:rgba(125,255,207,.07);font:500 12px/1.4 var(--hsp-t);color:#d6e6e0}',
     '.hsp-ft-gym{justify-content:space-between}.hsp-ft-gym b{display:block;font:700 13px/1.2 var(--hsp-t)}.hsp-ft-gym p{font:500 11px/1.3 var(--hsp-t);color:#9fb8b0}.hsp-ft-gym em{font:18px/1 var(--hsp-d);font-style:normal;color:#7dffcf;letter-spacing:.04em}',
+    /* Rakoon */
+    '.hsp-rk .hsp-body{background:#0f1014;color:#f1f1f3}.hsp-rkl{display:flex;align-items:center;gap:6px;font:900 17px/1 var(--hsp-t);letter-spacing:-.02em;text-transform:none}.hsp-rkl svg{width:20px;height:20px}',
+    '.hsp-rkt{flex:none;display:flex;gap:4px;padding:6px 8px;background:#16171c}.hsp-rktab{flex:1;position:relative;padding:6px 2px;border-radius:9px;text-align:center;font:800 11px/1.1 var(--hsp-t);color:#a9abb4;cursor:pointer}.hsp-rktab.hsp-on{background:#26282f;color:#fff}',
+    '.hsp-rktab b{position:absolute;top:-2px;right:2px;min-width:15px;padding:1px 4px;border-radius:8px;background:#ff3b5c;font:800 9px/13px var(--hsp-t);color:#fff}',
+    '.hsp-rkc{margin-bottom:12px;padding:6px;border-radius:14px;background:#17181e;cursor:pointer}.hsp-rkc canvas,.hsp-rkv canvas{display:block;width:100%;height:auto;aspect-ratio:4/5;border-radius:10px;background:#000}',
+    '.hsp-rkcap{display:flex;align-items:center;gap:6px;padding:7px 2px 2px;font:700 12px/1.2 var(--hsp-t)}.hsp-rkcap span{margin-left:auto;color:#c9cad2;font-weight:600;font-size:11px}.hsp-rkcap i{font-style:normal;color:#ff3b5c}.hsp-rkcap small{color:#8a8c96;font-size:11px}',
+    '.hsp-rkc p,.hsp-rkp{padding:2px 2px 2px;font:500 12px/1.35 var(--hsp-t);color:#e1e1e6}.hsp-rkav{flex:none;width:30px;height:30px;font-size:12px}',
+    '.hsp-rkv{position:relative}.hsp-rkpz{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:18px;color:#fff}',
+    '.hsp-rkbar{display:flex;gap:6px;margin:8px 0}.hsp-rk .hsp-chip.hsp-on{background:#ff3b5c}',
+    '.hsp-rkh{margin:10px 2px 6px;font:800 10px/1 var(--hsp-t);letter-spacing:.1em;text-transform:uppercase;color:#8a8c96}.hsp-rkdim{padding:4px 2px 8px;font:500 12px/1.4 var(--hsp-t);color:#8a8c96}',
+    '.hsp-rkcm{display:flex;gap:8px;align-items:flex-start;padding:6px 2px;border-bottom:1px solid #1d1f26}.hsp-rkcm b{font:800 11.5px/1.2 var(--hsp-t)}.hsp-rkcm p{font:500 11.5px/1.35 var(--hsp-t);color:#d1d2d8}',
+    '.hsp-rkbn{min-height:0;justify-content:center;background:#ff3b5c;font:800 12px/1.2 var(--hsp-t);color:#fff}',
+    '.hsp-rkpp .hsp-tx small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}.hsp-rkpp em{margin-left:auto;padding:5px 9px;border-radius:12px;background:#ff3b5c;font:800 10.5px/1 var(--hsp-t);font-style:normal;color:#fff}',
+    '.hsp-rkpost{margin-bottom:10px;padding:8px;border-radius:12px;background:#17181e}.hsp-rkpost img{display:block;width:100%;border-radius:8px;margin-bottom:6px}.hsp-rkpost>p{font:700 12.5px/1.3 var(--hsp-t)}.hsp-rkpost>small{display:block;margin:2px 0 4px;color:#8a8c96;font:600 11px/1.2 var(--hsp-t)}',
+    '.hsp-rk .hsp-pt.hsp-on{box-shadow:0 0 0 3px #ff3b5c}.hsp-rkcamb{gap:8px;min-height:40px;font:700 12.5px/1 var(--hsp-t)}.hsp-rkcamb svg{width:18px;height:18px}',
+    '.hsp-rkcp{justify-content:space-between;text-align:center;font:600 12px/1.3 var(--hsp-t)}.hsp-rkcp span{color:#ff3b5c;font-size:11px}.hsp-rkgo{justify-content:center;margin-top:10px;background:#ff3b5c;font:900 14px/1 var(--hsp-t);color:#fff}',
     /* keyframes */
     '@keyframes hsp-blink{50%{opacity:0}}',
     '@keyframes hsp-dots{0%,60%,100%{transform:none;opacity:.4}30%{transform:translateY(-3px);opacity:1}}',
@@ -1568,7 +1586,7 @@
     Object.keys(S.threads).forEach(function (k) { m += S.threads[k].unread; });
     var e = 0;
     allEmails().forEach(function (x) { if (!x.read) e++; });
-    return { messages: m, email: e, phone: S.missed };
+    return { messages: m, email: e, phone: S.missed, rakoon: num(A('rakoon', 'badge'), 0) };
   }
   var TAGC = { crime: '#d7262e', city: '#2b7cff', sports: '#1f9d55', weather: '#1a8fb0', transit: '#b8860b' };
   function tag(t) { return '<span class="hsp-tag" style="background:' + (TAGC[str(t).toLowerCase()] || '#555') + '">' + esc(t) + '</span>'; }
@@ -1876,7 +1894,7 @@
     }
   };
   SCREENS.mail = {
-    init: function (s) { S.emailRead[s.p.id] = true; },
+    init: function (s) { S.emailRead[s.p.id] = true; A('emailRead', s.p.id); },
     load: function (s) { var L = allEmails(); for (var i = 0; i < L.length; i++) if (L[i].id === s.p.id) return L[i]; return null; },
     render: function (s) {
       var e = s.d;
@@ -2082,7 +2100,12 @@
       return true;
     },
     x: function (s) { askDelete(s.p.id); },
-    hint: function () { return DP('◀ ▶') + ' browse' + SEP + K('X') + ' delete' + SEP + K('B', 'Backspace') + ' back'; }
+    y: function (s) {
+      var p = S.photos[idxOf(s.p.id)];
+      if (!p || !has('rakoon')) return;
+      confirmBox('Post to Rakoon?', 'Your friends will see it and react.', function () { A('rakoon', 'post', p.src); flashMsg('rakoon', 'Posted!', 'Your friends will see it soon.'); });
+    },
+    hint: function () { return DP('◀ ▶') + ' browse' + SEP + K('X') + ' delete' + SEP + (has('rakoon') ? K('Y') + ' post' + SEP : '') + K('B', 'Backspace') + ' back'; }
   };
 
   SCREENS.bank = {
@@ -2122,6 +2145,129 @@
       });
       return appWrap('Jobs', '#3d4b5c', b);
     }
+  };
+
+  /* ------------------------------------------------------- Rakoon (short clips and friends; the game side is PHONE_API.rakoon in js/fz-social.js) */
+  function rk(op, a, b) { return A('rakoon', op, a, b); }
+  function rkAv(p, sz) { return '<span class="hsp-av hsp-rkav" style="background:' + col(p.c, '#555') + (sz ? ';width:' + sz + 'px;height:' + sz + 'px;font-size:' + Math.round(sz * .4) + 'px' : '') + '">' + esc(initialsOf(p.nm)) + '</span>'; }
+  var RKT = [['rakoon', 'For you'], ['rkfriends', 'Friends'], ['rkme', 'You'], ['rkpost', 'Post']];
+  function rkWrap(on, body) {
+    var h = '<div class="hsp-app hsp-rk">' + hdr('<span class="hsp-rkl">' + G.rakoon + 'rakoon</span>', '#16171c');
+    if (on) {
+      var n = num(rk('badge'), 0);
+      h += '<div class="hsp-rkt">';
+      RKT.forEach(function (t) {
+        h += '<span class="hsp-rktab' + (t[0] === on ? ' hsp-on' : '') + '"' + F({ row: 'rkt', key: 't:' + t[0], ok: function () { if (t[0] === on) return 'quiet'; S.stack.pop(); push(t[0]); } }) + '>' + t[1] + (t[0] === 'rkfriends' && n ? '<b>' + n + '</b>' : '') + '</span>';
+      });
+      h += '</div>';
+    }
+    return h + '<div class="hsp-body hsp-scroll">' + body + '</div></div>';
+  }
+  function rkCm(m, sz) { return '<div class="hsp-rkcm">' + rkAv(m, sz || 22) + '<div><b>' + esc(m.nm) + '</b><p>' + esc(m.t) + '</p></div></div>'; }
+  function rkNext(s, dir) {
+    var L = arr(rk('feed')), i = -1;
+    for (var k = 0; k < L.length; k++) if (L[k].id === s.p.id) i = k;
+    if (L.length < 2) return false;
+    s.p.id = L[(i + dir + L.length) % L.length].id; s.p.pause = false;
+    show();
+  }
+  SCREENS.rakoon = {
+    load: function () { return { L: arr(rk('feed')), n: num(rk('badge'), 0) }; },
+    render: function (s) {
+      var d = s.d || { L: [], n: 0 }, b = '';
+      if (d.n) b += '<div class="hsp-row hsp-rkbn"' + F({ key: 'req', ok: function () { S.stack.pop(); push('rkfriends'); } }) + '>☺ ' + d.n + ' friend request' + (d.n > 1 ? 's' : '') + ' waiting</div>';
+      d.L.forEach(function (c) {
+        b += '<div class="hsp-rkc"' + F({ key: 'c:' + c.id, ok: function () { push('rkclip', { id: c.id }); } }) + '><canvas width="360" height="450" data-soc="' + esc(c.k) + '"></canvas>' +
+          '<div class="hsp-rkcap">' + rkAv(c, 22) + '<b>' + esc(c.nm) + '</b><span>' + (c.liked ? '<i>♥</i> ' : '♡ ') + esc(c.likes) + ' · 💬 ' + num(c.cm, 0) + '</span></div><p>' + esc(c.cap) + '</p></div>';
+      });
+      return rkWrap('rakoon', b || empty('Nothing here yet.'));
+    },
+    after: function () { rk('mount', D.view); },
+    x: function (s) { var o = s.nav[s.focus]; if (o && o.key && o.key.indexOf('c:') === 0) { rk('like', o.key.slice(2)); refresh(s, true); snd('select'); } },
+    hint: function () { return K('A', 'Enter') + ' watch' + SEP + K('X') + ' like' + SEP + K('B', 'Backspace') + ' back'; }
+  };
+  SCREENS.rkclip = {
+    load: function (s) { return rk('clip', s.p.id) || null; },
+    render: function (s) {
+      var c = s.d;
+      if (!c) return rkWrap('', empty('This clip is gone.'));
+      var b = '<div class="hsp-rkv"><canvas width="360" height="450" data-soc="' + esc(c.k) + '"' + (s.p.pause ? ' data-play="0"' : '') + '></canvas>' + (s.p.pause ? '<i class="hsp-rkpz">❚❚</i>' : '') + '</div>' +
+        '<div class="hsp-rkcap">' + rkAv(c, 26) + '<b>' + esc(c.nm) + '</b><small>@' + esc(c.h) + '</small></div><p class="hsp-rkp">' + esc(c.cap) + '</p>' +
+        '<div class="hsp-rkbar"><span class="hsp-chip' + (c.liked ? ' hsp-on' : '') + '"' + F({ row: 'b', key: 'like', ok: function () { rk('like', c.id); refresh(s, true); } }) + '>' + (c.liked ? '♥' : '♡') + ' ' + esc(c.likes) + '</span>' +
+        '<span class="hsp-chip"' + F({ row: 'b', key: 'pp', ok: function () { s.p.pause = !s.p.pause; refresh(s, true); } }) + '>' + (s.p.pause ? '▶ Play' : '❚❚ Pause') + '</span>' +
+        '<span class="hsp-chip"' + F({ row: 'b', key: 'nx', ok: function () { return rkNext(s, 1); } }) + '>Next ›</span></div>';
+      var cm = arr(c.cm);
+      b += '<div class="hsp-rkh">' + cm.length + ' comment' + (cm.length === 1 ? '' : 's') + '</div>' + (cm.length ? cm.map(function (m) { return rkCm(m); }).join('') : '<p class="hsp-rkdim">No comments yet.</p>');
+      return rkWrap('', b);
+    },
+    after: function () { rk('mount', D.view); },
+    x: function (s) { if (s.d) { rk('like', s.d.id); refresh(s, true); snd('select'); } },
+    y: function (s) { rkNext(s, 1); snd('move'); },
+    hint: function () { return K('X') + ' like' + SEP + K('Y') + ' next clip' + SEP + K('B', 'Backspace') + ' back'; }
+  };
+  SCREENS.rkfriends = {
+    every: 4,
+    load: function () { var f = rk('friends'); return f && typeof f === 'object' ? f : { fr: [], rq: [], may: [], net: [] }; },
+    render: function (s) {
+      var d = s.d || {}, b = '', rq = arr(d.rq), fr = arr(d.fr), may = arr(d.may), net = arr(d.net);
+      function person(p, right, o) { return '<div class="hsp-row hsp-rkpp"' + F(o) + '>' + rkAv(p, 34) + '<span class="hsp-tx"><b>' + esc(p.nm) + '</b><small>' + esc(p.bio || ('@' + p.h)) + '</small></span>' + (right ? '<em>' + right + '</em>' : '') + '</div>'; }
+      if (rq.length) {
+        b += '<div class="hsp-rkh">Friend requests</div>';
+        rq.forEach(function (p) { b += person(p, 'Accept', { key: 'rq:' + p.id, ok: function () { rk('accept', p.id); flashMsg('rakoon', 'Rakoon', 'You and ' + p.nm + ' are friends now'); refresh(s, true); } }); });
+      }
+      if (net.length) {
+        b += '<div class="hsp-rkh">In your session</div>';
+        net.forEach(function (n) { b += person({ nm: n, c: '#ff7a1a', bio: 'Online now' }, 'Add', { key: 'net:' + n, ok: function () { rk('add', '@' + n); flashMsg('rakoon', 'Rakoon', 'Added ' + n); refresh(s, true); } }); });
+      }
+      b += '<div class="hsp-rkh">Friends · ' + fr.length + '</div>';
+      if (!fr.length) b += '<p class="hsp-rkdim">No friends yet. Add some below.</p>';
+      fr.forEach(function (p) { b += person(p, '', { key: 'fr:' + p.id, ok: function () { return 'quiet'; } }); });
+      if (may.length) {
+        b += '<div class="hsp-rkh">People you may know</div>';
+        may.forEach(function (p) { b += person(p, p.sent ? 'Sent' : 'Add', { key: 'may:' + p.id, ok: function () { if (p.sent) return false; rk('add', p.id); flashMsg('rakoon', 'Rakoon', 'Friend request sent to ' + p.nm); refresh(s, true); } }); });
+      }
+      return rkWrap('rkfriends', b);
+    },
+    x: function (s) { var o = s.nav[s.focus]; if (o && o.key && o.key.indexOf('rq:') === 0) { rk('decline', o.key.slice(3)); refresh(s, true); snd('back'); } },
+    hint: function (s) { var o = s.nav[s.focus]; return K('A', 'Enter') + (o && o.key && o.key.indexOf('rq:') === 0 ? ' accept' + SEP + K('X') + ' not now' : o && o.key && /^(may|net):/.test(o.key) ? ' add' : ' select') + SEP + K('B', 'Backspace') + ' back'; }
+  };
+  SCREENS.rkme = {
+    every: 5,
+    load: function () { return arr(rk('me')); },
+    render: function (s) {
+      var L = s.d || [], b = '';
+      if (!L.length) b = empty('No posts yet.<br>Take a photo with Camera, then post it from the Post tab.');
+      L.forEach(function (p) {
+        b += '<div class="hsp-rkpost"' + F({ key: 'p:' + p.id, ok: function () { return 'quiet'; } }) + '>' + (p.src ? '<img src="' + esc(p.src) + '" alt="">' : '') + '<p><b>' + esc(p.cap) + '</b></p><small>' + esc(p.ago) + ' · ♥ ' + num(p.likes, 0) + ' · 💬 ' + num(p.n, 0) + '</small>' +
+          arr(p.cm).map(function (m) { return rkCm(m, 20); }).join('') + '</div>';
+      });
+      return rkWrap('rkme', b);
+    }
+  };
+  SCREENS.rkpost = {
+    init: function (s) { s.p.cap = 0; s.p.pick = 0; },
+    load: function () { return S.photos.map(function (p) { return p.id; }).join(','); },
+    render: function (s) {
+      var caps = arr(rk('caps')), b = '';
+      if (!caps.length) caps = ['Just another night in the 6ix.'];
+      s.p.cap = ((s.p.cap % caps.length) + caps.length) % caps.length;
+      b += '<div class="hsp-rkh">1 · Pick a photo</div>';
+      if (!S.photos.length) b += '<p class="hsp-rkdim">No photos yet. Open the camera and take one.</p>';
+      else {
+        b += '<div class="hsp-pgrid">';
+        S.photos.slice(0, 9).forEach(function (p, i) { b += '<span class="hsp-pt' + (s.p.pick === i ? ' hsp-on' : '') + '"' + F({ row: 'p' + Math.floor(i / 3), key: 'ph:' + i, ok: function () { s.p.pick = i; refresh(s, true); } }) + '><img src="' + esc(p.src) + '" alt=""></span>'; });
+        b += '</div>';
+      }
+      b += '<div class="hsp-row hsp-rkcamb"' + F({ key: 'cam', ok: function () { enterCamera(); return 'quiet'; } }) + '>' + G.camera + ' Open Camera</div>';
+      b += '<div class="hsp-rkh">2 · Caption</div><div class="hsp-row hsp-rkcp"' + F({ key: 'cap', ok: function () { s.p.cap++; refresh(s, true); }, lr: function (dir) { s.p.cap += dir; refresh(s, true); } }) + '><span>◀</span><b>' + esc(caps[s.p.cap]) + '</b><span>▶</span></div>';
+      b += '<div class="hsp-row hsp-rkgo"' + F({ key: 'go', ok: function () {
+        var p = S.photos[s.p.pick];
+        if (!p) { flashMsg('rakoon', 'Rakoon', 'Pick a photo first.'); return false; }
+        rk('post', p.src, caps[s.p.cap]); flashMsg('rakoon', 'Posted!', 'Your friends will see it soon.'); S.stack.pop(); push('rkme');
+      } }) + '>Post to Rakoon</div>';
+      return rkWrap('rkpost', b);
+    },
+    hint: function (s) { var o = s.nav[s.focus]; return (o && o.key === 'cap' ? DP('◀ ▶') + ' caption' + SEP : '') + K('A', 'Enter') + ' select' + SEP + K('B', 'Backspace') + ' back'; }
   };
 
   /* ------------------------------------------------------- Fitness (cardio, strength, diet) */
