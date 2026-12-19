@@ -353,12 +353,11 @@ function netSBHtml(){ const N=HN(); if(!netOn()) return ''; const ids=[...N.rost
 function netPauseSB(){ onlButtons(); const el=$('netsb'); if(!el) return; el.hidden=!netOn(); if(netOn()) el.innerHTML=netSBHtml(); }
 function netPanels(){ if(state==='net') netRender(); else if(state==='pause') netPauseSB(); }
 function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
-  if(NET.view==='dev') return [['Unlock',devTry],['Back',()=>{ NET.view='main'; $('ntDev').value=''; ntMsg(''); netRender(); }]];
   if(NET.busy) return [['Cancel',()=>{ NET.busy=false; NET.cancelled=true; if(netOn()) N.leave(); ntMsg('Cancelled.'); netRender(); }]];
   if(!on){ const c=($('ntCode').value||'').trim().toUpperCase();
     if(c) L.push(['Join game '+c,netJoin]); L.push(['Host a game',netHost]); if(!c) L.push(['Join with a code',()=>{ $('ntCode').focus(); ntMsg('Type the 4-letter code your friend sent you, then press Enter.'); }]);
     if(!onlSignedIn()&&HSC()) L.push(['Save it to my account',netSignIn]);
-    if(ONL.on) L.push([NET.from==='start'?'Play':'Back to the game',netPlay],devBtn(),['Back to story mode',onlExit]); else L.push(['Back',netClose]); return L; }
+    if(ONL.on){ const d=devBtn(); L.push([NET.from==='start'?'Play':'Back to the game',netPlay]); if(d) L.push(d); L.push(['Back to story mode',onlExit]); } else L.push(['Back',netClose]); return L; }
   if(NET.view==='meet'){ for(const id of N.roster.keys()) if(id!==N.me) L.push(['Waypoint to '+netName(id),()=>netMeet(id)]); if(L.length===0) ntMsg('Nobody else is here yet. Send them the invite link.'); L.push(['Back',()=>{ NET.view='main'; netRender(); }]); return L; }
   if(NET.view==='jobs'){
     if(j&&j.ph==='lobby'){ L.push([j.kind==='race'?'Waypoint to the start line':'Waypoint to the arena',netGoJob]); if(j.by===N.me||N.host){ L.push(['Start now',()=>N.toHost({t:'jq',cmd:'now'})]); L.push(['Call it off',()=>N.toHost({t:'jq',cmd:'cancel'})]); } }
@@ -377,7 +376,7 @@ function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
   add('With friends','Copy invite link',netCopy);
   add('With friends','Passive mode: '+(NET.passive?'On':'Off'),netPassive);
   if(!onlSignedIn()&&HSC()) add('Options','Save it to my account',netSignIn);
-  if(ONL.on){ const d=devBtn(); add('Options',d[0],d[1]); }
+  if(ONL.on){ const d=devBtn(); if(d) add('Options',d[0],d[1]); }
   add('Options','Leave online game',()=>{ N.leave(); ntMsg('You left the online game. Your online character is still here: host or join again, or go back to story mode.'); });
   add('Options','Back to story mode',onlExit);
   return L; }
@@ -391,7 +390,7 @@ function netSignIn(){ const from=NET.from; netClose(); ACT.back='net'; if(state=
 function netGame(fn){ netPlay(); setTimeout(()=>{ if(state==='play') fn(); },80); } // close the Online screen, then open a menu in the game
 function netRender(){ const N=HN(), on=netOn(), box=$('ntB'), L=netBtns(); box.innerHTML='';
   netRows(box,L);
-  $('ntNameW').hidden=on||NET.busy||NET.view==='dev'; $('ntCodeW').hidden=on||NET.busy||NET.view==='dev'; $('ntDevW').hidden=NET.view!=='dev';
+  $('ntNameW').hidden=on||NET.busy; $('ntCodeW').hidden=on||NET.busy;
   const H=$('ntH');
   if(!N) H.textContent='Online play needs the Heat Six website: thereal2025.github.io/heat-six';
   else if(NET.busy) H.textContent='Connecting…';
@@ -445,9 +444,9 @@ function netGoJob(){ const j=NET.job; if(!j||j.ph!=='lobby'){ netRender(); retur
     else { const A=NDM[j.idx], a=Math.random()*4|0, d=rnd(10,A.r-15); x=A.x+(a===0?d:a===1?-d:0); z=A.z+(a===2?d:a===3?-d:0); h=Math.random()*TAU; }
     return netTp(x,z,h); }); }
 function netStartJob(kind,idx){ HN().toHost({t:'jq',kind,idx}); NET.view='main'; SCR.netm=0; setTimeout(()=>{ if(state==='net') netRender(); },150); ntMsg('Job started. Everyone has two minutes to get there. The waypoint is on your map.'); }
-function netKey(e){ const a=document.activeElement, typing=a&&(a.id==='ntName'||a.id==='ntCode'||a.id==='ntDev');
+function netKey(e){ const a=document.activeElement, typing=a&&(a.id==='ntName'||a.id==='ntCode');
   if(e.code==='Escape'){ e.preventDefault(); if(typing) a.blur(); netBack(); return; }
-  if(typing){ if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); a.blur(); if(a.id==='ntDev') devTry(); else if(a.id==='ntCode'&&a.value.trim()) netJoin(); else netRender(); }
+  if(typing){ if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); a.blur(); if(a.id==='ntCode'&&a.value.trim()) netJoin(); else netRender(); }
     else if(e.code==='ArrowDown'||e.code==='ArrowUp'||e.code==='Tab'){ e.preventDefault(); a.blur(); netRender(); } return; }
   if(e.repeat) return;
   if(/^Arrow/.test(e.code)){ e.preventDefault(); scrMove('netm',e.code==='ArrowLeft'?-1:e.code==='ArrowRight'?1:0,e.code==='ArrowUp'?-1:e.code==='ArrowDown'?1:0); }

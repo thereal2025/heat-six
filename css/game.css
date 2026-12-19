@@ -686,6 +686,10 @@ body.padmode .mn .play.cmlink.sel::after{min-width:18px;margin-left:7px;font-siz
 .cmtab tr.me td{background:rgba(255,194,61,.13)}.cmtab tr.me td:nth-child(2){color:var(--gold)}.cmtab em{margin-left:6px;font-style:normal;font-size:11.5px;opacity:.7}
 .cmlbt td{font-size:15.5px}.cmpos{font:20px/1 Anton,Impact,sans-serif!important;width:3em}.cmpos.p1{color:var(--gold)}.cmpos.p2{color:#d9dde3}.cmpos.p3{color:#e0a26a}
 .cmpid{font-size:12px!important;opacity:.55}.cmbsel{color:var(--gold);white-space:nowrap}
+/* leaderboard section labels in the tab row, and the dashboard's Give list */
+.stabs .cmtg{align-self:flex-end;padding:0 6px 13px 0;font:800 11px/1 Archivo,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:rgba(246,239,226,.5);white-space:nowrap}
+#cmB.cmmany{flex-wrap:wrap;column-gap:18px;row-gap:6px;border-bottom:0}#cmB.cmmany .cmgrp{display:flex;align-items:flex-end;gap:2px;border-bottom:2px solid rgba(255,255,255,.14)}#cmB.cmmany button{padding:9px 10px 10px;font-size:17.5px}
+.cmgsub{margin:-2px 0 4px;font-size:13.5px;opacity:.7}.cmgift td{font-size:15px}.cmgift tr.sel .cmacts button{background:var(--gold);color:#17181d}.cmgift tr .cmacts button.arm{background:var(--red);color:#fff}
 .cmlive{display:inline-block;width:8px;height:8px;margin-left:4px;border-radius:50%;background:var(--cash);vertical-align:1px;box-shadow:0 0 8px var(--cash)}
 /* the dashboard: headline numbers and charts */
 .cmtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}

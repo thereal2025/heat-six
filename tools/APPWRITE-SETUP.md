@@ -4,10 +4,10 @@ Heat Six keeps these in Appwrite, the same service that already keeps the online
 
 You only do this once. It takes about five minutes.
 
-**Done on 2026-12-19.** The `hs` database and all five tables exist in the Heat Six project, with three owner accounts. Nothing below needs doing again.
+**Done on 2026-12-19.** The `hs` database and all six tables exist in the Heat Six project, with three owner accounts. Nothing below needs doing again.
 
 **To add or remove an owner later:**
-- In the console: open **Databases → hs**, then each of the five tables, then **Settings → Permissions**. Add or remove that account's user id on the lines that aren't "Any".
+- In the console: open **Databases → hs**, then each of the six tables, then **Settings → Permissions**. Add or remove that account's user id on the lines that aren't "Any".
 - Or run the script below again with every owner's id in `HS_OWNER_ID`, separated by commas.
 
 The console's own **Terminal** (bottom of the console, signed in already) runs the same `appwrite tablesdb ...` commands without an API key. That's how the tables were first made.
@@ -62,6 +62,7 @@ Each player's username, a random player id, how long they played (active time, a
 | ideas | add, read | tick off, delete |
 | ideaby (who wrote each idea) | add | read, delete |
 | scores | add, read | delete |
+| gifts (what you give players from the dashboard) | read | add, delete |
 
 ## Testing on your own computer
 

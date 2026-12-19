@@ -50,7 +50,7 @@ function devAct(){
   const msg=it.f(); devSave(); renderDev(); if(msg==null) return; devMsg(msg);
   // actions never close the menu: you close it yourself (B / Esc / `), so you can teleport, then spawn a car, then close
 }
-function openDev(){ if(state!=='play'&&state!=='pause') return; if(ONL.on){ if(!ONL.devOk){ toast('Dev mode online needs the dev code (Online menu).','red'); return; } if(state==='pause') setPause(false); onlDevMenu(); return; } state='dev'; $('pause').hidden=true; $('devm').hidden=false; for(const k in keys) keys[k]=false;
+function openDev(){ if(state!=='play'&&state!=='pause') return; if(ONL.on){ if(!ONL.devOk) return; if(state==='pause') setPause(false); onlDevMenu(); return; } state='dev'; $('pause').hidden=true; $('devm').hidden=false; for(const k in keys) keys[k]=false;
   $('devh').textContent=inputMode==='pad'?'D-pad or left stick to pick, A to use, B to close.':'Arrow keys or W/S to pick, Enter to use, Esc or ` to close. Or just click.';
   devMsg(DEV.on?'':'Dev mode is off. Turn it on to use the rest.'); renderDev(); holdAudio(true); }
 function closeDev(){ if(state!=='dev') return; $('devm').hidden=true; state='play'; holdAudio(false); }

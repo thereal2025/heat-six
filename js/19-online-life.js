@@ -170,21 +170,12 @@ function cargoOn(v,label,pay){ ONL.cargo={v,label,pay}; if(netOn()) HN().send({t
 function cargoOff(destroyed){ const C=ONL.cargo; if(!C) return; ONL.cargo=null; if(!netOn()) return; const N=HN(); N.send({t:'cg',on:0});
   const h=NET.hit; if(destroyed&&h&&performance.now()-h.t<20000&&h.id!==N.me&&N.roster.has(h.id)){ N.to(h.id,{t:'cgx',p:C.pay|0,l:C.label}); N.send({t:'cgf',k:h.id,l:C.label}); } }
 
-// ================= dev mode in online play: unlocked with the owner's code (only its SHA-256 fingerprint is in this file) =================
+// ================= dev mode in online play: only for the owner's account (50-community.js checks it with the shared tables) =================
 // For fixing things: your own character (money, rank, guns, heists, businesses), and gifts to other players in your game. Gifts only
 // ever add (money, a rank, heist waits reset, full businesses), so nobody can use them to wipe someone else's progress.
-const DEVH='ada4de27b22c4f6ca0c8578f40dbc61af8df6df04fefaa1e433a1b851be25ed8', DEVTRY={n:0,t:0};
-async function devTry(){ const el=$('ntDev'), v=(el.value||'').trim(); el.value='';
-  if(!v){ ntMsg('Type the dev code first.'); return; }
-  if(DEVTRY.n>=5&&performance.now()-DEVTRY.t<60000){ ntMsg('Too many wrong codes. Wait a minute.',true); return; }
-  let h=''; try{ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('heatsix-dev:'+v)); h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
-  catch(e){ ntMsg("This browser can't check the code here.",true); return; }
-  if(h!==DEVH){ DEVTRY.n++; DEVTRY.t=performance.now(); ntMsg('Wrong code.',true); blip(220,.12,'square',.08); return; }
-  DEVTRY.n=0; ONL.devOk=true; DEV.on=false; DEV.god=false; DEV.ghost=false; DEV.ammo=false; DEV.boxes=false;
-  NET.view='main'; SCR.netm=0; netRender(); ntMsg('Dev mode unlocked for this visit. Leave the game (or online) and you\'ll need the code again. Pick Dev mode on this menu, or press \x60 in the game.'); }
-const devBtn=()=>[ONL.devOk?'Dev mode':'Dev code',()=>{ if(ONL.devOk) netGame(onlDevMenu); else { NET.view='dev'; SCR.netm=0; netRender(); ntMsg('Type the dev code, then press Enter.'); setTimeout(()=>$('ntDev').focus(),60); } }];
-// the code is good for one visit: leave the game you're in (or online play) and dev mode locks again, with its switches off
-function devLock(){ if(!ONL.devOk) return; ONL.devOk=false; DEV.on=false; DEV.god=false; DEV.ghost=false; DEV.ammo=false; DEV.boxes=false; if(MENU.o&&MENU.o.title==='Dev mode') closeMenu(true); toast('Dev mode is locked again. Type the dev code to use it.',''); }
+const devBtn=()=>ONL.devOk?['Dev mode',()=>netGame(onlDevMenu)]:null;
+// dev mode going away (signed out of the owner's account): its switches go off with it
+function devLock(){ if(!ONL.devOk) return; ONL.devOk=false; DEV.on=false; DEV.god=false; DEV.ghost=false; DEV.ammo=false; DEV.boxes=false; if(MENU.o&&MENU.o.title==='Dev mode') closeMenu(true); }
 { const ns=netStopped; netStopped=function(why){ ns(why); devLock(); }; }
 function devGo(x,z){ if(P.zone||P.wet||P.fly||TRANSIT.riding()){ toast('Get back up to the street first.','red'); return; }
   if(P.car){ const v=P.car; v.pos.set(x,0,z); v.vx=0; v.vz=0; v.vy=0; v.air=false; resolveCar(v); P.x=v.pos.x; P.z=v.pos.z; camA=v.h; } else { P.x=x; P.z=z; resolve(P,.55); camA=P.h; } }
@@ -245,7 +236,7 @@ function onlPhoneJobs(){ const rk=onlRank(), L=[];
 mod({
   skipIntro(){ if(!ONL.on) return false; M.phase=4; BAG.where='locker'; camA=P.h;
     setTimeout(()=>banner('Heat Six Online',`${money(P.cash)} · rank ${onlRank()}. No story here: heists, businesses and car exports are on the Online menu.`,'gold'),600); return true; },
-  update(dt){ if(!ONL.on) return; const O=ONL.op; O.play+=dt;
+  update(dt){ if(!ONL.on) return; const O=ONL.op; if(O.pa==null) O.pa=+O.play||0; O.play+=dt; if(!(typeof cmAfk==='function'&&cmAfk())) O.pa+=dt;
     if(ONL.saveT>0){ ONL.saveT-=dt; if(ONL.saveT<=0) opSave(); }
     ONL.autoT=(ONL.autoT||0)+dt; if(ONL.autoT>30){ ONL.autoT=0; opSave(); } // cash from robberies and fights, a few times a minute
     ONL.cloudT+=dt; if(ONL.cloudT>60&&ONL.dirty) onlCloud();

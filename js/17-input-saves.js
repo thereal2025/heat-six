@@ -356,7 +356,9 @@ function applySave(S){
   camA=P.h; SV.play=+S.play||0; SV.loaded=true; SM.offered=-1; SM.armed=-1; }
 function svResetWorld(){ stQuit(true); smAbort(); SM.armed=-1; SM.offered=-1; WPT.p=null; clearStars(); resetMission(); closePhone(); }
 const svName=k=>k?'Slot '+k:'Autosave';
-function svProg(S){ const s=S.story||{}, I=s.ids||{}, all=stMain(), n=1+(s.done|0)+all.filter(m=>I[m.id]).length, of=4+all.length; return !s.bs?'Back Seat':n>=of?'Story complete':`${n} of ${of} missions done`; }
+// how much of the story is done: n of the of missions (Back Seat, the three that follow it, and the main story), and p, the percentage
+function svPct(S){ const s=S&&S.story||{}, I=s.ids||{}, all=stMain(), of=4+all.length, n=s.bs?Math.min(of,1+(s.done|0)+all.filter(m=>I[m.id]).length):0; return {n,of,p:Math.floor(100*n/of)}; }
+function svProg(S){ const q=svPct(S); return !q.n?'Back Seat · 0% done':q.n>=q.of?'Story complete · 100%':`${q.p}% done · ${q.n} of ${q.of} missions`; }
 function svDate(t){ try{ return new Date(t).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}); }catch(e){ return ''; } }
 function svPlay(s){ s=s|0; const h=Math.floor(s/3600), m=Math.floor(s/60)%60; return h?h+' h '+m+' min':m+' min'; }
 function svNewest(){ let b=-1; SV.list.forEach((S,i)=>{ if(S&&(b<0||S.t>SV.list[b].t)) b=i; }); return b<0?null:b; }
@@ -444,7 +446,7 @@ function svPad(edge,ly){ if(edge(12)) svNav(-1); if(edge(13)) svNav(1); if(edge(
   SV.navT-=1/60; if(Math.abs(ly)>.55){ if(SV.navT<=0){ svNav(ly>0?1:-1); SV.navT=.2; } } else SV.navT=0; }
 $('svL').addEventListener('click',e=>{ const b=e.target.closest('.dv'); if(!b) return; SV.sel=+b.dataset.i; svHL(); svPick(); });
 $('svL').addEventListener('mousemove',e=>{ const b=e.target.closest('.dv'); if(b&&+b.dataset.i!==SV.sel){ SV.sel=+b.dataset.i; svHL(); } });
-mod({ update(dt){ SV.play+=dt; // play time, and the autosave after a mission pass (once the cutscene is over and nobody's chasing you)
+mod({ update(dt){ if(!(typeof cmAfk==='function'&&cmAfk())) SV.play+=dt; // play time, and the autosave after a mission pass (once the cutscene is over and nobody's chasing you)
   if(SV.autoPending&&!ONL.on&&!CUT.on&&WA.stars===0&&!storyBusy()&&P.lock<=0){ SV.autoPending=false; SV.list[0]=svSnap(); if(svWrite()) toast('Autosaved','green'); } } });
 
 // ================= display: fullscreen and screen edges =================

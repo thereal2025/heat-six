@@ -35,7 +35,10 @@ const TABLES=[
     idx:[['by_t','key',['t']]]},
   {id:'scores',name:'Leaderboards',perm:[ANY_ADD,ANY_READ,...O('delete')],
     cols:[['board','str',24,true],['name','str',32],['pid','str',36,true],['score','int',true],['t','int',true],['meta','str',64]],
-    idx:[['by_board_score','key',['board','score'],['ASC','DESC']],['by_board_pid','key',['board','pid']]]}
+    idx:[['by_board_score','key',['board','score'],['ASC','DESC']],['by_board_pid','key',['board','pid']]]},
+  {id:'gifts',name:'Gifts from the owner',perm:[ANY_READ,...O('create'),...O('delete')],
+    cols:[['pid','str',36,true],['kind','str',12,true],['n','int'],['t','int',true],['name','str',32]],
+    idx:[['by_pid','key',['pid']],['by_t','key',['t'],['DESC']]]}
 ];
 
 async function call(method,path,body){

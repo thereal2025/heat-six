@@ -4,12 +4,15 @@
 //   events · play-time records: start, beat (every 3 minutes), end, signin, name, link. Anyone can add; only the owner's account can read them.
 //   ideas  · the public ideas & bugs board. Anyone can add and read; only the owner's account can tick things off or delete them.
 //   ideaby · who wrote each idea (the same row id as the idea). Anyone can add; only the owner's account can read.
-//   scores · leaderboards (online rank and money, and arcade games through window.HSCOM). Anyone can add and read; only the owner can delete.
+//   scores · leaderboards: Online (rank, money, play time), Story (% done, money, play time), total play time, and arcade games through
+//            window.HSCOM. Anyone can add and read; only the owner can delete.
+//   gifts  · what the owner gives a player from the dashboard (money, ranks, guns, heists, businesses). Only the owners' accounts can add;
+//            each player's game reads the ones with its player id and uses them once.
 // tools/appwrite-setup.mjs creates the tables (see tools/APPWRITE-SETUP.md). Until they exist everything here still works on this computer:
 // names, new ideas, scores and play-time records wait in localStorage and go out once the tables are there. Nothing personal is sent:
 // no emails, no addresses, only the username, play time, rank, money, story progress and the kind of device.
-// The dashboard opens for the visit once the owner types the online dev code (the DEVH check in 19-online-life.js); its data can
-// only be read by the owner's account, so they also need to be signed in.
+// The owner is whoever is signed in with an account the tables let read who wrote each idea (only the owners' accounts can). That account
+// gets the dashboard and online dev mode by itself, with nothing to type. Nobody else sees either.
 // Testing on localhost: ?cmmock is a pretend backend kept in localStorage (?cmmock=owner signs in as the owner, ?cmmock=nodb has no
 // tables yet, ?cmmock=down has no internet). ?cmlive sends play-time records from localhost to the real tables.
 
@@ -20,11 +23,10 @@ const CM={net:'wait',view:'',from:'',after:null,opt:{},own:false,tab:0,sel:0,nav
   ideas:null,ideasT:0,ideasErr:'',by:null,lb:{},dash:null,dashErr:'',dashBusy:false,dashN:0,dtab:0,dsel:0,dsort:'last',ddir:-1,dp:null,dsb:0,oi:null,os:null,comp:null,boards:[]};
 CM.reach=CM.host||CM.local;
 CM.anOk=CM.host||/[?&]cmlive\b/.test(location.search);
-try{ CM.own=sessionStorage.getItem('heatsix-cmown')==='1'; }catch(e){}
 
 // ---- test-only pretend backend: ?cmmock on localhost. Same calls as Appwrite's TablesDB, the same permissions, kept in localStorage ----
 const CMMOCK=(()=>{ if(!CM.local) return null; let q=null; try{ q=new URLSearchParams(location.search).get('cmmock'); }catch(e){} if(q===null) return null;
-  const K='heatsix-cmmock', T=['names','events','ideas','ideaby','scores'], OWN={events:{read:1,upd:1,del:1},ideaby:{read:1,upd:1,del:1},ideas:{upd:1,del:1},scores:{upd:1,del:1},names:{upd:1,del:1}};
+  const K='heatsix-cmmock', T=['names','events','ideas','ideaby','scores','gifts'], OWN={events:{read:1,upd:1,del:1},ideaby:{read:1,upd:1,del:1},ideas:{upd:1,del:1},scores:{upd:1,del:1},names:{upd:1,del:1},gifts:{add:1,upd:1,del:1}};
   let S=null; try{ S=JSON.parse(localStorage.getItem(K)||'null'); }catch(e){} if(!S||!S.t) S={t:{},seq:0}; for(const n of T) S.t[n]=S.t[n]||{};
   const save=()=>{ try{ localStorage.setItem(K,JSON.stringify(S)); }catch(e){} };
   const M={mode:q||'guest',who:q==='owner'?'owner':null};
@@ -161,7 +163,7 @@ let cmReadyRes=null; CM.readyP=new Promise(r=>{ cmReadyRes=r; }); setTimeout(()=
 const cmNeedNet=()=>CM.me&&!CM.me.claimed&&!CM.me.clash||cmQRead().some(x=>x.tb!=='events'||CM.anOk||CMMOCK);
 async function cmProbe(){ if(!CM.reach){ CM.net='here'; cmReadyRes(false); return; } if(!cmNeedNet()||cmSkip()){ cmReadyRes(false); return; }
   try{ await cmRun(D=>D.listRows({databaseId:CMDB,tableId:'scores',queries:[CMQ.lim(1)]})); }catch(e){}
-  cmReadyRes(CM.net==='ok'); if(CM.net==='ok'){ cmClaimLater(); cmFlush(); } cmTitleWho(); }
+  cmReadyRes(CM.net==='ok'); if(CM.net==='ok'){ cmClaimLater(); cmFlush(); cmGiftsCheck(); } cmTitleWho(); }
 const cmNetLine=()=>CM.net==='soon'?'The online board opens soon.':CM.net==='off'?"Can't reach the internet right now.":CM.net==='here'?'This copy of the game is offline. The online parts are on the Heat Six website: thereal2025.github.io/heat-six':'';
 
 // ---- names: claimed in the names table, so each one belongs to one player ----
@@ -173,7 +175,7 @@ async function cmClaimLater(){ const me=CM.me; if(!me||me.claimed||me.clash||CM.
   try{ const r=await cmClaim(me.n); if(CM.me!==me) return; if(r==='ok'){ me.claimed=true; cmMeSave(); } else if(r==='taken'){ me.clash=true; cmMeSave(); cmTitleWho(); } }
   finally{ CM.claiming=false; } }
 function cmSetName(n,claimed){ n=cmTidy(n); const old=cmName(); CM.me={n,k:cmKey(n),t:Date.now(),claimed:!!claimed}; cmMeSave(); cmTitleWho();
-  if(old!==n) cmEv('name',{note:old.slice(0,64)}); cmAcctPush(); }
+  if(old!==n) cmEv('name',{note:old.slice(0,64)}); cmAcctPush(); cmAllScores(true); }
 // signed in: the username and player id live in the account too (prefs 'hsn'), so they follow the player to other computers
 function cmAcctPush(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefSet||!cmUser()||!CM.me||CM.me.clash) return; C.prefSet('hsn',JSON.stringify({n:CM.me.n,p:CM.pid,t:CM.me.t})).catch(()=>{}); }
 async function cmAcctLink(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefGet||!cmUser()) return ''; let a=null; try{ a=JSON.parse((await C.prefGet('hsn'))||'null'); }catch(e){ return ''; }
@@ -188,6 +190,8 @@ async function cmAcctLink(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefGet||
 // 3 minutes, and when the page closes; each carries the visit's running totals and where the player is (rank, money, story, mode).
 const CMA={sid:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),seq:0,act:0,afk:0,last:performance.now(),tick:performance.now(),beatAt:Date.now(),sentA:0,sentF:0,touch:false,pf:0,ended:false};
 const cmPoke=()=>{ CMA.last=performance.now(); };
+// away from the keyboard: nothing touched for 2 minutes (the story and online play-time counters use this too, so idle time isn't play time)
+function cmAfk(){ return performance.now()-CMA.last>=120000; }
 addEventListener('keydown',cmPoke,true); addEventListener('mousedown',cmPoke,true); addEventListener('mousemove',cmPoke,{capture:true,passive:true}); addEventListener('wheel',cmPoke,{capture:true,passive:true});
 addEventListener('touchstart',()=>{ CMA.touch=true; cmPoke(); },{capture:true,passive:true}); addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse') CMA.touch=false; },{capture:true,passive:true});
 // controller: a look at the buttons and sticks every 8th frame is plenty for a 2-minute timeout
@@ -205,9 +209,9 @@ setInterval(()=>{ const now=performance.now(), dt=Math.min(15,(now-CMA.tick)/100
   if(now-CMA.last<120000) CMA.act+=dt; else CMA.afk+=dt;
   if(Date.now()-CMA.beatAt>=180000) cmBeat();
   if(!(++CMA.n%60)){ if(CM.net==='ok') cmFlush(); else if(CM.net!=='here'&&!(CMA.n%120)) cmProbe(); }
-  if(!(CMA.n%15)) cmOnlScores(false); },1000);
-document.addEventListener('visibilitychange',()=>{ if(document.hidden){ cmBeat(); cmOnlScores(true); } else CMA.tick=performance.now(); });
-addEventListener('pagehide',()=>{ if(CMA.ended) return; CMA.ended=true; cmOnlScores(true); const e=cmEv('end'); cmBeacon('events',e.id,e.d);
+  if(!(CMA.n%15)) cmAllScores(false); if(!(CMA.n%120)) cmGiftsCheck(); cmGiftTick(); },1000);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ cmBeat(); cmAllScores(true); } else CMA.tick=performance.now(); });
+addEventListener('pagehide',()=>{ if(CMA.ended) return; CMA.ended=true; cmAllScores(true); const e=cmEv('end'); cmBeacon('events',e.id,e.d);
   for(const it of cmQRead()) if(it.tb!=='events'&&it.id!==e.id) cmBeacon(it.tb,it.id,it.d); });
 addEventListener('pageshow',e=>{ if(e.persisted) CMA.ended=false; });
 cmEv('start');
@@ -312,12 +316,14 @@ $('cmNmGo').addEventListener('click',cmNameGo); $('cmNmSur').addEventListener('c
 function cmShow(){ CM.tab=CM.view==='dash'?CM.dtab:CM.view==='lb'?(CM.lbTab||0):(CM.itab||0); CM.sel=0; $('cmL').scrollTop=0; cmMsg('');
   CM.im=inputMode; if(CM.view==='ideas'){ cmIdeasLoad(); } else if(CM.view==='lb'){ cmLbLoad(); } else if(CM.view==='dash'){ cmDashLoad(false); cmDashTabLoad(); } cmRender(); }
 function cmMsg(t,bad){ const d=$('cmD'); d.textContent=t||''; d.classList.toggle('svbad',!!bad); }
-function cmTabs(names){ $('cmB').innerHTML=names.map((n,i)=>`<button data-t="${i}" tabindex="-1" class="${i===CM.tab?'on':''}">${cmEsc(n)}</button>`).join(''); }
+// (with groups, each section's label and tabs stay together, so a narrow window only wraps between sections)
+function cmTabs(names,groups){ let h='', g0=null; names.forEach((n,i)=>{ const g=groups&&groups[i]||''; if(groups&&g!==g0){ h+=(g0===null?'':'</span>')+'<span class="cmgrp">'+(g?`<span class="cmtg">${cmEsc(g)}</span>`:''); g0=g; }
+    h+=`<button data-t="${i}" tabindex="-1" class="${i===CM.tab?'on':''}">${cmEsc(n)}</button>`; }); if(groups&&g0!==null) h+='</span>'; $('cmB').innerHTML=h; $('cmB').classList.toggle('cmmany',!!groups); }
 function cmRender(){ if(state!=='cm'||CM.view==='name') return; if(CM.view==='ideas') cmIdeasRender(); else if(CM.view==='lb') cmLbRender(); else if(CM.view==='dash') cmDashRender(); }
 function cmRows(){ return [...$('cmL').querySelectorAll('[data-i]')]; }
 function cmHL(scroll){ const R=cmRows(); CM.sel=R.length?clamp(CM.sel,0,R.length-1):0; R.forEach((r,i)=>r.classList.toggle('sel',i===CM.sel)); const b=R[CM.sel]; if(scroll&&b&&b.scrollIntoView) b.scrollIntoView({block:'nearest'}); }
 function cmNav(d){ const n=cmRows().length; if(!n){ $('cmL').scrollTop+=d*60; return; } CM.sel=(CM.sel+d+n)%n; CM.arm=''; cmHL(true); cmSel(); }
-function cmTab(t){ const n=$('cmB').children.length; if(!n) return; t=(t+n)%n; if(t===CM.tab) return; CM.tab=t; CM.sel=0; CM.arm=''; CM.dp=null; $('cmL').scrollTop=0; cmMsg('');
+function cmTab(t){ const n=$('cmB').querySelectorAll('button').length; if(!n) return; t=(t+n)%n; if(t===CM.tab) return; CM.tab=t; CM.sel=0; CM.arm=''; CM.dp=null; $('cmL').scrollTop=0; cmMsg('');
   if(CM.view==='dash') CM.dtab=t; else if(CM.view==='lb') CM.lbTab=t; else CM.itab=t; cmSel(); if(CM.view==='lb') cmLbLoad(); if(CM.view==='dash') cmDashTabLoad(); cmRender(); }
 function cmBack(){ if(CM.comp){ CM.comp=null; cmRender(); return; } if(CM.view==='dash'&&CM.dp){ CM.dp=null; cmRender(); $('cmL').scrollTop=CM.dsb||0; cmHL(true); return; } cmClose(); }
 function cmListKey(e,was){ const c=e.code; if(CM.comp){ cmCompKey(e,was); return; }
@@ -420,10 +426,18 @@ function cmCompSend(){ const ta=$('cmTa'); if(!ta||!CM.comp) return; const text=
   cmMsg(CM.net==='ok'||CM.net==='wait'?'Sending… Thanks!':'Saved on this computer. It goes on the board as soon as it can.'); cmFlush().then(()=>{ if(state==='cm'&&CM.view==='ideas'&&/^Sending/.test($('cmD').textContent)) cmMsg(cmQRead().some(x=>x.tb==='ideas')?'Saved on this computer. It goes on the board as soon as it can.':'On the board. Thanks!'); }); }
 
 // ================= leaderboards =================
-// Top 50 online players by rank (RP) and by money (the most they've had at once), plus any arcade boards (window.HSCOM).
-// Scores are only ever added, never changed: each player sends a new one when they beat their own best, and the list keeps each player's best.
-const CMLB0=[{id:'onl-rank',nm:'Rank',sub:'Top 50 online players by rank.',col:['Rank','RP']},{id:'onl-cash',nm:'Money',sub:'Top 50 online players by money: the most each one has had at once.',col:['Money','Rank']}];
-function cmLbList(){ const L=CMLB0.slice(); for(const b of CM.boards) if(!L.some(x=>x.id===b.id)) L.push(b); return L; }
+// Two sections, Online and Story, plus total play time; arcade boards join through window.HSCOM. Everyone with a username is on every board,
+// even before they've played: a first score (0 if that's what it is) goes out as soon as they pick a name.
+// Scores are only ever added, never changed: a player sends a new one when they beat their own best, and the list keeps each player's best.
+const CMLB0=[
+  {id:'onl-rank',g:'Online',nm:'Rank',sub:'Online players by rank.',col:['Rank','RP']},
+  {id:'onl-cash',g:'Online',nm:'Money',sub:'Online players by money: the most each one has had at once.',col:['Money','Rank']},
+  {id:'onl-time',g:'Online',nm:'Play time',sub:'Online players by time played. Time away from the keyboard doesn\'t count.',col:['Played','Rank']},
+  {id:'sty-prog',g:'Story',nm:'% done',sub:'Story mode: how much of the story each player has done.',col:['Done','Missions']},
+  {id:'sty-cash',g:'Story',nm:'Money',sub:'Story mode: the most money each player has had at once.',col:['Money','Story done']},
+  {id:'sty-time',g:'Story',nm:'Play time',sub:'Story mode: time played. Time away from the keyboard doesn\'t count.',col:['Played','Story done']},
+  {id:'all-time',g:'Total',nm:'Play time',sub:'Total time played, story and online together.',col:['Played','Online rank']}];
+function cmLbList(){ const L=CMLB0.slice(); for(const b of CM.boards) if(!L.some(x=>x.id===b.id)) L.push(Object.assign({g:'Arcade'},b)); return L; }
 const CMLBK='heatsix-cmlb';
 function cmLbLocal(){ try{ const o=JSON.parse(localStorage.getItem(CMLBK)||'null'); if(o&&o.top&&o.sent) return o; }catch(e){} return {top:{},sent:{}}; }
 function cmLbSave(o){ try{ localStorage.setItem(CMLBK,JSON.stringify(o)); }catch(e){} }
@@ -435,7 +449,7 @@ function cmSubmit(board,score,meta){ board=String(board||''); score=Math.round(+
   cmLbSave(o); cmFlush(); return Promise.resolve({ok:true,online:CM.net==='ok',best:Math.max(best,score)}); }
 // the best score of each player, highest first (yours is marked). Falls back to this computer's scores when the tables can't be reached
 async function cmTop(board,n){ n=clamp(n|0||10,1,100); const best=new Map(); let after=null;
-  for(let pg=0;pg<4&&best.size<n;pg++){ const Q=[CMQ.eq('board',board),CMQ.desc('score'),CMQ.lim(250)]; if(after) Q.push(CMQ.after(after));
+  for(let pg=0;pg<8&&best.size<n;pg++){ const Q=[CMQ.eq('board',board),CMQ.desc('score'),CMQ.lim(250)]; if(after) Q.push(CMQ.after(after));
     const r=await cmRun(D=>D.listRows({databaseId:CMDB,tableId:'scores',queries:Q})), L=(r&&r.rows)||[];
     for(const x of L){ const k=x.pid||x.$id; if(!best.has(k)) best.set(k,x); } if(L.length<250) break; after=L[L.length-1].$id; }
   let out=[...best.values()].map(x=>({name:String(x.name||'Player'),score:+x.score||0,t:+x.t||0,meta:x.meta||'',pid:x.pid||'',id:x.$id,me:x.pid===CM.pid}));
@@ -444,27 +458,78 @@ async function cmTop(board,n){ n=clamp(n|0||10,1,100); const best=new Map(); let
   return out.sort((a,b)=>b.score-a.score||a.t-b.t).slice(0,n); }
 function cmTopLocal(board,n){ return (cmLbLocal().top[board]||[]).slice(0,n).map(x=>({name:x.name,score:x.score,t:x.t,meta:x.meta||'',pid:x.pid,me:x.pid===CM.pid,local:true})); }
 async function cmTopSafe(board,n){ try{ return await cmTop(board,n); }catch(e){ return cmTopLocal(board,n|0||10); } }
-// online: your rank and money go up as you play; send them when they beat what was sent before (at most every 2 minutes, and on the way out)
-CM.onlT=0;
-function cmOnlScores(now){ if(!ONL.on||!ONL.op) return; if(!now&&Date.now()-CM.onlT<120000) return; const o=cmLbLocal(), rp=Math.round(+ONL.op.rp||0), cash=Math.round(P.cash||0), rk=String(rankOf(rp));
-  const a=o.sent['onl-rank|'+CM.pid], b=o.sent['onl-cash|'+CM.pid]; let any=false;
-  if(rp>0&&(a==null||rp>a)){ cmSubmit('onl-rank',rp,rk); any=true; } if(cash>0&&(b==null||cash>b)){ cmSubmit('onl-cash',cash,rk); any=true; } if(any) CM.onlT=Date.now(); }
+// this player's numbers: the game being played, or else the saves and the online character on this computer
+function cmMine(){ const on=!!(ONL.on&&ONL.op), O=on?ONL.op:opRead(OPKEY), live=!ONL.on&&netInGame(); let sp=null, sc=0, st=0;
+  for(const S of SV.list) if(S){ const q=svPct(S); if(!sp||q.n>sp.n) sp=q; st=Math.max(st,+S.play||0); }
+  const k=svNewest(); if(k!=null) sc=+SV.list[k].cash||0;
+  if(live){ const q=svPct(svSnap()); if(!sp||q.n>sp.n) sp=q; sc=+P.cash||0; st=Math.max(st,+SV.play||0); }
+  if(!sp) sp=svPct(null);
+  const rp=O?Math.max(0,Math.round(+O.rp||0)):0, ot=O?Math.round(O.pa!=null?+O.pa:+O.play||0):0;
+  return {rp,rank:O?rankOf(rp):0,ocash:O?Math.max(0,Math.round(on?+P.cash||0:+O.cash||0)):0,ot,sp,sc:Math.max(0,Math.round(sc)),st:Math.round(st),tot:Math.round(st)+ot}; }
+function cmBoardVals(m){ const rk=m.rank?String(m.rank):'', pc=m.sp.p+'%';
+  return {'onl-rank':[m.rp,rk],'onl-cash':[m.ocash,rk],'onl-time':[m.ot,rk],'sty-prog':[m.sp.n,m.sp.n+'/'+m.sp.of],'sty-cash':[m.sc,pc],'sty-time':[m.st,pc],'all-time':[m.tot,rk]}; }
+// send whatever beat this player's last score on each board: every 2 minutes at most, and on the way out. Play time only goes out after
+// 15 more minutes of it (or a minute, on the way out), so the boards don't fill up with tiny steps. Nothing goes out before there's a username.
+CM.lbT=0;
+function cmAllScores(now){ if(cmNeedName()) return; if(!now&&Date.now()-CM.lbT<120000) return; CM.lbT=Date.now(); let V; try{ V=cmBoardVals(cmMine()); }catch(e){ return; }
+  const o=cmLbLocal();
+  for(const b of CMLB0){ const v=V[b.id]; if(!v) continue; const s=Math.max(0,Math.round(+v[0]||0)), had=o.sent[b.id+'|'+CM.pid], step=b.id.endsWith('-time')?(now?60:900):1;
+    if(had==null||s>=(+had)+step) cmSubmit(b.id,s,v[1]); } }
+// what each board's two columns say
+function cmLbFmt(B,x){ const id=B.id, of=4+stMain().length, rk=x.meta?String(x.meta):'–';
+  if(id==='onl-rank') return [String(rankOf(x.score)),cmN(x.score)];
+  if(id==='onl-cash') return [money(x.score),rk];
+  if(id==='onl-time'||id==='all-time') return [cmDur(x.score),rk];
+  if(id==='sty-prog'){ const n=clamp(x.score|0,0,of); return [Math.floor(100*n/of)+'%',n+' of '+of]; }
+  if(id==='sty-cash') return [money(x.score),x.meta||'0%'];
+  if(id==='sty-time') return [cmDur(x.score),x.meta||'0%'];
+  return [cmN(x.score),cmWhen(x.t)]; }
 async function cmLbLoad(force){ const B=cmLbList()[CM.tab]; if(!B) return; const c=CM.lb[B.id]; if(!force&&c&&Date.now()-c.t<60000) return;
   CM.lb[B.id]={t:Date.now(),rows:c?c.rows:null,busy:true,local:false};
   let rows, local=false; try{ rows=await cmTop(B.id,50); }catch(e){ rows=cmTopLocal(B.id,50); local=true; }
   CM.lb[B.id]={t:Date.now(),rows,busy:false,local}; if(state==='cm'&&CM.view==='lb') cmRender(); }
-function cmLbRender(){ const BL=cmLbList(), B=BL[CM.tab]||BL[0], c=CM.lb[B.id]||{}, rows=c.rows||[]; $('cmT').textContent='Leaderboards'; cmTabs(BL.map(b=>b.nm)); cmStatus(c.local?'':'');
+function cmLbRender(){ const BL=cmLbList(), B=BL[CM.tab]||BL[0], c=CM.lb[B.id]||{}, rows=c.rows||[]; $('cmT').textContent='Leaderboards'; cmTabs(BL.map(b=>b.nm),BL.map(b=>b.g)); cmStatus(c.local?'':'');
   $('cmSub').textContent=(c.local||CM.net!=='ok'&&CM.net!=='wait'?(CM.net==='soon'?'The online leaderboard opens soon. These are the scores from this computer.':cmNetLine()+' These are the scores from this computer.'):B.sub||'')+(cmName()?' You\'re '+cmName()+'.':'');
-  const onl=B.id.startsWith('onl-'), col=B.col||['Score','When'];
+  const col=B.col||['Score','When'];
   let h=`<table class="cmtab cmlbt"><tr><th class="n">#</th><th>Player</th><th class="n">${col[0]}</th><th class="n">${col[1]}</th></tr>`;
-  rows.forEach((x,i)=>{ const v=B.id==='onl-rank'?[rankOf(x.score),cmN(x.score)]:B.id==='onl-cash'?[money(x.score),x.meta||'–']:[cmN(x.score),cmWhen(x.t)];
+  rows.forEach((x,i)=>{ const v=cmLbFmt(B,x);
     h+=`<tr data-i="${i}" class="${x.me?'me':''}"><td class="n cmpos p${i+1}">${i+1}</td><td>${cmEsc(x.name)}${x.me?' <em>you</em>':''}${x.wait?' <em>sending</em>':''}</td><td class="n">${cmEsc(v[0])}</td><td class="n">${cmEsc(v[1])}</td></tr>`; });
-  h+='</table>'; if(!rows.length) h+=`<p class="cmnone">${c.busy?'Loading…':onl?'Nobody on this board yet. Play online and climb it.':'No scores yet.'}</p>`;
-  const mine=onl&&ONL.op?ONL.op:onl?opRead(OPKEY):null; if(onl&&mine&&!rows.some(x=>x.me)) h+=`<p class="cmnone">You: ${B.id==='onl-rank'?'rank '+rankOf(+mine.rp||0)+' · '+cmN(mine.rp)+' RP':money(Math.round(+mine.cash||0))}. Not in the top 50 yet.</p>`;
+  h+='</table>'; if(!rows.length) h+=`<p class="cmnone">${c.busy?'Loading…':'Nobody on this board yet.'}</p>`;
+  if(rows.length>=50&&!rows.some(x=>x.me)&&!cmNeedName()&&CMLB0.some(b=>b.id===B.id)){ let v=null; try{ const V=cmBoardVals(cmMine())[B.id]; v=cmLbFmt(B,{score:V[0],meta:V[1]}); }catch(e){}
+    if(v) h+=`<p class="cmnone">You: ${cmEsc(v[0])}. Not in the top 50 yet.</p>`; }
   $('cmL').innerHTML=h; cmHL(false); $('cmK').innerHTML=cmHint([['D-pad','↑/↓','scroll'],['LB','Tab','board'],['Y','R','refresh'],['B','Esc','back']]); }
 function cmLbAct(k){ if(k==='y'){ cmForce(); cmLbLoad(true); cmMsg('Refreshing…'); setTimeout(()=>cmMsg(''),900); cmRender(); } else if(k==='l') cmTab(CM.tab-1); else if(k==='r') cmTab(CM.tab+1); }
 function cmOpenBoard(id,title,o){ id=String(id||''); if(!/^[a-z0-9-]{1,24}$/.test(id)) return false; if(!CM.boards.some(b=>b.id===id)&&!CMLB0.some(b=>b.id===id)) CM.boards.push({id,nm:String(title||id).slice(0,24),sub:'The best score of each player.',col:['Score','When']});
   CM.lbTab=cmLbList().findIndex(b=>b.id===id); if(state==='cm'){ cmClose(); } cmOpen('lb',state,o||{}); return true; }
+
+// ================= gifts from the owner =================
+// The owner picks a player on the dashboard and gives them something. It's a row in the gifts table with that player's id; their game
+// picks it up (every couple of minutes) and uses it the next time they're playing online, once, with a message that it's from the game's maker.
+const CMGO=[['cash',10000],['cash',100000],['cash',1000000],['rank',1],['rank',5],['guns',1],['heist',1],['biz',1]];
+const CMGKIND=['cash','rank','guns','heist','biz'];
+function cmGiftWhat(k,n,give){ n=Math.max(1,+n||0); const w=k==='cash'?money(n):k==='rank'?(n>1?n+' ranks':'a rank'):k==='guns'?'every gun, with plenty of ammo':k==='heist'?'every heist ready to run again':k==='biz'?'full businesses':'something';
+  return give?'Give '+w:w; }
+const CMGK='heatsix-gifts'; CM.gq=[]; CM.gT=0;
+function cmGiftDone(){ try{ const a=JSON.parse(localStorage.getItem(CMGK)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+async function cmGiftsCheck(){ if(!CM.reach||cmSkip()||cmNeedName()) return; const D=await cmD().catch(()=>null); if(!D) return; let r=null;
+  try{ r=await D.listRows({databaseId:CMDB,tableId:'gifts',queries:[CMQ.eq('pid',CM.pid),CMQ.lim(100)]}); }catch(e){ return; }
+  const O=ONL.op||opRead(OPKEY), done=new Set(cmGiftDone().concat(O&&Array.isArray(O.gifts)?O.gifts:[])), q=new Set(CM.gq.map(g=>g.$id));
+  for(const g of (r&&r.rows)||[]) if(!done.has(g.$id)&&!q.has(g.$id)&&CMGKIND.includes(g.kind)) CM.gq.push(g); }
+function cmGiftTick(){ if(!CM.gq.length||!ONL.on||!ONL.op||state!=='play'||performance.now()-CM.gT<4000) return; CM.gT=performance.now();
+  const g=CM.gq.shift(), O=ONL.op, k=g.kind, n=k==='cash'?clamp(+g.n||0,1,10000000):clamp(+g.n||1,1,10);
+  if(k==='cash') P.cash+=n;
+  else if(k==='rank'){ O.rp=Math.max(O.rp,RPN(Math.min(100,rankOf(O.rp)+n))); onlRankHud(); }
+  else if(k==='guns'){ for(const w of WORDER){ if(w==='fists') continue; P.owned[w]=true; if(!melee(w)) P.ammo[w]=Math.max(P.ammo[w]||0,WEAPONS[w].give*4); } }
+  else if(k==='heist'){ for(const H of HEISTS) hSt(H).cd=0; }
+  else if(k==='biz'){ for(const B of BIZ){ const st=O.biz[B.id]; if(!st) continue; if(B.club) st.pop=100; else st.sup=100; } }
+  O.gifts=(Array.isArray(O.gifts)?O.gifts:[]).concat(g.$id).slice(-300); try{ localStorage.setItem(CMGK,JSON.stringify(cmGiftDone().concat(g.$id).slice(-300))); }catch(e){}
+  opSave(true); toast('A gift from the game\'s maker: '+cmGiftWhat(k,n),'gold'); cmEv('gift',{note:String(g.$id).slice(0,64)}); cmFlush(); }
+// the dashboard's side: send one (press twice), and what's been sent to whom
+async function cmGiftSend(i){ const D=CM.dash, p=D&&D.P.get(CM.dp), o=CMGO[i]; if(!p||!o) return;
+  if(CM.arm!=='g:'+i){ CM.arm='g:'+i; cmMsg(cmGiftWhat(o[0],o[1],true)+' to '+(p.name||'this player')+'? Press again to send it.'); cmRender(); return; } CM.arm='';
+  const id=cmId('g'), row={pid:p.pid,kind:o[0],n:o[1],t:Date.now(),name:String(p.name||'').slice(0,32)}; cmMsg('Sending…');
+  try{ await cmRun(X=>X.createRow({databaseId:CMDB,tableId:'gifts',rowId:id,data:row})); (CM.gifts||(CM.gifts=[])).unshift(Object.assign({$id:id},row)); cmMsg('Sent. '+(p.name||'They')+' get'+(p.name?'s':'')+' it the next time they play online.'); cmOk(); }
+  catch(e){ cmMsg(e.cm==='deny'?"Only the owner's account can give things.":"Couldn't send it. Try again.",true); cmBad(); } cmRender(); }
 
 // ================= the owner's dashboard =================
 // Who's playing, how much and when, their rank, money and progress, sign-ins, and moderation for the ideas board and the leaderboards.
@@ -472,7 +537,8 @@ function cmOpenBoard(id,title,o){ id=String(id||''); if(!/^[a-z0-9-]{1,24}$/.tes
 const CMDT=['Overview','Players','Sign-ins','Ideas','Scores'];
 async function cmDashLoad(force){ if(CM.dashBusy||(!force&&CM.dash)) return; CM.dashErr=''; CM.dashBusy=true; CM.dashN=0; cmRender();
   try{ if(!cmUser()&&ONL.signP&&!CMMOCK) await ONL.signP.catch(()=>null); if(!cmUser()){ CM.dashErr='signin'; return; }
-    const ev=await cmList('events',[],60000,n=>{ CM.dashN=n; if(state==='cm'&&CM.view==='dash') cmStatus('Loading… '+cmN(n)+' records'); }); CM.dash=cmAgg(ev); CM.dash.at=Date.now(); CM.dash.n=ev.length; }
+    const ev=await cmList('events',[],60000,n=>{ CM.dashN=n; if(state==='cm'&&CM.view==='dash') cmStatus('Loading… '+cmN(n)+' records'); }); CM.dash=cmAgg(ev); CM.dash.at=Date.now(); CM.dash.n=ev.length;
+    try{ CM.gifts=await cmList('gifts',[CMQ.desc('t')],2000); }catch(e){ CM.gifts=[]; } }
   catch(e){ CM.dashErr=e.cm||'net'; }
   finally{ CM.dashBusy=false; if(state==='cm'&&CM.view==='dash') cmRender(); } cmDashTabLoad(); }
 function cmDashTabLoad(){ if(!cmUser()) return; if(CM.dtab===3) cmIdeasLoad(); if(CM.dtab===4&&!CM.os) cmScoresLoad(); }
@@ -486,12 +552,13 @@ function cmAgg(ev){ const alias=new Map(); for(const e of ev){ const n=String(e.
   ev.sort((a,b)=>(+a.t||0)-(+b.t||0)||(a.$sequence||0)-(b.$sequence||0));
   const P=new Map(), S=new Map(), days=new Map(), hours=new Array(24).fill(0), signins=[];
   for(const e of ev){ const t=+e.t||0; if(!t) continue; const pid=root(String(e.pid||'?'));
-    let p=P.get(pid); if(!p){ p={pid,name:'',first:t,last:t,act:0,afk:0,sess:0,signed:false,signins:0,dev:'',input:'',inp:{},rank:0,rp:0,cash:-1,ocash:-1,prog:'',hrs:new Array(24).fill(0),ss:[],hist:[{t,x:'First seen'}]}; P.set(pid,p); }
+    let p=P.get(pid); if(!p){ p={pid,name:'',first:t,last:t,act:0,afk:0,sess:0,signed:false,signins:0,dev:'',input:'',inp:{},rank:0,rp:0,cash:-1,ocash:-1,prog:'',hrs:new Array(24).fill(0),ss:[],got:new Set(),hist:[{t,x:'First seen'}]}; P.set(pid,p); }
     if(t>p.last) p.last=t; if(t<p.first) p.first=t;
     const nm=String(e.name||''); if(nm&&nm!==p.name){ if(p.name&&e.kind!=='name') p.hist.push({t,x:'Now called '+nm}); p.name=nm; }
     if(e.signed) p.signed=true;
     if(e.kind==='signin'){ p.signins++; signins.push({t,pid,dev:e.dev||''}); p.hist.push({t,x:'Signed in with an account'}); }
     if(e.kind==='name') p.hist.push({t,x:'Picked the username '+nm+(e.note?' (was '+e.note+')':'')});
+    if(e.kind==='gift'){ p.got.add(String(e.note||'')); p.hist.push({t,x:'Got a gift'}); }
     const sid=String(e.sid||'?'); let s=S.get(sid); if(!s){ s={sid,pid,t0:t,t1:t,act:0,afk:0,mode:new Set(),dev:e.dev||'',input:e.input||'',end:false}; S.set(sid,s); p.ss.push(s); }
     const a=Math.max(0,+e.act||0), f=Math.max(0,+e.afk||0), da=Math.max(0,a-s.act);
     if(a>s.act) s.act=a; if(f>s.afk) s.afk=f; if(t>s.t1) s.t1=t; if(e.kind==='end') s.end=true; if(e.mode&&e.mode!=='menu') s.mode.add(e.mode);
@@ -519,7 +586,7 @@ function cmDashRender(){ $('cmT').textContent='Dashboard'; cmTabs(CMDT); const D
   if(err&&!D){ L.innerHTML=`<p class="cmnone cmerr">${cmEsc(err)}</p>`; $('cmK').innerHTML=cmHint(keys); return; }
   if(!D){ L.innerHTML=`<p class="cmnone">${CM.dashBusy?'Reading the records…':''}</p>`; $('cmK').innerHTML=cmHint(keys); return; }
   if(CM.dtab===0) cmDashOverview(); else if(CM.dtab===1){ if(CM.dp) cmDashPlayer(); else cmDashPlayers(); } else cmDashSignins();
-  if(err) $('cmSub').textContent=err; if(!CM.dp&&CM.dtab!==0) L.scrollTop=top; }
+  if(err) $('cmSub').textContent=err; if(CM.dtab!==0) L.scrollTop=top; }
 function cmDashOverview(){ const D=CM.dash, now=Date.now(), today=cmDay(now), P=[...D.P.values()], wk=new Set(); let act=0, sl=0, sn=0;
   for(let i=0;i<7;i++){ const d=D.days.get(cmDay(today-i*864e5+36e5)); if(d) for(const p of d.pl) wk.add(p); }
   for(const p of P) act+=p.act; for(const s of D.S.values()) if(s.act>=20){ sl+=s.act; sn++; }
@@ -569,10 +636,14 @@ function cmDashPlayer(){ const p=CM.dash.P.get(CM.dp); if(!p){ CM.dp=null; cmDas
   let h=`<div class="cmph"><h2>${cmEsc(p.name||'(no name yet)')}</h2><span>${D.live.has(p.pid)?'<i class="cmlive"></i> online now · ':''}player id ${cmEsc(p.pid)}</span><button tabindex="-1" class="cmbk" data-a="back">‹ All players</button></div>`;
   h+='<div class="cmtiles">'+st('Active',cmDur(p.act))+st('AFK',cmDur(p.afk))+st('Visits',p.sess)+st('Online rank',p.rank?p.rank+' · '+cmN(p.rp)+' RP':'—')+st('Story money',p.cash>=0?money(p.cash):'—')+st('Online money',p.ocash>=0?money(p.ocash):'—')
     +st('Story',cmEsc(p.prog||'—'))+st('First seen',cmWhen(p.first,1))+st('Last seen',cmWhen(p.last,1))+st('Usually plays',p.usual)+st('Device',cmEsc(p.dev||'—'))+st('Plays with',cmInput(p.input)+(p.signed?' · has an account':''))+'</div>';
+  h+='<h3>Give them something</h3><p class="cmgsub">It arrives the next time they play online, with a message that it\'s from the game\'s maker.</p><table class="cmtab cmgift">'
+    +CMGO.map((o,i)=>{ const arm=CM.arm==='g:'+i; return `<tr data-i="${i}"><td>${cmEsc(cmGiftWhat(o[0],o[1],true))}</td><td class="n"><span class="cmacts"><button tabindex="-1" data-a="a" class="${arm?'arm':''}">${arm?'Send it?':'Give'}</button></span></td></tr>`; }).join('')+'</table>';
+  const G=(CM.gifts||[]).filter(g=>g.pid===p.pid);
+  if(G.length) h+='<h3>Gifts sent</h3><table class="cmtab"><tr><th>Sent</th><th>What</th><th>Status</th></tr>'+G.map(g=>`<tr><td>${cmWhen(+g.t,1)}</td><td>${cmEsc(cmGiftWhat(g.kind,g.n))}</td><td>${p.got.has(g.$id)?'Received':'Waiting for them to play online'}</td></tr>`).join('')+'</table>';
   h+='<h3>Visits</h3><table class="cmtab"><tr><th>Started</th><th class="n">Length</th><th class="n">Active</th><th class="n">AFK</th><th>Played</th><th>Device</th><th>Input</th></tr>'
     +p.ss.map(s=>`<tr><td>${cmWhen(s.t0,1)}</td><td class="n">${cmDur((s.t1-s.t0)/1000)}</td><td class="n">${cmDur(s.act)}</td><td class="n">${cmDur(s.afk)}</td><td>${[...s.mode].join(', ')||'menus'}${!s.end&&Date.now()-s.t1<3e5?' · still on':''}</td><td>${cmEsc(s.dev)}</td><td>${cmInput(s.input)}</td></tr>`).join('')+'</table>';
   h+='<h3>History</h3><table class="cmtab">'+p.hist.map(x=>`<tr><td>${cmWhen(x.t,1)}</td><td>${cmEsc(x.x)}</td></tr>`).join('')+'</table>';
-  $('cmL').innerHTML=h; $('cmSub').textContent=''; $('cmK').innerHTML=cmHint([['D-pad','↑/↓','scroll'],['B','Esc','all players'],['Y','R','refresh']]); }
+  $('cmL').innerHTML=h; cmHL(false); $('cmSub').textContent=''; $('cmK').innerHTML=cmHint([['D-pad','↑/↓','pick'],['A','Enter','give'],['B','Esc','all players'],['Y','R','refresh']]); }
 function cmDashSignins(){ const D=CM.dash; let h='<table class="cmtab"><tr><th>When</th><th>Player</th><th>Device</th></tr>';
   D.signins.forEach((s,i)=>{ const p=D.P.get(s.pid); h+=`<tr data-i="${i}"><td>${cmWhen(s.t,1)}</td><td><b>${cmEsc(p&&p.name||'(no name yet)')}</b></td><td>${cmEsc(s.dev)}</td></tr>`; });
   h+='</table>'; if(!D.signins.length) h+='<p class="cmnone">Nobody has signed in yet.</p>'; $('cmL').innerHTML=h; cmHL(false);
@@ -593,7 +664,7 @@ function cmDashAct(k){ const t=CM.dtab;
   if(t===1&&!CM.dp){ if(k==='a'||k==='click'){ const p=CM.pl&&CM.pl[CM.sel]; if(p){ CM.dsb=$('cmL').scrollTop; CM.dp=p.pid; cmOk(); cmRender(); $('cmL').scrollTop=0; } }
     else if(k==='l'||k==='r'){ const S=CMDS.filter(c=>!c[2]), i=S.findIndex(c=>c[0]===CM.dsort), n=S[(i+(k==='r'?1:-1)+S.length)%S.length]; CM.dsort=n[0]; CM.ddir=n[0]==='name'?1:-1; cmSel(); cmRender(); }
     else if(k==='x'||k==='x2'||k==='sp'){ CM.ddir=-CM.ddir; cmSel(); cmRender(); } return; }
-  if(t===1&&CM.dp&&k==='back'){ cmBack(); return; }
+  if(t===1&&CM.dp){ if(k==='back') cmBack(); else if(k==='a'||k==='click') cmGiftSend(CM.sel); return; }
   if(t===3){ const x=CM.iL&&CM.iL[CM.sel]; if(!x) return; if(k==='a'||k==='sp') cmIdeaTick(x); else if(k==='x'||k==='x2') cmIdeaDel(x); return; }
   if(t===4){ if(k==='l'||k==='r'){ const n=(CM.osb||[]).length; if(n){ CM.osi=(CM.osi+(k==='r'?1:-1)+n)%n; CM.sel=0; CM.arm=''; cmSel(); cmRender(); } return; }
     const r=CM.osL&&CM.osL[CM.sel]; if(r&&(k==='x'||k==='x2')) cmScoreDel(r); } }
@@ -608,7 +679,7 @@ addEventListener('resize',()=>{ if(state==='cm'&&CM.view==='dash'&&CM.dtab===0) 
   $('cmDashB').addEventListener('click',()=>{ if(state==='start') cmOpen('dash','start'); }); $('cmDashP').addEventListener('click',()=>{ if(state==='pause') cmOpen('dash','pause'); });
   $('cmChg').addEventListener('click',()=>{ if(state==='start') cmNameOpen('start'); });
   Object.assign(MTIP,{cmIdeasB:'Found a bug, or got an idea? Write it on the board, and see what has been fixed.',cmIdeasP:'Found a bug, or got an idea? Write it on the board, and see what has been fixed.',
-    cmLbB:'The top online players, by rank and by money.',cmLbP:'The top online players, by rank and by money.',cmDashB:'Owner only: players, play time, sign-ins, and the ideas board.',cmDashP:'Owner only: players, play time, sign-ins, and the ideas board.',
+    cmLbB:'Online and story leaderboards: rank, money, how much of the story is done, and time played.',cmLbP:'Online and story leaderboards: rank, money, how much of the story is done, and time played.',cmDashB:'Owner only: players, play time, sign-ins, and the ideas board.',cmDashP:'Owner only: players, play time, sign-ins, and the ideas board.',
     cmChg:()=>cmName()?'Change your username.':'Pick the name other players see.'}); }
 function cmTitleWho(){ const t=$('cmWhoT'); if(!t) return; const me=CM.me; t.innerHTML=me?'Playing as <b>'+cmEsc(me.n)+'</b>'+(me.clash?' <em class="cmbadn">taken, pick another</em>':''):'No username yet';
   $('cmChg').textContent=me&&!me.clash?'Change':'Pick one'; $('cmDashB').hidden=$('cmDashP').hidden=!CM.own; }
@@ -627,15 +698,19 @@ $('start').addEventListener('click',e=>{ const b=e.target.closest('button'); if(
 // Settings → Game: the username
 { const G=SETTABS.find(t=>t.n==='Game'); if(G){ const r0=G.rows; G.rows=()=>{ const R=r0(), i=R.findIndex(r=>r.g==='Start over'), row=[{g:'You'},{t:'Username',a(){ cmNameOpen('set'); return ''; },v:()=>cmName()||'Not picked yet',d:'The name other players, the leaderboards and the ideas board see. Your username, play time and rank are shared with the game\'s maker.'}];
     if(i<0) R.push(...row); else R.splice(i,0,...row); return R; }; } }
-// the dashboard opens for this visit once the owner types the online dev code
-function cmUnlock(){ if(CM.own) return; CM.own=true; try{ sessionStorage.setItem('heatsix-cmown','1'); }catch(e){} cmTitleWho(); }
-{ const dt0=devTry; devTry=async function(){ const r=await dt0.apply(this,arguments); if(ONL.devOk&&!CM.own){ cmUnlock(); if(state==='net') ntMsg($('ntMsg').textContent+' The owner\'s dashboard is on the title and pause screens now too.'); } return r; }; }
-{ const sp0=setPause; setPause=function(on){ sp0(on); if(on){ if(ONL.devOk) cmUnlock(); cmTitleWho(); } }; }
-{ const lo0=onlExit; onlExit=function(){ cmOnlScores(true); cmFlush(); return lo0.apply(this,arguments); }; }
+// ---- the owner: signed in with one of the owners' accounts, checked with the tables themselves (only those accounts can read who wrote each idea) ----
+async function cmOwnerCheck(){ if(!cmUser()){ cmOwnerSet(false); return; } const D=await cmD().catch(()=>null); if(!D) return;
+  try{ await D.listRows({databaseId:CMDB,tableId:'ideaby',queries:[CMQ.lim(1)]}); cmOwnerSet(true); }catch(e){ if(cmKind(e)==='deny') cmOwnerSet(false); } }
+function cmOwnerSet(on){ on=!!on; if(CM.own===on) return; CM.own=on; if(on) ONL.devOk=true; else { CM.dash=null; if(state==='cm'&&CM.view==='dash') cmClose(); devLock(); } cmTitleWho(); }
+// online dev mode belongs to the owner's account: on by itself, nothing to type, and never there for anyone else
+{ const dl0=devLock; devLock=function(){ if(CM.own) return; return dl0.apply(this,arguments); }; }
+if(window.HSCloud&&HSCloud.signOut){ const so0=HSCloud.signOut; HSCloud.signOut=async function(){ const r=await so0.apply(this,arguments); cmOwnerSet(false); return r; }; }
+{ const sp0=setPause; setPause=function(on){ sp0(on); if(on) cmTitleWho(); }; }
+{ const lo0=onlExit; onlExit=function(){ cmAllScores(true); cmFlush(); return lo0.apply(this,arguments); }; }
 // signing in: a sign-in record (never the email), and the username follows the account
-if(window.HSCloud&&HSCloud.verify){ const v0=HSCloud.verify; HSCloud.verify=async function(code){ const u=await v0.call(this,code); let old=''; try{ old=await cmAcctLink(); }catch(e){} cmEv('signin',{note:old?'from:'+old:''}); cmFlush(); return u; }; }
-if(ONL.signP) ONL.signP.then(async u=>{ if(!u) return; try{ const old=await cmAcctLink(); if(old) cmEv('link',{note:'from:'+old}); }catch(e){} }).catch(()=>{});
+if(window.HSCloud&&HSCloud.verify){ const v0=HSCloud.verify; HSCloud.verify=async function(code){ const u=await v0.call(this,code); let old=''; try{ old=await cmAcctLink(); }catch(e){} cmEv('signin',{note:old?'from:'+old:''}); cmFlush(); cmOwnerCheck(); return u; }; }
+if(ONL.signP) ONL.signP.then(async u=>{ if(!u) return; try{ const old=await cmAcctLink(); if(old) cmEv('link',{note:'from:'+old}); }catch(e){} cmOwnerCheck(); }).catch(()=>{});
 // for the arcade games (and anything else that wants a leaderboard)
 window.HSCOM={ready:CM.readyP,name:()=>cmName(),online:()=>CM.net==='ok',lbSubmit:cmSubmit,lbTop:cmTopSafe,openBoard:cmOpenBoard};
 cmTitleWho();
-setTimeout(cmProbe,CMMOCK?300:1500);
+setTimeout(()=>{ cmAllScores(true); cmProbe(); if(CMMOCK) cmOwnerCheck(); },CMMOCK?300:1500);
