@@ -526,3 +526,7 @@ body.padmode.nsw .mn .play.sel::after{background:#3a3d44}
 #wkbar.rest .wt i,#wkbar.rest .wt u{opacity:.25}#wkbar.busy .wt i{opacity:.55}
 #wkbar .wm{height:0;overflow:hidden;text-align:center;color:var(--gold);font-weight:700;transition:height .2s,margin .2s}#wkbar .wm.on{height:16px;margin-top:6px}
 #wkbar .wf{margin-top:7px;color:var(--dim);font-weight:500;font-size:11.5px;text-align:center}#wkbar .wf kbd{margin:0 2px}
+
+/* ===== police jets: the warnings on the flight display (js/53-vehicle-fixes.js) ===== */
+#vxRwr{margin-top:9px;font:900 15px/1.1 Archivo,sans-serif;letter-spacing:.08em;color:#ff5b4f}#vxRwr:empty{display:none}
+#vxRwr.blink{animation:fhblink .5s steps(2,start) infinite}#vxRwr.info{font-size:11px;font-weight:800;letter-spacing:.12em;color:#9fb6ff}

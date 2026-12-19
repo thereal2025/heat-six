@@ -608,35 +608,68 @@ function pxAITick(dt,fog){ const pp=playerPos(), cam=camera.position;
     if(A.s>=PT.L-.05){ if(A.ph==='arr'){ A.ph='park'; A.t=70+Math.random()*60; A.spd=0; for(const q of [...A.stb,...A.land]) q.visible=false; } else { A.ph='wait'; A.t=60+Math.random()*90; A.g.visible=false; A.roll2=false; if(A.eng){ try{ A.eng.stop(); }catch(e){} A.eng=null; } } } } }
 
 // ================= the fighter's missiles =================
-const PXV=new THREE.Vector3(), PXV2=new THREE.Vector3();
+// Lock on to whatever sits nearest where the nose points (police aircraft chasing you come first: VXAIR, js/53-vehicle-fixes.js) and
+// fire. Each missile drops off its rail, lights its motor and homes in on a smoke trail you can follow, and goes off in a real
+// explosion: a proximity fuse gets aircraft, anything else it hits head on. A miss blows itself up after a few seconds. The police
+// jets (js/53) fire the same missiles at you (M.cop).
+const PXV=new THREE.Vector3(), PXL={best:null,bs:0}, PXMP=[];
+function pxCand(o,v,fx,fy,fz){ if(o===v||o.exploded||o.removed||o.sunk||!o.mesh.visible) return; const air=!!o.s.air, dx=o.pos.x-v.pos.x, dy=(o.pos.y||0)+(o.s.wy||1)-v.pos.y-v.s.wy, dz=o.pos.z-v.pos.z, d=Math.hypot(dx,dy,dz);
+  if(d<(air?15:25)||d>(o.cop?1700:1300)) return; const c=(dx*fx+dy*fy+dz*fz)/d; if(c<.93) return; const sc=((1-c)*900+d*(air?.25:1))*(o.cop?.55:1); if(sc<PXL.bs){ PXL.bs=sc; PXL.best=o; } }
 function pxFighter(dt,v){ const m=v.m; v.misN=v.misN===undefined?4:v.misN; v.rel=(v.rel||0)-dt;
   if(v.misN<=0&&v.rel<=0){ v.misN=4; for(const q of m.mis) q.visible=true; toast('Missiles reloaded','gold'); }
-  // lock on: whatever is closest to where the nose points
-  const fx=Math.sin(v.h)*Math.cos(v.pitch), fy=Math.sin(v.pitch), fz=Math.cos(v.h)*Math.cos(v.pitch); let best=null, bs=1e9;
-  for(const o of vehicles){ if(o===v||o.exploded||o.removed||o.sunk||!o.mesh.visible) continue; const dx=o.pos.x-v.pos.x, dy=(o.pos.y||0)+1-v.pos.y, dz=o.pos.z-v.pos.z, d=Math.hypot(dx,dy,dz); if(d<25||d>1300) continue;
-    const c=(dx*fx+dy*fy+dz*fz)/d; if(c<.93) continue; const sc=(1-c)*900+d*(o.s.air?.25:1); if(sc<bs){ bs=sc; best=o; } }
+  // lock on: whatever is closest to where the nose points (police aircraft count for more)
+  const fx=Math.sin(v.h)*Math.cos(v.pitch), fy=Math.sin(v.pitch), fz=Math.cos(v.h)*Math.cos(v.pitch); PXL.best=null; PXL.bs=1e9;
+  for(const o of vehicles) pxCand(o,v,fx,fy,fz); for(const o of VXAIR) pxCand(o,v,fx,fy,fz); const best=PXL.best;
   if(best!==PX.cand){ PX.cand=best; PX.candT=0; } else PX.candT+=dt; const had=PX.lock; PX.lock=best&&PX.candT>.6?best:null; if(PX.lock&&PX.lock!==had) uiSnd('blip');
-  const el=pxLockEl(); if(best){ PXV.set(best.pos.x,(best.pos.y||0)+1.2,best.pos.z).project(camera); if(PXV.z<1){ el.hidden=false; el.style.left=((PXV.x*.5+.5)*innerWidth)+'px'; el.style.top=((-PXV.y*.5+.5)*innerHeight)+'px'; el.className=PX.lock?'on':''; } else el.hidden=true; } else el.hidden=true;
-  const ms=$('pxMs'); if(ms){ const t='Missiles '+'◆'.repeat(Math.max(0,v.misN))+'◇'.repeat(4-Math.max(0,v.misN))+(v.misN<=0?' · reloading':'')+' · '+(inputMode==='pad'?'B / X':'F')+' to fire'; if(ms.textContent!==t) ms.textContent=t; ms.hidden=false; }
-  // fire
-  let gp=null; try{ gp=PAD.on?getPad():null; }catch(e){} const pr=!!(keys.KeyF||(gp&&((gp.buttons[1]&&gp.buttons[1].pressed)||(gp.buttons[2]&&gp.buttons[2].pressed))));
+  const el=pxLockEl(); if(best){ const by=(best.pos.y||0)+(best.s.wy||1); PXV.set(best.pos.x,by,best.pos.z).project(camera);
+    if(PXV.z<1){ el.hidden=false; el.style.left=((PXV.x*.5+.5)*innerWidth)+'px'; el.style.top=((-PXV.y*.5+.5)*innerHeight)+'px'; el.className=PX.lock?'on':'';
+      const t=(best.cop?best.nm+' · ':'')+Math.round(Math.hypot(best.pos.x-v.pos.x,by-v.pos.y-v.s.wy,best.pos.z-v.pos.z))+' m'; if(el.firstChild.textContent!==t) el.firstChild.textContent=t; } else el.hidden=true; } else el.hidden=true;
+  const ms=$('pxMs'); if(ms){ const t='Missiles '+'◆'.repeat(Math.max(0,v.misN))+'◇'.repeat(4-Math.max(0,v.misN))+(v.misN<=0?' · reloading':'')+' · '+(inputMode==='pad'?(PADN[BIND.pad.punch]||'B')+' / '+(PADN[BIND.pad.punch2]||'X'):KEYL.kb.shoot)+' to fire'; if(ms.textContent!==t) ms.textContent=t; ms.hidden=false; }
+  // fire: Shoot on the keyboard (F or a left click), either Punch button on a controller (B or X), whatever you set them to in Controls
+  const pr=!!(keys.KeyF||(PAD.on&&(vxPadDown(1)||vxPadDown(2))));
   PX.cd-=dt; if(pr&&!PX.fp&&v.misN>0&&PX.cd<=0&&!v.exploded){ PX.cd=.35; const i=m.mis.findIndex(q=>q.visible); if(i>=0){ const q=m.mis[i]; q.visible=false; v.misN--; if(v.misN<=0) v.rel=4;
-      q.getWorldPosition(PXV); const sp=Math.max(40,(v.spd||0)+30), g=new THREE.Group(), body=new THREE.Mesh(pxMissileGeo(),MULTI), fl=new THREE.Mesh(FXG,RKF); fl.scale.setScalar(.3); fl.position.z=-1.6; g.add(body,fl); g.position.copy(PXV); scene.add(g);
-      PX.mis.push({g,fl,x:PXV.x,y:PXV.y,z:PXV.z,dx:fx,dy:fy,dz:fz,sp,t:0,tg:PX.lock,src:v,puff:0}); gunS('rpg',PXV.x,PXV.z,...(WEAPONS.rpg.snd||[])); rumble(.5,.4,160); if(P.shotCD<=0){ P.shotCD=4; crime(1,'Missile launch',.5,v.pos.x,v.pos.z,true); } } }
+      q.getWorldPosition(PXV); pxMisFire(PXV.x,PXV.y,PXV.z,fx,fy,fz,Math.max(40,(v.spd||0)+25),PX.lock,v,false); rumble(.5,.4,160); if(P.shotCD<=0){ P.shotCD=4; crime(1,'Missile launch',.5,v.pos.x,v.pos.z,true); } } }
   PX.fp=pr; }
-const pxLockEl=()=>{ let e=$('pxLock'); if(!e){ e=document.createElement('div'); e.id='pxLock'; e.hidden=true; ($('hud')||document.body).appendChild(e); } return e; };
-function pxMisTick(dt){ for(let k=PX.mis.length-1;k>=0;k--){ const M=PX.mis[k]; M.t+=dt; M.sp=Math.min(270,M.sp+190*dt);
-    const tg=M.tg&&!M.tg.exploded&&!M.tg.removed?M.tg:null;
-    if(tg&&M.t>.15){ const dx=tg.pos.x-M.x, dy=(tg.pos.y||0)+1-M.y, dz=tg.pos.z-M.z, d=Math.hypot(dx,dy,dz)||1, k2=Math.min(1,dt*3.2); M.dx+=(dx/d-M.dx)*k2; M.dy+=(dy/d-M.dy)*k2; M.dz+=(dz/d-M.dz)*k2; const l=Math.hypot(M.dx,M.dy,M.dz)||1; M.dx/=l; M.dy/=l; M.dz/=l;
-      if(d<5){ tg.meT=time; scene.remove(M.g); PX.mis.splice(k,1); if(tg.s.armored) damage(tg,300,0); else explode(tg); continue; } }
-    const step=M.sp*dt, R=makeRay(Math.atan2(M.dx,M.dz),Math.asin(clamp(M.dy,-1,1)),M.x,M.z,M.y), h=shootRay(R,step); let hit=h.kind?h:null;
-    const nx=M.x+M.dx*step, ny=M.y+M.dy*step, nz=M.z+M.dz*step; if(!hit&&ny<=groundAt(nx,nz)+.05) hit={x:nx,y:ny,z:nz}; if(!hit&&M.t>7) hit={x:M.x,y:M.y,z:M.z};
-    M.puff+=step; while(M.puff>2.2){ M.puff-=2.2; rkPuff(M.x-M.dx*M.puff,M.y-M.dy*M.puff,M.z-M.dz*M.puff); }
-    if(hit){ scene.remove(M.g); PX.mis.splice(k,1); const v=h.kind==='veh'?h.hit:null; if(v){ v.meT=time; if(v.s.armored&&!v.exploded) damage(v,300,0); else if(!v.exploded) explode(v); } else blast(hit.x-M.dx*.5,Math.max(hit.y,groundAt(hit.x,hit.z)+.4),hit.z-M.dz*.5,12); continue; }
-    M.x=nx; M.y=ny; M.z=nz; M.g.position.set(nx,ny,nz); M.g.lookAt(nx+M.dx,ny+M.dy,nz+M.dz); M.fl.scale.setScalar(.25+Math.random()*.12); } }
+const pxLockEl=()=>{ let e=$('pxLock'); if(!e){ e=document.createElement('div'); e.id='pxLock'; e.hidden=true; e.innerHTML='<b></b>'; ($('hud')||document.body).appendChild(e); } return e; };
+// launch one: the body and its motor flame come from a small pool (js/53 builds the flame)
+function pxMisFire(x,y,z,dx,dy,dz,sp,tg,src,cop){ let g=PXMP.pop(); if(!g){ g=new THREE.Group(); const b=new THREE.Mesh(pxMissileGeo(),MULTI); b.castShadow=true; g.add(b); vxMisFlame(g); }
+  g.position.set(x,y,z); g.lookAt(x+dx,y+dy,z+dz); g.children[1].visible=false; scene.add(g);
+  const M={g,fl:g.children[1],x,y,z,dx,dy,dz,sp,t:0,tg,src,cop:!!cop,puff:0,lit:false,life:cop?8:8.5}; PX.mis.push(M);
+  gunS('rpg',x,z,...(WEAPONS.rpg.snd||[])); return M; }
+function pxMisEnd(k){ const M=PX.mis[k]; PX.mis.splice(k,1); scene.remove(M.g); if(PXMP.length<12) PXMP.push(M.g); }
+// turn toward (ax,ay,az) by at most w radians
+function pxTurn(M,ax,ay,az,w){ const l=Math.hypot(ax,ay,az)||1, ux=ax/l, uy=ay/l, uz=az/l, c=clamp(M.dx*ux+M.dy*uy+M.dz*uz,-1,1), a=Math.acos(c);
+  if(a<=w){ M.dx=ux; M.dy=uy; M.dz=uz; return; } const k=w/a; M.dx+=(ux-M.dx)*k; M.dy+=(uy-M.dy)*k; M.dz+=(uz-M.dz)*k; const n=Math.hypot(M.dx,M.dy,M.dz)||1; M.dx/=n; M.dy/=n; M.dz/=n; }
+function pxMisTick(dt){ for(let k=PX.mis.length-1;k>=0;k--){ const M=PX.mis[k]; M.t+=dt;
+    if(M.t<.16){ const s=M.sp*dt; M.x+=M.dx*s; M.y+=M.dy*s-dt*30*M.t; M.z+=M.dz*s; M.g.position.set(M.x,M.y,M.z); continue; } // off the rail: it drops clear of the wing before the motor lights
+    if(!M.lit){ M.lit=true; M.fl.visible=true; vxMisLit(M); }
+    M.sp=Math.min(M.cop?235:300,M.sp+(M.cop?150:190)*dt);
+    const tg=M.tg&&!M.tg.exploded&&!M.tg.removed&&!(M.tg.sinkT>=0)?M.tg:null; let cx=0, cy=0, cz=0;
+    if(tg){ cx=tg.pos.x; cy=(tg.pos.y||0)+(tg.s.wy||1); cz=tg.pos.z; const ex=cx-M.x, ey=cy-M.y, ez=cz-M.z, ld=Math.min(2,Math.hypot(ex,ey,ez)/M.sp)*.9; // aim where it's going to be
+      pxTurn(M,ex+(tg.vx||0)*ld,ey+(tg.vy||0)*ld,ez+(tg.vz||0)*ld,(M.cop?1.65:3.4)*dt); }
+    const step=M.sp*dt, nx=M.x+M.dx*step, ny=M.y+M.dy*step, nz=M.z+M.dz*step;
+    if(tg){ const ox=cx-M.x, oy=cy-M.y, oz=cz-M.z, u=clamp(ox*M.dx+oy*M.dy+oz*M.dz,0,step), qx=ox-M.dx*u, qy=oy-M.dy*u, qz=oz-M.dz*u, r=tg.s.air?(M.cop?9:7):4.5; // the proximity fuse
+      if(qx*qx+qy*qy+qz*qz<r*r){ pxMisEnd(k); pxMisHit(M,tg,M.x+M.dx*u,M.y+M.dy*u,M.z+M.dz*u); continue; } }
+    let hit=null;
+    if(M.cop){ const w=segHit(M.x,M.z,nx,nz,M.y,ny); if(w<=1) hit={x:M.x+(nx-M.x)*w,y:M.y+(ny-M.y)*w,z:M.z+(nz-M.z)*w}; }
+    else { const R=makeRay(Math.atan2(M.dx,M.dz),Math.asin(clamp(M.dy,-1,1)),M.x,M.z,M.y), h=shootRay(R,step); if(h.kind) hit=h; }
+    if(!hit){ const gy=groundAt(nx,nz); if(ny<=gy+.05) hit={x:nx,y:gy+.05,z:nz}; }
+    vxMisTrail(M,step);
+    if(hit){ pxMisEnd(k); const o=hit.kind==='veh'?hit.hit:null; if(o) pxMisHit(M,o,hit.x,hit.y,hit.z); else pxMisBoom(M,hit.x-M.dx*.5,hit.y-M.dy*.5,hit.z-M.dz*.5,false); continue; }
+    if(M.t>M.life){ pxMisEnd(k); pxMisBoom(M,M.x,M.y,M.z,true); continue; } // missed: it blows itself up
+    M.x=nx; M.y=ny; M.z=nz; M.g.position.set(nx,ny,nz); M.g.lookAt(nx+M.dx,ny+M.dy,nz+M.dz); vxMisGlow(M); } }
+// it got what it was chasing: a police aircraft takes the hit itself (tg.hit), you get hurt, anything else is wrecked
+function pxMisHit(M,tg,x,y,z){ const air=!!tg.s.air||y>groundAt(x,z)+6;
+  if(tg.hit){ vxAirBoom(x,y,z,.85); tg.hit(400); return; }
+  if(M.cop){ vxAirBoom(x,y,z,.85); if(!god()) damage(tg,150,14); return; }
+  tg.meT=time; if(tg.s.armored){ if(air) vxAirBoom(x,y,z,.85); else { fireball(x,z); if(HSA()) try{ HSAudio.explosion({x,z},1.2); }catch(e){} } damage(tg,300,0); }
+  else { if(air) vxAirBoom(x,y,z,.6); explode(tg); } }
+// a wall, the ground, or nothing at all: the blast does the rest (up in the air it's an airburst, see vxAirBlast)
+function pxMisBoom(M,x,y,z,self){ if(y>groundAt(x,z)+8) return vxAirBlast(x,y,z,self?7:11,M.cop,self?.55:1); blast(x,Math.max(y,groundAt(x,z)+.4),z,self?6:12,M.cop); }
 (()=>{ const st=document.createElement('style'); st.textContent=`#pxLock{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;pointer-events:none;border:2px solid rgba(255,255,255,.7);border-radius:4px;transition:border-color .15s,transform .15s;transform:scale(1.15)}
 #pxLock::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:rgba(255,255,255,.8);border-radius:50%}
-#pxLock.on{border-color:#ff4b3e;transform:scale(1);box-shadow:0 0 12px rgba(255,75,62,.55)}#pxLock[hidden]{display:none}
+#pxLock b{position:absolute;left:50%;top:100%;margin-top:5px;transform:translateX(-50%);white-space:nowrap;font:800 10px/1 Archivo,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#pxLock.on{border-color:#ff4b3e;transform:scale(1);box-shadow:0 0 12px rgba(255,75,62,.55)}#pxLock.on b{color:#ff6b5e}#pxLock[hidden]{display:none}
 #pxMs{margin-top:9px;font:800 11px/1.2 Archivo,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--paper,#fff);opacity:.9}#pxMs[hidden]{display:none}`; document.head.appendChild(st);
   const f=$('fhud'); if(f){ const d=document.createElement('div'); d.id='pxMs'; d.hidden=true; f.appendChild(d); } })();
 

@@ -543,9 +543,9 @@ function radioStep(d){
 }
 function radioHud(force){
   const el=$('radio'); if(!window.HSAudio||!HSAudio.ready){ return false; }
-  const R=HSAudio.radio, on=R.isOn?R.isOn():R.index>=0, np=on?R.nowPlaying():null;
-  const txt=np?`${np.station}${String(np.station).includes(np.freq)?'':' '+np.freq} · ${np.title} — ${np.artist}`:'Radio off · '+(inputMode==='pad'?'d-pad ◀ ▶':'R')+' to tune';
-  if(txt!==SND.np||force){ SND.np=txt; el.textContent=txt; if(np&&np.color) el.style.borderRightColor=np.color; }
+  const R=HSAudio.radio, on=(R.isOn?R.isOn():true)&&R.index>=0, np=on?R.nowPlaying():null; // (switched off, the station list says 'Radio Off' with no song: say it plainly)
+  const txt=np?`${np.station}${String(np.station).includes(np.freq)?'':' '+np.freq} · ${np.title} — ${np.artist}`:'Radio off · '+(inputMode==='pad'?'d-pad ◀ ▶':keyName(BIND.kb.radio))+' to tune';
+  if(txt!==SND.np||force){ SND.np=txt; el.textContent=txt; el.style.borderRightColor=np&&np.color?np.color:'#6b6f78'; }
   return true;
 }
 function soundTick(dt){
