@@ -51,25 +51,29 @@ function qgBoard(c,k,X){ c.save(); for(let f=0;f<8;f++) for(let r=1;r<=8;r++){ c
   c.lineWidth=2/k; c.strokeStyle='rgba(124,77,255,.8)'; c.strokeRect(-360,-360,640,640); c.fillStyle='#fff'; c.font=`800 ${15/k}px Archivo, sans-serif`; c.textAlign='center'; c.textBaseline='middle'; for(let i=0;i<8;i++){ c.fillText('abcdefgh'[i],-320+i*80,292); c.fillText('abcdefgh'[i],-320+i*80,-372); c.fillText(i+1,-374,QGZ(i+1)); c.fillText(i+1,294,QGZ(i+1)); } c.restore(); }
 
 // ================= 12. The Wagon (setup) =================
+// Gage Salvage: a scrapyard out on Eglinton Avenue West, past Kipling (js/56-outer-city.js builds it). gx,gz: the gate
+const WZWAG={x:-1075,z:-697,gx:-1075,gz:-656};
 mission_({id:'wagon',name:'The Wagon',who:'mari',prep:1,need:['gambit'],at:{x:361,z:149.7,h:Math.PI/2},reward:1500,
-  desc:'Setup for the streetcar job: take a pickup from a scrapyard in the Port Lands. No dents.',
-  offer(){ smTxt('mari','found our truck. 79 pickup, port lands, perfect bed height for robbing a streetcar. come by the shop'); },
+  desc:'Setup for the streetcar job: take a pickup from Gage\'s scrapyard out in Etobicoke and drive it all the way back. No dents.',
+  offer(){ smTxt('mari','found our truck. 79 pickup, out in etobicoke, perfect bed height for robbing a streetcar. come by the shop'); },
   intro(done){ stStage({Dev:[362,151],Mari:[364.4,150.6]}); stScene(['Mari','Dev'],[
-      ['Mari','There\'s a \'79 pickup in a yard in the Port Lands. One owner, no rust, bed\'s exactly streetcar high.'],
+      ['Mari','There\'s a \'79 pickup in a scrapyard out on Eglinton West, past the 427. One owner, no rust, bed\'s exactly streetcar high.'],
       ['Dev','Who\'s the owner?'],
-      ['Mari','Preston Gage\'s security guys. They use it as a picnic table.',{shot:'close'}],
+      ['Mari','Preston Gage. It\'s his yard. His security guys use it as a picnic table.',{shot:'close'}],
+      ['Dev','Etobicoke. That\'s basically Winnipeg.'],
       ['Mari','I have to cut the sides off it tonight, so bring it to me straight. I can\'t weld a banana.']
     ],()=>{ smHide(stN('Mari')); done(); }); },
   steps:X=>[
-    {o:'Go to the yard in the Port Lands',tg:{x:540,z:240},r:14,mk:false,cp:true,on(){ stDevCar(369,154.8,Math.PI/2); wagSet(); },tick:()=>hyp(playerPos().x-563,playerPos().z-212)<62},
+    {o:'Go to Gage Salvage, out on Eglinton Avenue West',tg:{x:WZWAG.gx,z:WZWAG.gz},r:14,mk:false,cp:true,on(){ stDevCar(369,154.8,Math.PI/2); wagSet(); },tick:()=>hyp(playerPos().x-WZWAG.x,playerPos().z-WZWAG.z)<62},
     {o:()=>P.car===ST.x.tk?'Get it out of there':`Steal the pickup${gLeft(ST.gs)?`. Guards: ${gLeft(ST.gs)}`:''}`,tg:X=>X.tk&&X.tk.pos,r:3,mk:false,cp:true,calm:true,on(X,r){ if(r||!X.tk||X.tk.removed) wagSet(); if(melee(P.weapon)) stArm('pistol',60); stSay('Mari','Lunch crew of six. Don\'t shoot the truck. I will know.'); },
       tick(X){ if(!stOK(X.tk)){ stFail('You wrecked the truck.'); return false; } return P.car===X.tk; },mm(c,k,dot,X){ gDots(c,k,ST.gs); if(X.tk) dot(X.tk.pos.x,X.tk.pos.z,'#ffc23d'); }},
     {o:'Bring the pickup to Mari. No dents.',tg:{x:361,z:156},r:6,veh:X=>X.tk,vehNm:'the pickup',vehWhy:'That\'s not a truck any more, it\'s a sculpture.',clear:true,calm:true,
-      on(X){ X.h0=X.tk.hp; X.L=stHunt(2); for(const g of ST.gs) g.guard=false; stTalk([['Mari','How\'s she drive?'],['Dev','Like a boat full of wrenches.'],['Mari','That\'s the ORIGINAL SUSPENSION, Dev. Respect.'],['Dev','They\'re shooting at the original suspension!'],['Mari','You know I fixed Rook\'s car in high school? She paid me in chess lessons. I still can\'t play. Great tipper though.']],{wait:2,car:true}); },
-      tick(X){ if(X.L.length) stHuntLeft(X.L); const k=(X.tk.hp-X.h0*.35)/(X.h0*.65); ST.bar={l:'Condition',v:k,t:Math.round(clamp(k,0,1)*100)+'%',c:'#e2492f'}; if(k<=0){ stFail('Mari can\'t weld that.'); return false; } return inMk(361,156,6,true)&&!WA.stars; },off(){ ST.bar=null; ST.crew=false; }}
+      on(X){ X.h0=X.tk.hp; X.L=[]; X.hunt=0; for(const g of ST.gs) g.guard=false; stTalk([['Mari','How\'s she drive?'],['Dev','Like a boat full of wrenches.'],['Mari','That\'s the ORIGINAL SUSPENSION, Dev. Respect.'],['Dev','They\'re shooting at the original suspension!'],['Mari','Take the 427 down to the Gardiner. Nobody chases anybody on the Gardiner. It\'s too sad.'],['Mari','You know I fixed Rook\'s car in high school? She paid me in chess lessons. I still can\'t play. Great tipper though.']],{wait:2,car:true}); },
+      tick(X){ const pp=playerPos(); if(!X.hunt&&pp.x>CITYB.x0&&pp.x<CITYB.x1&&pp.z>CITYB.z0&&pp.z<CITYB.z1){ X.hunt=1; X.L=stHunt(2); if(X.L.length) stSay('Mari','Two of Gage\'s cars just picked you up at the city line. Keep her off the curbs!'); } /* his guys catch up once you're back on city streets */
+        if(X.L.length) stHuntLeft(X.L); const k=(X.tk.hp-X.h0*.35)/(X.h0*.65); ST.bar={l:'Condition',v:k,t:Math.round(clamp(k,0,1)*100)+'%',c:'#e2492f'}; if(k<=0){ stFail('Mari can\'t weld that.'); return false; } return inMk(361,156,6,true)&&!WA.stars; },off(){ ST.bar=null; ST.crew=false; }}
   ],
   end:'Mari has the truck.',won(first){ if(first) smLater(6,()=>smTxt('mari','beautiful. cutting the sides off now. she screamed a little. (the truck)')); }});
-function wagSet(){ const X=ST.x; X.tk=stCar('pickup','#8a5a2b',{x:570,z:206,h:Math.PI},{hp:280}); for(const [x,z,h] of [[566,202,2],[574,202,-2],[570,212,0],[558,222,3],[584,222,3],[564,190,3]]) stG(x,z,h,{r:30,hp:80}); }
+function wagSet(){ const X=ST.x, Y=WZWAG; X.tk=stCar('pickup','#8a5a2b',{x:Y.x+13,z:Y.z-3,h:0},{hp:280}); for(const [x,z,h] of [[Y.x+9,Y.z-7,2],[Y.x+17,Y.z-7,-2],[Y.x+13,Y.z+7,0],[Y.x-8,Y.z+15,3],[Y.x+30,Y.z+12,3],[Y.x+4,Y.z-22,3]]) stG(x,z,h,{r:30,hp:80}); }
 
 // ================= 13. Out of Service (setup) =================
 const YARD={x:-440,z:200}, YKEY={x:-467,z:200};
