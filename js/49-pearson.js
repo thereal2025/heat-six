@@ -614,14 +614,14 @@ function pxAITick(dt,fog){ const pp=playerPos(), cam=camera.position;
 // fire. Each missile drops off its rail, lights its motor and homes in on a smoke trail you can follow, and goes off in a real
 // explosion: a proximity fuse gets aircraft, anything else it hits head on. A miss blows itself up after a few seconds. The police
 // jets (js/53) fire the same missiles at you (M.cop).
-const PXV=new THREE.Vector3(), PXL={best:null,bs:0}, PXMP=[];
+const PXV=new THREE.Vector3(), PXLK={best:null,bs:0}, PXMP=[];
 function pxCand(o,v,fx,fy,fz){ if(o===v||o.exploded||o.removed||o.sunk||!o.mesh.visible) return; const air=!!o.s.air, dx=o.pos.x-v.pos.x, dy=(o.pos.y||0)+(o.s.wy||1)-v.pos.y-v.s.wy, dz=o.pos.z-v.pos.z, d=Math.hypot(dx,dy,dz);
-  if(d<(air?15:25)||d>(o.cop?1700:1300)) return; const c=(dx*fx+dy*fy+dz*fz)/d; if(c<.93) return; const sc=((1-c)*900+d*(air?.25:1))*(o.cop?.55:1); if(sc<PXL.bs){ PXL.bs=sc; PXL.best=o; } }
+  if(d<(air?15:25)||d>(o.cop?1700:1300)) return; const c=(dx*fx+dy*fy+dz*fz)/d; if(c<.93) return; const sc=((1-c)*900+d*(air?.25:1))*(o.cop?.55:1); if(sc<PXLK.bs){ PXLK.bs=sc; PXLK.best=o; } }
 function pxFighter(dt,v){ const m=v.m; v.misN=v.misN===undefined?4:v.misN; v.rel=(v.rel||0)-dt;
   if(v.misN<=0&&v.rel<=0){ v.misN=4; for(const q of m.mis) q.visible=true; toast('Missiles reloaded','gold'); }
   // lock on: whatever is closest to where the nose points (police aircraft count for more)
-  const fx=Math.sin(v.h)*Math.cos(v.pitch), fy=Math.sin(v.pitch), fz=Math.cos(v.h)*Math.cos(v.pitch); PXL.best=null; PXL.bs=1e9;
-  for(const o of vehicles) pxCand(o,v,fx,fy,fz); for(const o of VXAIR) pxCand(o,v,fx,fy,fz); const best=PXL.best;
+  const fx=Math.sin(v.h)*Math.cos(v.pitch), fy=Math.sin(v.pitch), fz=Math.cos(v.h)*Math.cos(v.pitch); PXLK.best=null; PXLK.bs=1e9;
+  for(const o of vehicles) pxCand(o,v,fx,fy,fz); for(const o of VXAIR) pxCand(o,v,fx,fy,fz); const best=PXLK.best;
   if(best!==PX.cand){ PX.cand=best; PX.candT=0; } else PX.candT+=dt; const had=PX.lock; PX.lock=best&&PX.candT>.6?best:null; if(PX.lock&&PX.lock!==had) uiSnd('blip');
   const el=pxLockEl(); if(best){ const by=(best.pos.y||0)+(best.s.wy||1); PXV.set(best.pos.x,by,best.pos.z).project(camera);
     if(PXV.z<1){ el.hidden=false; el.style.left=((PXV.x*.5+.5)*innerWidth)+'px'; el.style.top=((-PXV.y*.5+.5)*innerHeight)+'px'; el.className=PX.lock?'on':'';
