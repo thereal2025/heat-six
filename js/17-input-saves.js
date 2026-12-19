@@ -7,11 +7,11 @@ let state='start', farCam=false, muted=false, inputMode='kb';
 // "Use" and the game sees E. Menus, the phone and typing always use the normal keys. Mouse: left button shoots, right button aims
 // (move the mouse to aim, WASD steps while aiming), the wheel picks weapons or zooms a scope, hold the middle button to look around.
 const KBA=[['fwd','Forward · gas · swim','KeyW',-1],['back','Back · brake / reverse','KeyS',-1],['left','Left · steer left','KeyA',-1],['right','Right · steer right','KeyD',-1],
-  ['sprint','Sprint · helicopter down · plane dive','ShiftLeft',-1],['punch','Punch · handbrake · helicopter up · plane climb','Space',-1],
+  ['sprint','Sprint · helicopter down · plane dive','ShiftLeft',-1],['punch','Punch · handbrake · helicopter up · plane climb','Space',-1],['jump','Jump · vault · climb (on foot)','KeyX',-1],
   ['use','Use · get in and out · doors, counters · aircraft yaw right','KeyE',-1],['shoot','Shoot','KeyF',0],['aim','Aim (hold)','KeyK',2],
   ['next','Next weapon · aircraft yaw left','KeyQ',-1],['wheel','Weapon wheel (hold)','Tab',-1],['dbl','Aiming out of a car: swing left','KeyJ',-1],['dbr','Aiming out of a car: swing right','KeyL',-1],
   ['horn','Horn / siren','KeyH',-1],['radio','Next radio station (in a car)','KeyR',-1],['cam','Far camera','KeyC',-1],['phone','Phone','KeyT',-1],['map','Map','KeyM',-1],['online','Online menu','KeyO',-1],['mute','Sound on / off','KeyN',-1]];
-const PDA=[['sprint','Sprint · handbrake',0],['punch','Punch',1],['punch2','Punch (second button)',2],['use','Use · get in and out · doors, counters',3],
+const PDA=[['sprint','Sprint · handbrake',0],['punch','Punch',1],['jump','Jump · vault · climb (on foot)',2],['use','Use · get in and out · doors, counters',3],
   ['wheel','Weapon wheel (hold) · aim out of a car · plane rudder',4],['next','Next weapon · shoot out of a car · plane rudder',5],['aim','Aim · brake / reverse · helicopter down',6],['shoot','Shoot · gas · helicopter up · throttle',7],
   ['cam','Far camera',8],['cam2','Far camera (second button)',11],['horn','Horn / siren',10],['phone','Phone · scope zoom in',12],['map','Map · scope zoom out',13],['prev','Previous weapon / radio station',14],['nextd','Next weapon / radio station',15]];
 const PADN=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','D-pad up','D-pad down','D-pad left','D-pad right','Guide'];
@@ -160,6 +160,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyE') actUse();
   if(e.code==='KeyQ'&&!(P.car&&P.car.s.air)) actCycle(1); // in an aircraft Q is the left rudder
   if(e.code==='Space') actPunch();
+  if(e.code==='KeyX') jcPress(); // X: jump, vault, climb (js/54-jump-climb.js)
   if(e.code==='KeyC') actCam();
   if(e.code==='KeyH') actHorn();
   if(e.code==='KeyR'&&P.mode==='car') radioStep(e.shiftKey?-1:1); // in a car: next radio station (Shift+R: back)
@@ -223,7 +224,8 @@ function readPad(){
   else if(phonePad(edge)){} // phone open: d-pad and face buttons belong to it
   else {
     if(edge(3)) actUse();                  // Y: get in / out
-    if(edge(1)||edge(2)) actPunch();       // B or X: punch
+    if(edge(1)) actPunch();                // B: punch
+    if(edge(2)) jcPress();                 // X: jump, vault, climb (js/54-jump-climb.js)
     const radioPad=P.mode==='car'&&!P.dbAim; // in a car, the d-pad tunes the radio (hold LB to aim, then it picks weapons)
     if(edge(14)){ if(radioPad) radioStep(-1); else actCycle(-1); }   // d-pad left: previous weapon / station
     if(edge(15)){ if(radioPad) radioStep(1); else actCycle(1); }     // d-pad right: next weapon / station
