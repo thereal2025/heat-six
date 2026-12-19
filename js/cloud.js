@@ -1,7 +1,8 @@
 // Heat Six online saves (window.HSCloud).
 // Players sign in with their email: Appwrite emails them a 6-digit code (Email OTP), and the code opens a session.
 // Their save slots are then kept in their own Appwrite account preferences, so they follow them to any computer.
-// There is no database: each player can only read and write their own account. The project ID and endpoint below are
+// Each player can only read and write their own account. The shared tables (usernames, the ideas board, leaderboards and
+// play-time records, database 'hs') are used by 50-community.js through db() below. The project ID and endpoint below are
 // public identifiers (like an address), not secrets. Appwrite only accepts requests from the hostnames added as Web
 // platforms in the project (thereal2025.github.io), plus localhost for testing.
 (function(){
@@ -9,11 +10,11 @@
   const ENDPOINT='https://tor.cloud.appwrite.io/v1', PROJECT='6b18720000356c88dec6';
   const SDK='https://cdn.jsdelivr.net/npm/appwrite@30.0.0/dist/iife/sdk.js';
   const KEY='hs1', OKEY='hs1o', SLOTS=11; // prefs key the saves live under, and how many slots (0 = autosave, 1-10)
-  let A=null, acc=null, me=null, tokenId=null, sentTo='';
+  let A=null, acc=null, me=null, tokenId=null, sentTo='', client=null, tdb=null;
 
   const ready=new Promise(res=>{
     const s=document.createElement('script'); s.src=SDK; s.async=true;
-    s.onload=()=>{ try{ A=window.Appwrite; acc=new A.Account(new A.Client().setEndpoint(ENDPOINT).setProject(PROJECT)); res(true); }catch(e){ res(false); } };
+    s.onload=()=>{ try{ A=window.Appwrite; client=new A.Client().setEndpoint(ENDPOINT).setProject(PROJECT); acc=new A.Account(client); res(true); }catch(e){ res(false); } };
     s.onerror=()=>res(false); document.head.appendChild(s);
   });
 
@@ -42,8 +43,15 @@
   async function readCloud(){ const p=await acc.getPrefs(); let list=null; try{ list=p&&p[KEY]?JSON.parse(p[KEY]):null; }catch(e){} return {prefs:p||{},list:Array.isArray(list)?list:[]}; }
 
   window.HSCloud={
-    ready, why,
+    ready, why, endpoint:ENDPOINT, project:PROJECT,
     user(){ return me?{email:me.email,id:me.$id}:null; },
+    // the shared tables (Appwrite TablesDB on the same connection, so a signed-in player's requests carry their session), and the SDK's helpers (Query, ID)
+    db(){ return client&&A&&A.TablesDB?(tdb||(tdb=new A.TablesDB(client))):null; },
+    sdk(){ return A; },
+    // one small value in the account's preferences (the username), read and written in the same queue as the saves
+    async prefGet(k){ if(!await ready||!me) throw offline(); return inTurn(async()=>{ const p=await acc.getPrefs(); return p?p[k]:undefined; }); },
+    async prefSet(k,v){ if(!await ready||!me) throw offline();
+      return inTurn(async()=>{ const p=await acc.getPrefs(); if(p&&p[k]===v) return true; const q=Object.assign({},p||{}); q[k]=v; await acc.updatePrefs({prefs:q}); return true; }); },
     sentTo(){ return sentTo; },
     async check(){ if(!hint()) return null; if(!await ready) return null; // only ask Appwrite if this browser signed in before
       try{ me=await acc.get(); }catch(e){ me=null; if(e&&e.code===401) hint(false); } return this.user(); },

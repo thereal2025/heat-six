@@ -212,6 +212,7 @@ function readPad(){
   else if(state==='acct') acPad(edge);
   else if(state==='net') netPad(edge,PAD.ly);
   else if(state==='binds') bdPad(edge,PAD.ly);
+  else if(state==='cm'){ if(typeof cmPad==='function') cmPad(edge,PAD.lx,PAD.ly,PAD.ry); } // usernames, ideas board, leaderboards, dashboard (50-community.js)
   else if(state==='menu') menuPad(edge,PAD.ly);
   else if(state==='map') mapPad(edge);
   else if(state==='dev'){

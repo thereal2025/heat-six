@@ -1,0 +1,641 @@
+// Heat Six · Community: usernames, play-time records with an AFK check, the ideas & bugs board, leaderboards and the owner's dashboard.
+// Everything shared lives in Appwrite (the same project as the online saves in cloud.js), in the database 'hs':
+//   names  · one row per username (the row id is the name in lower case), so two players can't have the same one. Anyone can add and read.
+//   events · play-time records: start, beat (every 3 minutes), end, signin, name, link. Anyone can add; only the owner's account can read them.
+//   ideas  · the public ideas & bugs board. Anyone can add and read; only the owner's account can tick things off or delete them.
+//   ideaby · who wrote each idea (the same row id as the idea). Anyone can add; only the owner's account can read.
+//   scores · leaderboards (online rank and money, and arcade games through window.HSCOM). Anyone can add and read; only the owner can delete.
+// tools/appwrite-setup.mjs creates the tables (see tools/APPWRITE-SETUP.md). Until they exist everything here still works on this computer:
+// names, new ideas, scores and play-time records wait in localStorage and go out once the tables are there. Nothing personal is sent:
+// no emails, no addresses, only the username, play time, rank, money, story progress and the kind of device.
+// The dashboard opens for the visit once the owner types the online dev code (the DEVH check in 19-online-life.js); its data can
+// only be read by the owner's account, so they also need to be signed in.
+// Testing on localhost: ?cmmock is a pretend backend kept in localStorage (?cmmock=owner signs in as the owner, ?cmmock=nodb has no
+// tables yet, ?cmmock=down has no internet). ?cmlive sends play-time records from localhost to the real tables.
+
+// ================= the shared tables =================
+const CMDB='hs';
+const CM={net:'wait',view:'',from:'',after:null,opt:{},own:false,tab:0,sel:0,navT:0,arm:'',flushing:false,pass:false,
+  host:/(^|\.)github\.io$/.test(location.hostname), local:/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)||/\.(localhost|test)$/.test(location.hostname),
+  ideas:null,ideasT:0,ideasErr:'',by:null,lb:{},dash:null,dashErr:'',dashBusy:false,dashN:0,dtab:0,dsel:0,dsort:'last',ddir:-1,dp:null,dsb:0,oi:null,os:null,comp:null,boards:[]};
+CM.reach=CM.host||CM.local;
+CM.anOk=CM.host||/[?&]cmlive\b/.test(location.search);
+try{ CM.own=sessionStorage.getItem('heatsix-cmown')==='1'; }catch(e){}
+
+// ---- test-only pretend backend: ?cmmock on localhost. Same calls as Appwrite's TablesDB, the same permissions, kept in localStorage ----
+const CMMOCK=(()=>{ if(!CM.local) return null; let q=null; try{ q=new URLSearchParams(location.search).get('cmmock'); }catch(e){} if(q===null) return null;
+  const K='heatsix-cmmock', T=['names','events','ideas','ideaby','scores'], OWN={events:{read:1,upd:1,del:1},ideaby:{read:1,upd:1,del:1},ideas:{upd:1,del:1},scores:{upd:1,del:1},names:{upd:1,del:1}};
+  let S=null; try{ S=JSON.parse(localStorage.getItem(K)||'null'); }catch(e){} if(!S||!S.t) S={t:{},seq:0}; for(const n of T) S.t[n]=S.t[n]||{};
+  const save=()=>{ try{ localStorage.setItem(K,JSON.stringify(S)); }catch(e){} };
+  const M={mode:q||'guest',who:q==='owner'?'owner':null};
+  const err=(code,type,msg)=>{ const e=new Error(msg||type); e.code=code; e.type=type; return e; };
+  const gate=(tb,op)=>{ if(M.mode==='down') throw new TypeError('Failed to fetch'); if(M.mode==='nodb') throw err(404,'database_not_found','Database with the requested ID could not be found.');
+    if(!S.t[tb]) throw err(404,'table_not_found'); if(OWN[tb]&&OWN[tb][op]&&M.who!=='owner') throw err(401,'user_unauthorized','The current user is not authorized to perform the requested action.'); };
+  const later=(f)=>new Promise((res,rej)=>setTimeout(()=>{ try{ res(f()); }catch(e){ rej(e); } },60+Math.random()*120));
+  const iso=()=>new Date().toISOString();
+  function put(tb,id,d){ if(id==='unique()') id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+    if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,35}$/.test(String(id))) throw err(400,'row_invalid_id','Invalid rowId');
+    if(S.t[tb][id]) throw err(409,'row_already_exists','Row with the requested ID already exists.'); const at=iso();
+    const r=Object.assign({},d,{$id:id,$sequence:++S.seq,$createdAt:at,$updatedAt:at,$tableId:tb,$databaseId:CMDB}); S.t[tb][id]=r; return Object.assign({},r); }
+  M.db={
+    createRow:({tableId,rowId,data})=>later(()=>{ gate(tableId,'add'); const r=put(tableId,rowId,data||{}); save(); return r; }),
+    getRow:({tableId,rowId})=>later(()=>{ gate(tableId,'read'); const r=S.t[tableId][rowId]; if(!r) throw err(404,'row_not_found','Row with the requested ID could not be found.'); return Object.assign({},r); }),
+    updateRow:({tableId,rowId,data})=>later(()=>{ gate(tableId,'upd'); const r=S.t[tableId][rowId]; if(!r) throw err(404,'row_not_found'); Object.assign(r,data||{},{$updatedAt:iso()}); save(); return Object.assign({},r); }),
+    deleteRow:({tableId,rowId})=>later(()=>{ gate(tableId,'del'); if(!S.t[tableId][rowId]) throw err(404,'row_not_found'); delete S.t[tableId][rowId]; save(); return {}; }),
+    listRows:({tableId,queries})=>later(()=>{ gate(tableId,'read'); let L=Object.values(S.t[tableId]), lim=25, after=null, ord=null;
+      for(const s of queries||[]){ const q=JSON.parse(s), a=q.attribute, V=q.values||[], v=V[0];
+        if(q.method==='equal') L=L.filter(r=>V.includes(r[a])); else if(q.method==='notEqual') L=L.filter(r=>!V.includes(r[a]));
+        else if(q.method==='greaterThan') L=L.filter(r=>r[a]>v); else if(q.method==='greaterThanEqual') L=L.filter(r=>r[a]>=v);
+        else if(q.method==='lessThan') L=L.filter(r=>r[a]<v); else if(q.method==='lessThanEqual') L=L.filter(r=>r[a]<=v);
+        else if(q.method==='orderDesc') ord=[a,-1]; else if(q.method==='orderAsc') ord=[a,1]; else if(q.method==='limit') lim=v; else if(q.method==='cursorAfter') after=v; }
+      L.sort((x,y)=>(ord?((x[ord[0]]>y[ord[0]]?1:x[ord[0]]<y[ord[0]]?-1:0)*ord[1]):0)||x.$sequence-y.$sequence);
+      if(after){ const i=L.findIndex(r=>r.$id===after); if(i<0) throw err(400,'general_cursor_not_found'); L=L.slice(i+1); }
+      return {total:L.length,rows:L.slice(0,lim).map(r=>Object.assign({},r))}; })
+  };
+  M.put=(tb,id,d)=>{ try{ gate(tb,'add'); put(tb,id,d); save(); }catch(e){} };
+  M.dump=()=>S; M.reset=()=>{ S={t:{},seq:0}; for(const n of T) S.t[n]={}; save(); };
+  // fill the pretend tables with a month of made-up players, for looking at the dashboard
+  M.seed=(n)=>{ n=n||36; const now=Date.now(), DAY=864e5, add=(tb,id,d)=>{ try{ put(tb,id,d); }catch(e){} }, R=(a,b)=>a+Math.random()*(b-a), pick=L=>L[Math.random()*L.length|0];
+    const devs=['desktop · Windows · Chrome','desktop · ChromeOS · Chrome','desktop · Mac · Safari','desktop · Windows · Edge','mobile · Android · Chrome','desktop · Windows · Firefox'];
+    for(let i=0;i<n;i++){ const pid='pseed'+i.toString(36)+Math.random().toString(36).slice(2,6), name=cmSurprise(), dev=pick(devs), inp=Math.random()<.45?'pad':'kb', ns=1+(Math.random()*9|0), signed=Math.random()<.3;
+      let rp=0, cash=500+(Math.random()*4000|0), ocash=Math.random()<.6?3000:-1, prog=0; const firstDay=now-R(0,30)*DAY;
+      add('names',cmKey(name),{name,pid,t:firstDay});
+      for(let s=0;s<ns;s++){ const t0=Math.min(now-6e4,firstDay+R(0,(now-firstDay)))-((Math.random()*24|0)*36e5)%(DAY/2), sid='sseed'+i.toString(36)+'x'+s, len=R(3,95)*60, afkAt=Math.random()<.25?R(.3,.9)*len:len;
+        let k=0, act=0, afk=0; const ev=(kind,t,extra)=>add('events',sid+'-'+(k++).toString(36),Object.assign({pid,name,sid,kind,act:Math.round(act),afk:Math.round(afk),t:Math.round(t),rank:ocash>=0?rankOf(rp):0,rp:Math.round(rp),cash,ocash,prog:prog?prog+' of 16 missions done':'Back Seat',mode:ocash>=0&&Math.random()<.5?'online':'story',input:inp,dev,signed,note:'',v:'seed'},extra||{}));
+        ev('start',t0); for(let el=180;el<len+300;el+=180){ if(el<=afkAt) act=Math.min(el,afkAt); else afk=el-afkAt; if(ocash>=0){ rp+=R(40,260); ocash+=R(-200,900)|0; } cash+=R(-50,300)|0; ev('beat',t0+el*1e3); }
+        prog=Math.min(16,prog+(Math.random()<.4?1:0)); if(s===0&&signed) ev('signin',t0+5e3); if(t0+len*1e3<now-5*6e4||Math.random()<.85) ev('end',t0+(len+20)*1e3); }
+      if(ocash>=0){ add('scores','sseed'+i+'r',{board:'onl-rank',name,pid,score:Math.round(rp),t:now-R(0,9)*DAY,meta:String(rankOf(rp))}); add('scores','sseed'+i+'c',{board:'onl-cash',name,pid,score:Math.max(0,ocash),t:now-R(0,9)*DAY,meta:String(rankOf(rp))}); }
+      if(Math.random()<.35){ const id='iseed'+i, bug=Math.random()<.6; add('ideas',id,{kind:bug?'bug':'idea',text:bug?pick(['The car falls through the highway exit by the airport.','Camera zooms way out sometimes in third person.','Parachute only works once.','Lean back button does nothing on keyboard.']):pick(['Let me turn the radio off.','More missions in the north part of the map.','A garage that holds more cars.','Arcade games please!']),t:now-R(0,20)*DAY,done:false,doneT:0});
+        add('ideaby',id,{ideaId:id,name,pid,t:now-R(0,20)*DAY}); } }
+    save(); return n; };
+  return M; })();
+
+// the query strings Appwrite expects (the same JSON its SDK's Query helpers make)
+const cmQs=(method,attribute,values)=>{ const o={method}; if(attribute!==undefined) o.attribute=attribute; if(values!==undefined) o.values=Array.isArray(values)?values:[values]; return JSON.stringify(o); };
+const CMQ={eq:(a,v)=>cmQs('equal',a,v),gt:(a,v)=>cmQs('greaterThan',a,v),desc:a=>cmQs('orderDesc',a),asc:a=>cmQs('orderAsc',a),lim:n=>cmQs('limit',undefined,n),after:id=>cmQs('cursorAfter',undefined,id)};
+// what kind of computer: phone or desktop, the system and the browser (nothing that could identify anyone)
+const CMDEV=(()=>{ const u=navigator.userAgent||'', ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1), mob=ios||/Mobi|Android/i.test(u);
+  const os=/CrOS/.test(u)?'ChromeOS':/Android/.test(u)?'Android':ios?'iOS':/Windows/.test(u)?'Windows':/Macintosh|Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Other';
+  const br=/Edg\//.test(u)?'Edge':/OPR\/|Opera/.test(u)?'Opera':/SamsungBrowser/.test(u)?'Samsung':/Firefox\/|FxiOS/.test(u)?'Firefox':/Chrome\/|CriOS/.test(u)?'Chrome':/Safari\//.test(u)?'Safari':'Other';
+  return (mob?'mobile':'desktop')+' · '+os+' · '+br; })();
+const CMV=(()=>{ try{ const s=document.querySelector('script[src*="50-community"]'); return (s&&new URL(s.src).searchParams.get('v'))||''; }catch(e){ return ''; } })();
+
+// ================= usernames =================
+// 3 to 16 letters, numbers, spaces or _, starting with a letter or number. Two names that only differ in capitals, spaces or _ count as the same.
+const CMBADS=['fuck','fuk','shit','cunt','bitch','whore','slut','nigg','niga','faggot','retard','rapist','nazi','hitler','porn','dildo','pussy','twat','wank','jizz','pedo','molest','asshole','kike','tranny','penis','vagina','boob','horny','semen','incest','anal'];
+const CMBADW=['fag','fags','rape','raped','cum','cock','cocks','dick','dicks','spic','chink','ass','arse','tit','tits','sex','sexy','fck','fk','fu','kkk','hoe','hoes','nude','nudes','kys','coon','dyke','gook','wop','jap','homo'];
+const CMRES=['admin','administrator','owner','mod','moderator','heatsix','heat_six','dev','developer','official','staff','system','you','someone','player','anonymous','null','undefined','guest'];
+const cmLeet=s=>s.toLowerCase().replace(/[0@4]/g,c=>({0:'o','@':'a',4:'a'})[c]).replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/[5$]/g,'s').replace(/7/g,'t').replace(/8/g,'b');
+const cmSquash=s=>s.replace(/(.)\1+/g,'$1');
+function cmRude(s){ const raw=String(s||''), L=cmLeet(raw), flat=L.replace(/[^a-z]/g,''), sq=cmSquash(flat);
+  if(CMBADS.some(w=>flat.includes(w)||sq.includes(cmSquash(w)))) return true;
+  const words=cmLeet(raw.replace(/([a-z])([A-Z])/g,'$1 $2')).split(/[^a-z]+/).filter(Boolean);
+  return words.some(w=>CMBADW.includes(w)||CMBADW.includes(cmSquash(w))); }
+// rude words in board posts are starred out rather than refused (a bug report can be a little cross)
+function cmClean(t){ let s=String(t||''); for(const w of CMBADS) s=s.replace(new RegExp(w,'gi'),m=>m[0]+'*'.repeat(m.length-1));
+  return s.replace(/[A-Za-z]+/g,m=>CMBADW.includes(m.toLowerCase())?m[0]+'*'.repeat(m.length-1):m); }
+const cmTidy=n=>String(n||'').replace(/\s+/g,' ').trim();
+const cmKey=n=>cmTidy(n).toLowerCase().replace(/ /g,'_');
+function cmNameErr(n){ n=cmTidy(n); if(n.length<3) return 'At least 3 letters or numbers.'; if(n.length>16) return 'At most 16 characters.';
+  if(!/^[A-Za-z0-9][A-Za-z0-9_ ]*$/.test(n)) return 'Letters, numbers, spaces and _ only, starting with a letter or number.';
+  if(CMRES.includes(cmKey(n))) return "That one's reserved. Try another."; if(cmRude(n)) return 'Keep it clean, please. Try another.'; return ''; }
+// "Surprise me": made-up Toronto-ish handles
+const CMSA=['Midnight','Turbo','Frosty','Rusty','Lucky','Sly','Neon','Rapid','Shady','Golden','Electric','Polar','Velvet','Rogue','Slick','Quiet','Northern','Lakeside','Downtown','Uptown','Snowy','Late Night','Big','Lil'];
+const CMSB=['Raccoon','Streetcar','Toque','Goose','Pigeon','Snowplow','Ravine','Bluffs','Gardiner','Spadina','Dundas','Kensington','Lakeshore','Poutine','Peameal','ButterTart','Squirrel','Subway','Ferry','Slush','Moose','Loonie','Toonie','Detour','Pothole','Hydro','Condo','Tunnel','Islander','Bike Lane'];
+function cmSurprise(){ for(let i=0;i<40;i++){ const a=CMSA[Math.random()*CMSA.length|0].replace(/ /g,''), b=CMSB[Math.random()*CMSB.length|0].replace(/ /g,''), r=Math.random();
+    const n=r<.55?a+b:r<.8?b+'_'+(10+Math.random()*90|0):r<.9?'The'+b:b+'Six'; if(n.length<=16&&!cmNameErr(n)) return n; } return 'Raccoon_'+(100+Math.random()*900|0); }
+// this player: a random id (no account needed) and their username, kept in this browser
+CM.pid=(()=>{ let p=''; try{ p=localStorage.getItem('heatsix-pid')||''; }catch(e){} if(!/^[a-z0-9]{8,24}$/.test(p)){ p='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ localStorage.setItem('heatsix-pid',p); }catch(e){} } return p; })();
+CM.me=(()=>{ try{ const o=JSON.parse(localStorage.getItem('heatsix-name')||'null'); if(o&&typeof o.n==='string'&&!cmNameErr(o.n)) return o; }catch(e){} return null; })();
+const cmName=()=>CM.me?CM.me.n:'';
+const cmNeedName=()=>!CM.me||!!CM.me.clash;
+function cmMeSave(){ try{ if(CM.me) localStorage.setItem('heatsix-name',JSON.stringify(CM.me)); else localStorage.removeItem('heatsix-name'); }catch(e){} }
+
+// ---- talking to the tables: one place that knows what each kind of failure means ----
+// net: 'wait' (not asked yet) · 'ok' · 'soon' (the tables aren't set up yet) · 'off' (no internet) · 'here' (this copy of the game can't reach them)
+const cmUser=()=>{ if(CMMOCK) return CMMOCK.who?{id:CMMOCK.who,email:''}:null; const C=window.HSCloud; return C&&C.user?C.user():null; };
+async function cmD(){ if(CMMOCK) return CMMOCK.db; if(!CM.reach) return null; const C=window.HSCloud; if(!C||!C.db) return null; if(!await C.ready) return null; return C.db(); }
+function cmKind(e){ if(!e) return 'net'; if(e.cm) return e.cm; const c=+e.code||0, t=String(e.type||''); if(!c) return 'net';
+  if(c===404) return /row_not_found|document_not_found/.test(t)?'missing':'soon'; if(c===409) return 'dup'; if(c===401||c===403) return 'deny'; if(c===429) return 'busy'; if(c>=500) return 'net'; return 'bad'; }
+// While the tables are known to be missing, don't ask again for 10 minutes (each "not there" answer is a red line in the browser's console);
+// refreshing a screen by hand always asks
+CM.soonT=0; if(!CMMOCK) try{ CM.soonT=+localStorage.getItem('heatsix-cmsoon')||0; if(Date.now()-CM.soonT<600000) CM.net='soon'; }catch(e){}
+const cmSkip=()=>CM.net==='soon'&&Date.now()-CM.soonT<600000&&!(Date.now()<CM.forceT);
+function cmSoon(on){ CM.soonT=on?Date.now():0; if(!CMMOCK) try{ if(on) localStorage.setItem('heatsix-cmsoon',String(CM.soonT)); else localStorage.removeItem('heatsix-cmsoon'); }catch(e){} }
+CM.forceT=0; const cmForce=()=>{ CM.forceT=Date.now()+8000; };
+async function cmRun(f){ if(cmSkip()){ const e=new Error('not set up yet'); e.cm='soon'; throw e; } const D=await cmD(); if(!D){ const e=new Error('unavailable'); e.cm=CM.reach?'net':'here'; CM.net=e.cm==='here'?'here':CM.net==='soon'?'soon':'off'; throw e; }
+  try{ const r=await f(D); if(CM.soonT) cmSoon(false); CM.net='ok'; return r; }
+  catch(e){ const k=cmKind(e); e.cm=k; if(k==='soon'){ CM.net='soon'; cmSoon(true); } else if(k==='net') CM.net='off'; else if(k!=='busy'){ if(CM.soonT) cmSoon(false); CM.net='ok'; } throw e; } }
+// every row of a table that matches, a page at a time (onPage: how many so far)
+async function cmList(tb,qs,max,onPage){ max=max||1000; const out=[]; let after=null;
+  while(out.length<max){ const n=Math.min(500,max-out.length), Q=qs.concat([CMQ.lim(n)]); if(after) Q.push(CMQ.after(after));
+    const r=await cmRun(D=>D.listRows({databaseId:CMDB,tableId:tb,queries:Q})), L=(r&&r.rows)||[]; out.push(...L); if(onPage) onPage(out.length); if(L.length<n) break; after=L[L.length-1].$id; }
+  return out; }
+const cmId=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+// things waiting to be sent: the last 300 play-time records and the last 100 of everything else (ideas, scores). Rows have their id chosen here,
+// so sending one twice does nothing (the second try finds it already there)
+const CMQK='heatsix-cmq';
+function cmQRead(){ try{ const a=JSON.parse(localStorage.getItem(CMQK)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function cmQWrite(a){ try{ localStorage.setItem(CMQK,JSON.stringify(a)); }catch(e){} }
+function cmQAdd(tb,id,d){ const a=cmQRead(); a.push({tb,id,d}); let ev=0, ot=0;
+  for(let i=a.length-1;i>=0;i--){ if(a[i].tb==='events'){ if(++ev>300) a.splice(i,1); } else if(++ot>100) a.splice(i,1); } cmQWrite(a); }
+function cmQDrop(id){ cmQWrite(cmQRead().filter(x=>x.id!==id)); }
+function cmQTry(id){ const a=cmQRead(), it=a.find(x=>x.id===id); if(!it) return 9; it.n=(it.n|0)+1; cmQWrite(a); return it.n; }
+async function cmFlush(){ if(CM.flushing||!CM.reach||cmSkip()) return; CM.flushing=true; let sent=0, posted=false;
+  try{ for(let pass=0;pass<2;pass++){ if(pass===1&&posted){ posted=false; cmPosted(); } for(const it of cmQRead()){ // what players wrote first, play-time records after
+      if((it.tb==='events')!==(pass===1)) continue; if(it.tb==='events'&&!CM.anOk&&!CMMOCK) continue; if(sent>=40) return;
+      let k='ok'; try{ await cmRun(D=>D.createRow({databaseId:CMDB,tableId:it.tb,rowId:it.id,data:it.d})); }catch(e){ k=e.cm||'net'; }
+      if(k==='net'||k==='soon'||k==='busy'||k==='here') return;
+      if((k==='deny'||k==='bad')&&cmQTry(it.id)<3) continue; // (a table set up differently than expected: give it a couple more tries, then let it go)
+      cmQDrop(it.id); sent++; if(it.tb==='ideas') posted=true; } } }
+  finally{ CM.flushing=false; if(posted) cmPosted(); } }
+// a new idea went out: show the board as it is now
+function cmPosted(){ CM.ideasT=0; if(state==='cm'&&CM.view==='ideas'&&!CM.comp){ cmIdeasLoad(); if(/^Sending/.test($('cmD').textContent)) cmMsg('On the board. Thanks!'); } }
+// on the way out of the page: a request the browser finishes even after the tab is closed
+function cmBeacon(tb,id,d){ if(CMMOCK){ CMMOCK.put(tb,id,d); return; } if(!CM.reach||CM.net==='soon'||CM.net==='here') return; if(tb==='events'&&!CM.anOk) return;
+  const C=window.HSCloud; if(!C||!C.endpoint) return;
+  try{ fetch(C.endpoint+'/tablesdb/'+CMDB+'/tables/'+tb+'/rows',{method:'POST',keepalive:true,credentials:'omit',headers:{'content-type':'application/json','X-Appwrite-Project':C.project},body:JSON.stringify({rowId:id,data:d})}).catch(()=>{}); }catch(e){} }
+// is anything there? (asked once at the start, then every couple of minutes until the tables answer)
+let cmReadyRes=null; CM.readyP=new Promise(r=>{ cmReadyRes=r; }); setTimeout(()=>cmReadyRes&&cmReadyRes(false),6000);
+// (only when there's something to send or a name to claim)
+const cmNeedNet=()=>CM.me&&!CM.me.claimed&&!CM.me.clash||cmQRead().some(x=>x.tb!=='events'||CM.anOk||CMMOCK);
+async function cmProbe(){ if(!CM.reach){ CM.net='here'; cmReadyRes(false); return; } if(!cmNeedNet()||cmSkip()){ cmReadyRes(false); return; }
+  try{ await cmRun(D=>D.listRows({databaseId:CMDB,tableId:'scores',queries:[CMQ.lim(1)]})); }catch(e){}
+  cmReadyRes(CM.net==='ok'); if(CM.net==='ok'){ cmClaimLater(); cmFlush(); } cmTitleWho(); }
+const cmNetLine=()=>CM.net==='soon'?'The online board opens soon.':CM.net==='off'?"Can't reach the internet right now.":CM.net==='here'?'This copy of the game is offline. The online parts are on the Heat Six website: thereal2025.github.io/heat-six':'';
+
+// ---- names: claimed in the names table, so each one belongs to one player ----
+// 'ok' (it's yours), 'taken' (someone else's), 'later' (couldn't check: kept on this computer and claimed when the tables answer)
+async function cmClaim(n){ const id=cmKey(n);
+  try{ await cmRun(D=>D.createRow({databaseId:CMDB,tableId:'names',rowId:id,data:{name:cmTidy(n),pid:CM.pid,t:Date.now()}})); return 'ok'; }
+  catch(e){ if(e.cm==='dup'){ try{ const r=await cmRun(D=>D.getRow({databaseId:CMDB,tableId:'names',rowId:id})); return r&&r.pid===CM.pid?'ok':'taken'; }catch(e2){ return 'later'; } } return 'later'; } }
+async function cmClaimLater(){ const me=CM.me; if(!me||me.claimed||me.clash||CM.claiming) return; CM.claiming=true;
+  try{ const r=await cmClaim(me.n); if(CM.me!==me) return; if(r==='ok'){ me.claimed=true; cmMeSave(); } else if(r==='taken'){ me.clash=true; cmMeSave(); cmTitleWho(); } }
+  finally{ CM.claiming=false; } }
+function cmSetName(n,claimed){ n=cmTidy(n); const old=cmName(); CM.me={n,k:cmKey(n),t:Date.now(),claimed:!!claimed}; cmMeSave(); cmTitleWho();
+  if(old!==n) cmEv('name',{note:old.slice(0,64)}); cmAcctPush(); }
+// signed in: the username and player id live in the account too (prefs 'hsn'), so they follow the player to other computers
+function cmAcctPush(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefSet||!cmUser()||!CM.me||CM.me.clash) return; C.prefSet('hsn',JSON.stringify({n:CM.me.n,p:CM.pid,t:CM.me.t})).catch(()=>{}); }
+async function cmAcctLink(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefGet||!cmUser()) return ''; let a=null; try{ a=JSON.parse((await C.prefGet('hsn'))||'null'); }catch(e){ return ''; }
+  if(!(a&&typeof a.n==='string'&&!cmNameErr(a.n)&&/^[a-z0-9]{8,24}$/.test(a.p||''))){ cmAcctPush(); return ''; }
+  let old=''; if(a.p!==CM.pid){ old=CM.pid; CM.pid=a.p; try{ localStorage.setItem('heatsix-pid',a.p); }catch(e){} }
+  if(!CM.me||CM.me.n!==a.n||CM.me.clash){ const had=cmName(); CM.me={n:a.n,k:cmKey(a.n),t:+a.t||Date.now(),claimed:true}; cmMeSave(); cmTitleWho(); if(had!==a.n) toast('Playing as '+a.n+' (from your account)','gold'); }
+  return old; }
+
+// ================= play time, with an AFK check =================
+// Time counts as active while the page is on screen and the player has touched a key, the mouse, a controller or the screen in the last
+// 2 minutes. After that it's AFK time (counted apart). A hidden tab counts as neither. A record goes out when the visit starts, every
+// 3 minutes, and when the page closes; each carries the visit's running totals and where the player is (rank, money, story, mode).
+const CMA={sid:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),seq:0,act:0,afk:0,last:performance.now(),tick:performance.now(),beatAt:Date.now(),sentA:0,sentF:0,touch:false,pf:0,ended:false};
+const cmPoke=()=>{ CMA.last=performance.now(); };
+addEventListener('keydown',cmPoke,true); addEventListener('mousedown',cmPoke,true); addEventListener('mousemove',cmPoke,{capture:true,passive:true}); addEventListener('wheel',cmPoke,{capture:true,passive:true});
+addEventListener('touchstart',()=>{ CMA.touch=true; cmPoke(); },{capture:true,passive:true}); addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse') CMA.touch=false; },{capture:true,passive:true});
+// controller: a look at the buttons and sticks every 8th frame is plenty for a 2-minute timeout
+{ const rp0=readPad; readPad=function(){ rp0(); if(PAD.on&&!(++CMA.pf&7)&&(PAD.lx||PAD.ly||PAD.rx||PAD.ry||PAD.prev.indexOf(true)>=0)){ CMA.last=performance.now(); CMA.touch=false; } }; }
+function cmStats(){ const inG=netInGame(), on=ONL.on, O=on?ONL.op:opRead(OPKEY), rp=O?Math.max(0,+O.rp||0):0; let cash=-1, prog='';
+  try{ if(inG&&!on){ cash=Math.round(P.cash); prog=svProg({story:{bs:STORY.bs,done:STORY.done,ids:STORY.ids}}); }
+    else { const k=svNewest(), S=k==null?null:SV.list[k]; if(S){ cash=Math.round(+S.cash||0); prog=svProg(S); } } }catch(e){}
+  return {pid:CM.pid,name:cmName(),rank:O?rankOf(rp):0,rp:Math.round(rp),cash,ocash:O?Math.round(on?P.cash:+O.cash||0):-1,prog:String(prog).slice(0,48),
+    mode:on?'online':inG?'story':'menu',input:CMA.touch?'touch':inputMode,dev:CMDEV,signed:!!cmUser(),note:'',v:CMV.slice(0,24)}; }
+function cmEv(kind,extra){ const d=Object.assign(cmStats(),{sid:CMA.sid,kind,act:Math.round(CMA.act),afk:Math.round(CMA.afk),t:Date.now()},extra||{}), id=CMA.sid+'-'+(CMA.seq++).toString(36);
+  if(kind==='beat'||kind==='end'){ CMA.sentA=d.act; CMA.sentF=d.afk; CMA.beatAt=Date.now(); } cmQAdd('events',id,d); return {id,d}; }
+function cmBeat(){ if(Math.round(CMA.act)===CMA.sentA&&Math.round(CMA.afk)===CMA.sentF){ CMA.beatAt=Date.now(); return; } cmEv('beat'); cmFlush(); }
+CMA.n=0;
+setInterval(()=>{ const now=performance.now(), dt=Math.min(15,(now-CMA.tick)/1000); CMA.tick=now; if(document.hidden) return;
+  if(now-CMA.last<120000) CMA.act+=dt; else CMA.afk+=dt;
+  if(Date.now()-CMA.beatAt>=180000) cmBeat();
+  if(!(++CMA.n%60)){ if(CM.net==='ok') cmFlush(); else if(CM.net!=='here'&&!(CMA.n%120)) cmProbe(); }
+  if(!(CMA.n%15)) cmOnlScores(false); },1000);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden){ cmBeat(); cmOnlScores(true); } else CMA.tick=performance.now(); });
+addEventListener('pagehide',()=>{ if(CMA.ended) return; CMA.ended=true; cmOnlScores(true); const e=cmEv('end'); cmBeacon('events',e.id,e.d);
+  for(const it of cmQRead()) if(it.tb!=='events'&&it.id!==e.id) cmBeacon(it.tb,it.id,it.d); });
+addEventListener('pageshow',e=>{ if(e.persisted) CMA.ended=false; });
+cmEv('start');
+
+// ================= screens: opening, closing, keys and buttons =================
+// state 'cm' with CM.view: 'name' (pick a username), 'ideas' (the board), 'lb' (leaderboards), 'dash' (the owner's dashboard)
+const CMFROM={start:'start',pause:'pause',set:'setm',net:'netm'};
+document.body.insertAdjacentHTML('beforeend',`<div class="screen" id="cmNm" hidden><div class="card cmnc">
+  <h1 class="title" id="cmNmT">Pick a username</h1><p class="who" id="cmNmH"></p>
+  <input class="acin" id="cmNmIn" maxlength="16" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your username">
+  <p class="cmmsg" id="cmNmMsg"></p><div class="cmosk" id="cmNmK" hidden></div><p class="cmkeys" id="cmNmKh"></p>
+  <div class="cmbtns" id="cmNmB"><button class="play" id="cmNmGo">Let's go</button><button class="play alt" id="cmNmSur">Surprise me</button><button class="play alt" id="cmNmBack">Back</button></div>
+  <p class="fine cmpriv">Your username, play time and rank are shared with the game's maker to make the game better. No emails and nothing else personal.</p></div></div>
+<div class="screen" id="cmm" hidden><div class="setw cmw"><div class="cmhd"><h1 class="title" id="cmT"></h1><span class="cmst" id="cmSt"></span></div>
+  <div class="stabs" id="cmB"></div><p class="cmsub" id="cmSub"></p><div class="setl cml" id="cmL"></div>
+  <div class="setd"><p id="cmD"></p><p class="cmkeys" id="cmK"></p></div></div></div><div class="cmtip" id="cmTip" hidden></div>`);
+function cmOpen(view,from,opt){ if(state==='cm') cmHide(); else { CM.from=from||state; CM.ret=state; }
+  CM.view=view; CM.opt=opt||{}; CM.arm=''; const fs=CMFROM[CM.from]; if(fs&&$(fs)) $(fs).hidden=true;
+  state='cm'; document.body.classList.add('cmon'); if(CM.from==='pause'||!$('hud').hidden) msRelease();
+  if(view==='name'){ $('cmNm').hidden=false; cmNameShow(); } else { $('cmm').hidden=false; $('cmm').classList.toggle('wide',view==='dash'); cmShow(); } }
+function cmHide(){ $('cmNm').hidden=true; $('cmm').hidden=true; $('cmTip').hidden=true; const a=document.activeElement; if(a&&a.blur&&(a.id==='cmNmIn'||a.id==='cmTa')) a.blur(); }
+function cmClose(){ if(state!=='cm') return; cmHide(); CM.comp=null; CM.dp=null; const f=CM.from, after=CM.opt.after, oc=CM.opt.onClose; state=CM.ret||f; document.body.classList.remove('cmon'); CM.view='';
+  if(f==='set') scrShow('set'); else if(f==='net'){ $('netm').hidden=false; netRender(); } else if(CMFROM[f]){ $(CMFROM[f]).hidden=false; scrHL(f); if(f==='pause') pauseInfo(); }
+  cmTitleWho(); if(oc) try{ oc(); }catch(e){} if(after) setTimeout(after,0); }
+// the world stands still behind these screens during play, like it does behind Settings
+{ const ms0=menuStill; menuStill=function(){ return ms0()||(state==='cm'&&!$('hud').hidden); }; }
+const cmSel=()=>blip(700,.03,'sine',.05), cmOk=()=>blip(880,.05,'sine',.06), cmBad=()=>blip(220,.12,'square',.08);
+// key hints for whatever is in your hands: [[pad button, key, what it does], ...]
+function cmHint(L){ const pad=inputMode==='pad', pc=b=>/^[ABXY]$/.test(b)?'pad pad-'+b:'pad';
+  return L.filter(x=>pad?x[0]:x[1]).map(x=>(pad?`<kbd class="${pc(x[0])}">${x[0]}</kbd>`:x[1].split('/').map(k=>`<kbd>${k}</kbd>`).join(' '))+' '+x[2]).join(' · '); }
+const cmEsc=t=>nesc(t==null?'':t);
+function cmWhen(t,time){ if(!t) return '—'; try{ const d=new Date(t); return d.toLocaleDateString('en-CA',{month:'short',day:'numeric'})+(time?' · '+d.toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'}):''); }catch(e){ return ''; } }
+function cmDur(s){ s=Math.max(0,s|0); if(s<60) return s+' s'; const h=Math.floor(s/3600), m=Math.floor(s/60)%60; return h?h+' h '+m+' min':m+' min'; }
+const cmN=n=>(+n||0).toLocaleString('en-CA');
+addEventListener('keydown',e=>{ if(state!=='cm') return; e.stopImmediatePropagation(); const was=inputMode; setInput('kb');
+  if(CM.view==='name') cmNameKey(e,was); else cmListKey(e,was); },true);
+function cmPad(edge,lx,ly,ry){ if(CM.view==='name'){ cmNamePad(edge,lx,ly); return; }
+  if(CM.im!==inputMode){ CM.im=inputMode; if(!CM.comp) cmRender(); } cmListPad(edge,lx,ly,ry); }
+
+// ---- the on-screen keyboard for controllers (the username screen and the ideas board use it) ----
+const CMK={el:null,inp:null,rows:[],r:1,c:0,caps:false,sym:false,navT:0,ex:[],text:false,on:null};
+const CMKR={name:[['1','2','3','4','5','6','7','8','9','0'],['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l','_'],['z','x','c','v','b','n','m']],
+  text:[['1','2','3','4','5','6','7','8','9','0'],['q','w','e','r','t','y','u','i','o','p'],['a','s','d','f','g','h','j','k','l',"'"],['z','x','c','v','b','n','m',',','.','?']],
+  sym:[['1','2','3','4','5','6','7','8','9','0'],['!','?','.',',',"'",'"','-','(',')',':'],['/','&','#','@','%','+','=','*',';','~']]};
+function cmKbd(el,inp,o){ CMK.el=el; CMK.inp=inp; CMK.text=!!o.text; CMK.ex=o.ex||[]; CMK.on=o.on; CMK.sym=false; if(o.reset!==false){ CMK.r=1; CMK.c=0; CMK.caps=!inp.value; } cmKbdDraw(); }
+function cmKbdDraw(){ const L=CMK.text?(CMK.sym?CMKR.sym:CMKR.text):CMKR.name, bot=[{k:'caps',t:'Caps',w:1,on:CMK.caps}];
+  if(CMK.text) bot.push({k:'sym',t:CMK.sym?'abc':'#+=',w:1}); bot.push({k:'sp',t:'Space',w:3},{k:'bs',t:'⌫',w:1},...CMK.ex);
+  CMK.rows=[...L.map(r=>r.map(ch=>({ch}))),bot]; CMK.r=clamp(CMK.r,0,CMK.rows.length-1); CMK.c=clamp(CMK.c,0,CMK.rows[CMK.r].length-1);
+  CMK.el.innerHTML=CMK.rows.map((row,r)=>'<div class="kr">'+row.map((k,c)=>`<button tabindex="-1" data-r="${r}" data-c="${c}" class="${k.w?'w'+k.w:''}${k.go?' go':''}${k.on?' on':''}${r===CMK.r&&c===CMK.c?' sel':''}">${cmEsc(k.ch?(CMK.caps?k.ch.toUpperCase():k.ch):k.t)}</button>`).join('')+'</div>').join(''); }
+function cmKbdHL(){ for(const b of CMK.el.querySelectorAll('button')) b.classList.toggle('sel',+b.dataset.r===CMK.r&&+b.dataset.c===CMK.c); }
+function cmKbdMove(dx,dy){ const R=CMK.rows; if(dx){ const n=R[CMK.r].length; CMK.c=(CMK.c+dx+n)%n; }
+  if(dy){ const cur=CMK.el.querySelector(`button[data-r="${CMK.r}"][data-c="${CMK.c}"]`), x=cur?cur.getBoundingClientRect().left+cur.offsetWidth/2:0, r2=(CMK.r+dy+R.length)%R.length; let bc=0, bd=1e9;
+    for(const b of CMK.el.querySelectorAll(`button[data-r="${r2}"]`)){ const q=b.getBoundingClientRect(), d=Math.abs(q.left+q.width/2-x); if(d<bd){ bd=d; bc=+b.dataset.c; } } CMK.r=r2; CMK.c=bc; }
+  cmKbdHL(); cmSel(); }
+function cmKbdType(s){ const inp=CMK.inp, max=+inp.maxLength>0?+inp.maxLength:300; if(inp.value.length+s.length>max){ cmBad(); return; } inp.value+=s; inp.dispatchEvent(new Event('input')); blip(760,.025,'sine',.05);
+  if(CMK.caps&&!CMK.text&&inp.value.length===1){ CMK.caps=false; cmKbdDraw(); } }
+function cmKbdPress(k){ if(!k) return; if(k.ch){ cmKbdType(CMK.caps?k.ch.toUpperCase():k.ch); return; }
+  if(k.k==='caps'){ CMK.caps=!CMK.caps; cmKbdDraw(); cmSel(); } else if(k.k==='sym'){ CMK.sym=!CMK.sym; cmKbdDraw(); cmSel(); } else if(k.k==='sp') cmKbdType(' ');
+  else if(k.k==='bs') cmKbdBack(); else if(CMK.on) CMK.on(k.k); }
+function cmKbdBack(){ const inp=CMK.inp; if(!inp.value){ cmBad(); return; } inp.value=inp.value.slice(0,-1); inp.dispatchEvent(new Event('input')); blip(520,.04,'sine',.05); }
+// d-pad / stick move · A types · B deletes (on an empty box: back) · X space · LB caps · RB symbols · Y or Menu: done · View: back
+function cmKbdPad(edge,lx,ly,back){ if(edge(12)) cmKbdMove(0,-1); else if(edge(13)) cmKbdMove(0,1); else if(edge(14)) cmKbdMove(-1,0); else if(edge(15)) cmKbdMove(1,0);
+  CMK.navT-=1/60; const ax=Math.abs(lx)>.55&&Math.abs(lx)>Math.abs(ly)?Math.sign(lx):0, ay=!ax&&Math.abs(ly)>.55?Math.sign(ly):0;
+  if(ax||ay){ if(CMK.navT<=0){ cmKbdMove(ax,ay); CMK.navT=.16; } } else CMK.navT=0;
+  if(edge(0)) cmKbdPress(CMK.rows[CMK.r][CMK.c]); else if(edge(1)){ if(CMK.inp.value) cmKbdBack(); else back(); } else if(edge(8)) back(); else if(edge(2)) cmKbdType(' ');
+  else if(edge(4)){ CMK.caps=!CMK.caps; cmKbdDraw(); cmSel(); } else if(edge(5)&&CMK.text){ CMK.sym=!CMK.sym; cmKbdDraw(); cmSel(); } else if(edge(3)||edge(9)){ if(CMK.on) CMK.on('go'); } }
+const cmKbdHint=(more,done,back)=>cmHint([['D-pad','','move'],['A','','type'],['B','','delete'],['X','','space'],['LB','','caps'],...(more||[]),['Y','',done||'done'],['View','',back||'back']]);
+for(const id of ['cmNmK']) $(id).addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||!CMK.rows.length) return; CMK.r=+b.dataset.r; CMK.c=+b.dataset.c; cmKbdHL(); cmKbdPress(CMK.rows[CMK.r][CMK.c]); });
+
+// ================= the username screen =================
+// Shown the first time a player presses Play, New game, Load game or Play online without a username, then it carries on to what they pressed.
+// Also opened from "Change" on the title screen and from Settings → Game.
+function cmNameOpen(from,then,gate){ cmOpen('name',from,{after:null,then,gate}); }
+function cmNameShow(){ const me=CM.me, o=CM.opt, inp=$('cmNmIn'); CM.nmBusy=false;
+  $('cmNmT').textContent=me&&!me.clash?'Your username':'Pick a username';
+  $('cmNmH').textContent=me&&me.clash?`Someone else already has ${me.n}. Pick another one to keep playing.`:me?`You're ${me.n}. Change it here, or keep it.`
+    :'Pick a name before you play. Other players see it online, on the leaderboards and on the ideas board. 3 to 16 letters, numbers, spaces or _.';
+  inp.value=me&&!me.clash?me.n:''; $('cmNmBack').textContent=o.gate?'Not now':'Back'; cmNameMsg(''); cmNameLay(true); }
+function cmNameLay(reset){ const pad=inputMode==='pad', inp=$('cmNmIn'); $('cmNmK').hidden=!pad; $('cmNmB').hidden=pad;
+  if(pad){ cmKbd($('cmNmK'),inp,{text:false,reset,ex:[{k:'sur',t:'Surprise me',w:2},{k:'go',t:"Let's go",w:2,go:true}],on:k=>{ if(k==='sur') cmNameSurprise(); else if(k==='go') cmNameGo(); }});
+    if(document.activeElement===inp) inp.blur(); $('cmNmKh').innerHTML=cmKbdHint([['RB','','surprise me']],"let's go",CM.opt.gate?'not now':'back'); }
+  else { $('cmNmKh').innerHTML=cmHint([[0,'Enter',"let's go"],[0,'Tab','surprise me'],[0,'Esc',CM.opt.gate?'not now':'back']]); setTimeout(()=>{ if(state==='cm'&&CM.view==='name'&&inputMode!=='pad') inp.focus(); },30); } }
+function cmNameMsg(t,bad){ const m=$('cmNmMsg'); m.textContent=t||''; m.classList.toggle('svbad',!!bad); }
+function cmNameSurprise(){ const v=cmSurprise(); $('cmNmIn').value=v; cmNameMsg('How about '+v+'?'); cmOk(); if(inputMode==='pad') CMK.caps=false; }
+async function cmNameGo(){ if(CM.nmBusy) return; const v=cmTidy($('cmNmIn').value), err=cmNameErr(v); if(err){ cmNameMsg(err,true); cmBad(); return; }
+  const me=CM.me; if(me&&!me.clash&&me.n===v){ cmNameDone(); return; }
+  CM.nmBusy=true; cmNameMsg('Checking that name…'); let r='later';
+  try{ r=await Promise.race([cmClaim(v),new Promise(res=>setTimeout(()=>res('later'),6000))]); } finally{ CM.nmBusy=false; }
+  if(state!=='cm'||CM.view!=='name') return;
+  if(r==='taken'){ cmNameMsg(v+' is taken. Try another, or Surprise me.',true); cmBad(); return; }
+  cmSetName(v,r==='ok'); cmFlush(); chime(); cmNameDone(); }
+function cmNameDone(){ const then=CM.opt.then; cmClose(); if(then) setTimeout(then,0); }
+function cmNameKey(e,was){ const inp=$('cmNmIn'), c=e.code;
+  if(was==='pad'){ cmNameLay(false); if(document.activeElement!==inp) inp.focus(); }
+  if(c==='Escape'){ e.preventDefault(); cmClose(); } else if(c==='Enter'||c==='NumpadEnter'){ e.preventDefault(); if(!e.repeat) cmNameGo(); }
+  else if(c==='Tab'){ e.preventDefault(); cmNameSurprise(); } else if(document.activeElement!==inp&&e.key&&e.key.length===1) inp.focus(); }
+function cmNamePad(edge,lx,ly){ if($('cmNmK').hidden||CMK.el!==$('cmNmK')){ if(inputMode==='pad') cmNameLay(true); return; } cmKbdPad(edge,lx,ly,()=>cmClose()); if(edge(5)) cmNameSurprise(); }
+$('cmNmIn').addEventListener('input',()=>{ const inp=$('cmNmIn'), v=inp.value.replace(/[^A-Za-z0-9_ ]/g,''); if(v!==inp.value) inp.value=v; const t=cmTidy(v); cmNameMsg(t.length>=3?cmNameErr(t):'',true); });
+$('cmNmGo').addEventListener('click',cmNameGo); $('cmNmSur').addEventListener('click',cmNameSurprise); $('cmNmBack').addEventListener('click',()=>cmClose());
+
+// ================= the list screens: ideas board, leaderboards, dashboard =================
+function cmShow(){ CM.tab=CM.view==='dash'?CM.dtab:CM.view==='lb'?(CM.lbTab||0):(CM.itab||0); CM.sel=0; $('cmL').scrollTop=0; cmMsg('');
+  CM.im=inputMode; if(CM.view==='ideas'){ cmIdeasLoad(); } else if(CM.view==='lb'){ cmLbLoad(); } else if(CM.view==='dash'){ cmDashLoad(false); cmDashTabLoad(); } cmRender(); }
+function cmMsg(t,bad){ const d=$('cmD'); d.textContent=t||''; d.classList.toggle('svbad',!!bad); }
+function cmTabs(names){ $('cmB').innerHTML=names.map((n,i)=>`<button data-t="${i}" tabindex="-1" class="${i===CM.tab?'on':''}">${cmEsc(n)}</button>`).join(''); }
+function cmRender(){ if(state!=='cm'||CM.view==='name') return; if(CM.view==='ideas') cmIdeasRender(); else if(CM.view==='lb') cmLbRender(); else if(CM.view==='dash') cmDashRender(); }
+function cmRows(){ return [...$('cmL').querySelectorAll('[data-i]')]; }
+function cmHL(scroll){ const R=cmRows(); CM.sel=R.length?clamp(CM.sel,0,R.length-1):0; R.forEach((r,i)=>r.classList.toggle('sel',i===CM.sel)); const b=R[CM.sel]; if(scroll&&b&&b.scrollIntoView) b.scrollIntoView({block:'nearest'}); }
+function cmNav(d){ const n=cmRows().length; if(!n){ $('cmL').scrollTop+=d*60; return; } CM.sel=(CM.sel+d+n)%n; CM.arm=''; cmHL(true); cmSel(); }
+function cmTab(t){ const n=$('cmB').children.length; if(!n) return; t=(t+n)%n; if(t===CM.tab) return; CM.tab=t; CM.sel=0; CM.arm=''; CM.dp=null; $('cmL').scrollTop=0; cmMsg('');
+  if(CM.view==='dash') CM.dtab=t; else if(CM.view==='lb') CM.lbTab=t; else CM.itab=t; cmSel(); if(CM.view==='lb') cmLbLoad(); if(CM.view==='dash') cmDashTabLoad(); cmRender(); }
+function cmBack(){ if(CM.comp){ CM.comp=null; cmRender(); return; } if(CM.view==='dash'&&CM.dp){ CM.dp=null; cmRender(); $('cmL').scrollTop=CM.dsb||0; cmHL(true); return; } cmClose(); }
+function cmListKey(e,was){ const c=e.code; if(CM.comp){ cmCompKey(e,was); return; }
+  if(c==='Escape'||c==='Backspace'){ e.preventDefault(); cmBack(); return; }
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab','PageUp','PageDown'].includes(c)) e.preventDefault();
+  if(was==='pad') cmRender();
+  if(c==='ArrowUp'||c==='KeyW') cmNav(-1); else if(c==='ArrowDown'||c==='KeyS') cmNav(1);
+  else if(c==='PageDown') $('cmL').scrollTop+=$('cmL').clientHeight*.8; else if(c==='PageUp') $('cmL').scrollTop-=$('cmL').clientHeight*.8;
+  else if(e.repeat) return; else if(c==='Tab') cmTab(CM.tab+(e.shiftKey?-1:1)); else if(c==='KeyQ') cmTab(CM.tab-1); else if(c==='KeyE') cmTab(CM.tab+1);
+  else if(c==='Enter'||c==='NumpadEnter') cmAct('a'); else if(c==='Delete'||c==='KeyX') cmAct('x'); else if(c==='Space') cmAct('sp'); else if(c==='KeyR') cmAct('y');
+  else if(c==='ArrowLeft'||c==='KeyA') cmAct('l'); else if(c==='ArrowRight'||c==='KeyD') cmAct('r'); else if(c==='KeyN') cmAct('n'); }
+function cmListPad(edge,lx,ly,ry){ if(CM.comp){ cmCompPad(edge,lx,ly); return; }
+  if(edge(12)) cmNav(-1); else if(edge(13)) cmNav(1); if(edge(4)) cmTab(CM.tab-1); if(edge(5)) cmTab(CM.tab+1);
+  if(edge(14)) cmAct('l'); if(edge(15)) cmAct('r'); if(edge(0)) cmAct('a'); else if(edge(2)) cmAct('x2'); else if(edge(3)) cmAct('y'); else if(edge(8)) cmAct('n'); else if(edge(1)||edge(9)) cmBack();
+  CM.navT-=1/60; if(Math.abs(ly)>.55){ if(CM.navT<=0){ cmNav(ly>0?1:-1); CM.navT=.2; } } else CM.navT=0;
+  if(Math.abs(ry)>.15) $('cmL').scrollTop+=ry*18; }
+// a: A / Enter · x: Delete or X key · x2: X button · sp: Space · y: Y / R · l, r: left and right · n: View / N
+function cmAct(k){ if(CM.view==='ideas') cmIdeasAct(k); else if(CM.view==='lb') cmLbAct(k); else if(CM.view==='dash') cmDashAct(k); }
+$('cmB').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) cmTab(+b.dataset.t); });
+$('cmL').addEventListener('mousemove',e=>{ const r=e.target.closest('[data-i]'); if(!r) return; const i=cmRows().indexOf(r); if(i>=0&&i!==CM.sel){ CM.sel=i; CM.arm=''; cmHL(false); } });
+$('cmL').addEventListener('click',e=>{ const a=e.target.closest('[data-a]'), r=e.target.closest('[data-i]'), h=e.target.closest('[data-sort]');
+  if(h){ cmDashSort(h.dataset.sort); return; } if(r){ const i=cmRows().indexOf(r); if(i>=0&&i!==CM.sel){ CM.sel=i; CM.arm=''; cmHL(false); } }
+  if(a){ cmAct(a.dataset.a); return; } if(r&&!CM.comp) cmAct('click'); });
+// the status corner: is the online side there?
+function cmStatus(n){ const s=$('cmSt'); s.innerHTML=CM.net==='ok'?(n||''):CM.net==='wait'?'Connecting…':CM.net==='soon'?'<b>Opens soon</b>':CM.net==='here'?'Website only':'<b>Offline</b>'; }
+
+// ================= the ideas & bugs board =================
+// A checklist anyone can add to: a bug or an idea, up to 300 characters, one post every 30 seconds from each computer. Nobody but the
+// owner can tick things off or delete them, and only the owner sees who wrote what (the authors are in a table only they can read).
+const CMIT=['Everything','Bugs','Ideas','Done'];
+const cmOwner=()=>CM.own&&!!cmUser();
+async function cmIdeasLoad(force){ if(!force&&CM.ideas&&Date.now()-CM.ideasT<30000) return; CM.ideasT=Date.now();
+  try{ CM.ideas=await cmList('ideas',[CMQ.desc('t')],900); CM.ideasErr=''; }catch(e){ CM.ideasErr=e.cm||'net'; }
+  if(cmOwner()&&CM.net==='ok'){ try{ const L=await cmList('ideaby',[],3000); CM.by=new Map(L.map(r=>[r.ideaId||r.$id,r])); }catch(e){ CM.by=null; } }
+  if(state==='cm'&&(CM.view==='ideas'||CM.view==='dash')&&!CM.comp) cmRender(); }
+// the board's entries: what's online, plus anything written here that hasn't gone out yet
+function cmIdeaList(){ const out=[], seen=new Set();
+  for(const r of CM.ideas||[]){ seen.add(r.$id); const by=CM.by&&CM.by.get(r.$id); out.push({id:r.$id,kind:r.kind==='bug'?'bug':'idea',text:String(r.text||''),t:+r.t||Date.parse(r.$createdAt)||0,
+    done:!!r.done&&r.$updatedAt!==r.$createdAt,doneT:+r.doneT||0,by:by?by.name||'(no name)':'',byPid:by?by.pid:''}); } // (only a change made after posting can tick it off)
+  for(const it of cmQRead()) if(it.tb==='ideas'&&!seen.has(it.id)) out.push({id:it.id,kind:it.d.kind,text:it.d.text,t:it.d.t,done:false,doneT:0,wait:true,by:cmOwner()?cmName():''});
+  return out; }
+function cmIdeasShown(){ const L=cmIdeaList(), f=CM.view==='dash'?0:CM.tab, k=f===1?'bug':f===2?'idea':'';
+  return L.filter(x=>f===3?x.done:k?x.kind===k:true).sort((a,b)=>(a.done-b.done)||(a.done?(b.doneT||b.t)-(a.doneT||a.t):b.t-a.t)); }
+const CMCHK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.6" fill="none" stroke="#15161a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function cmIdeaRows(L,own,add){ let h=add?`<div class="cmr cmadd" data-i="0" data-a="new"><b>+</b><div class="cmtx"><span>Write one</span><small>A bug you found, or an idea for the game</small></div></div>`:'';
+  L.forEach((x,i)=>{ const arm=CM.arm==='del:'+x.id;
+    h+=`<div class="cmr${x.done?' done':''}${x.wait?' wait':''}" data-i="${i+(add?1:0)}"><i class="cmbox${x.done?' on':''}">${x.done?CMCHK:''}</i><em class="cmtag ${x.kind}">${x.kind==='bug'?'Bug':'Idea'}</em>
+      <div class="cmtx"><span>${cmEsc(x.text)}</span><small>${x.wait?'Waiting to send · ':''}${cmWhen(x.t)}${x.done?' · done '+cmWhen(x.doneT):''}${own&&x.by?' · by <b>'+cmEsc(x.by)+'</b>':''}</small></div>
+      ${own&&!x.wait?`<span class="cmacts"><button tabindex="-1" data-a="a">${x.done?'Untick':'Tick'}</button><button tabindex="-1" data-a="x" class="${arm?'arm':''}">${arm?'Sure?':'Delete'}</button></span>`:''}</div>`; });
+  if(!L.length) h+=`<p class="cmnone">${CM.ideasErr&&!CM.ideas?'':'Nothing here yet.'}</p>`; return h; }
+function cmIdeasRender(){ if(CM.comp){ cmCompRender(); return; } const own=cmOwner(), L=cmIdeasShown(); CM.iL=L;
+  $('cmT').textContent='Ideas & bugs'; cmTabs(CMIT); const n=(CM.ideas||[]).length, open=(CM.ideas||[]).filter(r=>!(r.done&&r.$updatedAt!==r.$createdAt)).length; cmStatus(n?`<b>${open}</b> open · <b>${n-open}</b> done`:'');
+  $('cmSub').textContent=(CM.net==='ok'||CM.net==='wait'?'Found a bug, or got an idea? Put it on the board. Everyone can read it; ticked ones are done.'
+    :cmNetLine()+' Anything you write is kept on this computer and sent when it can be.')+(own?' You\'re the owner: you can tick off and delete, and you see who wrote each one.':'');
+  $('cmL').innerHTML=cmIdeaRows(L,own,true); cmHL(false);
+  $('cmK').innerHTML=cmHint([['D-pad','↑/↓','pick'],['A','Enter',own?'write · tick':'write one'],['View','N','new'],own?['X','Delete','delete']:[0,0],['LB','Tab','filter'],['Y','R','refresh'],['B','Esc','back']].filter(x=>x[2])); }
+function cmIdeasAct(k){ const i=CM.sel; if(k==='sp') k='a'; if(i===0&&(k==='a'||k==='click')||k==='n'||k==='new'){ cmCompOpen(); return; } if(k==='y'){ cmForce(); cmIdeasLoad(true); cmMsg('Refreshing…'); setTimeout(()=>cmMsg(''),900); return; }
+  const x=CM.iL&&CM.iL[i-1]; if(!x||k==='l'||k==='r'||k==='click') return;
+  if(!cmOwner()){ if(k==='a'||k==='x'||k==='x2') cmMsg(x.wait?'Waiting to go on the board.':CM.own?'Sign in with the owner\'s account to tick off and delete.':'Only the game\'s maker can tick things off or delete them.'); return; }
+  if(k==='a') cmIdeaTick(x); else if(k==='x'||k==='x2') cmIdeaDel(x); }
+async function cmIdeaTick(x){ if(x.wait) return; const done=!x.done; cmMsg(done?'Ticking it off…':'Unticking…');
+  try{ await cmRun(D=>D.updateRow({databaseId:CMDB,tableId:'ideas',rowId:x.id,data:{done,doneT:done?Date.now():0}})); const r=(CM.ideas||[]).find(q=>q.$id===x.id); if(r){ r.done=done; r.doneT=done?Date.now():0; r.$updatedAt=new Date().toISOString(); }
+    cmMsg(done?'Ticked off.':'Back on the list.'); cmOk(); }
+  catch(e){ cmMsg(e.cm==='deny'?"Only the owner's account can do that. Sign in with it first.":cmNetLine()||"Couldn't change it. Try again.",true); cmBad(); }
+  cmRender(); const j=(CM.iL||[]).findIndex(q=>q.id===x.id); if(j>=0){ CM.sel=j+(CM.view==='ideas'?1:0); cmHL(true); } } // (it moves down the list when ticked: keep it picked)
+async function cmIdeaDel(x){ if(x.wait) return; if(CM.arm!=='del:'+x.id){ CM.arm='del:'+x.id; cmMsg('Delete this one for good? Press delete again.'); cmRender(); return; } CM.arm='';
+  try{ await cmRun(D=>D.deleteRow({databaseId:CMDB,tableId:'ideas',rowId:x.id})); CM.ideas=(CM.ideas||[]).filter(r=>r.$id!==x.id); cmRun(D=>D.deleteRow({databaseId:CMDB,tableId:'ideaby',rowId:x.id})).catch(()=>{}); cmMsg('Deleted.'); cmOk(); }
+  catch(e){ cmMsg(e.cm==='deny'?"Only the owner's account can do that. Sign in with it first.":cmNetLine()||"Couldn't delete it. Try again.",true); cmBad(); }
+  cmRender(); }
+// writing one
+function cmLastPost(){ try{ return +localStorage.getItem('heatsix-cmpost')||0; }catch(e){ return 0; } }
+function cmCompOpen(){ if(cmNeedName()){ const f=CM.from, o=CM.opt; cmClose(); cmNameOpen(f,()=>{ if(state===f) cmOpen('ideas',f,o); setTimeout(()=>{ if(state==='cm'&&CM.view==='ideas') cmCompOpen(); },0); }); return; }
+  const wait=30000-(Date.now()-cmLastPost()); if(wait>0){ cmMsg('One post every 30 seconds. Try again in '+Math.ceil(wait/1000)+' s.',true); cmBad(); return; }
+  CM.comp={kind:CM.tab===2?'idea':'bug'}; cmMsg(''); cmRender(); cmSel(); }
+function cmCompRender(){ const c=CM.comp, pad=inputMode==='pad';
+  $('cmSub').textContent='Writing as '+cmName()+'. Everyone can read the board, but your name is only shown to the game\'s maker.';
+  if(!$('cmTa')){ $('cmL').innerHTML=`<div class="cmcomp"><div class="cmkind"><button tabindex="-1" data-k="bug">Bug</button><button tabindex="-1" data-k="idea">Idea</button></div>
+      <textarea class="acin cmta" id="cmTa" maxlength="300" rows="4" spellcheck="true"></textarea><div class="cmcnt" id="cmCnt"></div><div class="cmosk" id="cmTk" hidden></div>
+      <div class="cmbtns" id="cmTb"><button class="play" data-a="send">Send</button><button class="play alt" data-a="cancel">Cancel</button></div></div>`;
+    $('cmTa').addEventListener('input',cmCompCount); $('cmL').querySelector('.cmkind').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ CM.comp.kind=b.dataset.k; cmCompRender(); } });
+    $('cmTb').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) b.dataset.a==='send'?cmCompSend():cmBack(); });
+    $('cmTk').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; CMK.r=+b.dataset.r; CMK.c=+b.dataset.c; cmKbdHL(); cmKbdPress(CMK.rows[CMK.r][CMK.c]); }); }
+  for(const b of $('cmL').querySelectorAll('.cmkind button')) b.classList.toggle('on',b.dataset.k===c.kind);
+  const ta=$('cmTa'); ta.placeholder=c.kind==='bug'?'What went wrong, and where? (Like: "My car fell through the highway exit by the airport.")':'What would make the game better?';
+  $('cmTk').hidden=!pad; $('cmTb').hidden=pad; cmCompCount();
+  if(pad){ cmKbd($('cmTk'),ta,{text:true,reset:!CMK.el||CMK.inp!==ta,ex:[{k:'kind',t:c.kind==='bug'?'Bug':'Idea',w:1},{k:'go',t:'Send',w:2,go:true}],on:k=>{ if(k==='kind'){ c.kind=c.kind==='bug'?'idea':'bug'; cmCompRender(); } else if(k==='go') cmCompSend(); }}); if(document.activeElement===ta) ta.blur();
+    $('cmK').innerHTML=cmKbdHint([['RB','','symbols']],'send','cancel'); }
+  else { $('cmK').innerHTML=cmHint([[0,'Enter','send'],[0,'Tab','bug or idea'],[0,'Esc','cancel']]); setTimeout(()=>{ if(CM.comp&&inputMode!=='pad'&&document.activeElement!==ta) ta.focus(); },30); } }
+function cmCompCount(){ const ta=$('cmTa'); if(!ta) return; const v=ta.value.replace(/[\r\n]+/g,' '); if(v!==ta.value) ta.value=v; $('cmCnt').textContent=v.length+' / 300'; }
+function cmCompKey(e,was){ const c=e.code, ta=$('cmTa'); if(was==='pad'){ cmCompRender(); if(ta) ta.focus(); }
+  if(c==='Escape'){ e.preventDefault(); cmBack(); } else if(c==='Enter'||c==='NumpadEnter'){ e.preventDefault(); if(!e.repeat) cmCompSend(); }
+  else if(c==='Tab'){ e.preventDefault(); CM.comp.kind=CM.comp.kind==='bug'?'idea':'bug'; cmCompRender(); } else if(ta&&document.activeElement!==ta&&e.key&&e.key.length===1) ta.focus(); }
+function cmCompPad(edge,lx,ly){ if(!$('cmTa')||$('cmTk').hidden||CMK.el!==$('cmTk')){ if(inputMode==='pad') cmCompRender(); return; } cmKbdPad(edge,lx,ly,()=>cmBack()); }
+function cmCompSend(){ const ta=$('cmTa'); if(!ta||!CM.comp) return; const text=cmClean(cmTidy(ta.value));
+  if(text.length<5){ cmMsg('Write a little more first (at least 5 letters).',true); cmBad(); return; }
+  const last=cmLastPost(); if(Date.now()-last<30000){ cmMsg('One post every 30 seconds. Try again in '+Math.ceil((30000-(Date.now()-last))/1000)+' s.',true); cmBad(); return; }
+  const id=cmId('i'), t=Date.now(), kind=CM.comp.kind; try{ localStorage.setItem('heatsix-cmpost',String(t)); }catch(e){}
+  cmQAdd('ideas',id,{kind,text,t,done:false,doneT:0}); cmQAdd('ideaby',id,{ideaId:id,name:cmName(),pid:CM.pid,t});
+  CM.comp=null; if(CM.tab===3||CM.tab===1&&kind!=='bug'||CM.tab===2&&kind!=='idea'){ CM.tab=0; CM.itab=0; } CM.sel=1; chime(); cmRender(); cmHL(true);
+  cmMsg(CM.net==='ok'||CM.net==='wait'?'Sending… Thanks!':'Saved on this computer. It goes on the board as soon as it can.'); cmFlush().then(()=>{ if(state==='cm'&&CM.view==='ideas'&&/^Sending/.test($('cmD').textContent)) cmMsg(cmQRead().some(x=>x.tb==='ideas')?'Saved on this computer. It goes on the board as soon as it can.':'On the board. Thanks!'); }); }
+
+// ================= leaderboards =================
+// Top 50 online players by rank (RP) and by money (the most they've had at once), plus any arcade boards (window.HSCOM).
+// Scores are only ever added, never changed: each player sends a new one when they beat their own best, and the list keeps each player's best.
+const CMLB0=[{id:'onl-rank',nm:'Rank',sub:'Top 50 online players by rank.',col:['Rank','RP']},{id:'onl-cash',nm:'Money',sub:'Top 50 online players by money: the most each one has had at once.',col:['Money','Rank']}];
+function cmLbList(){ const L=CMLB0.slice(); for(const b of CM.boards) if(!L.some(x=>x.id===b.id)) L.push(b); return L; }
+const CMLBK='heatsix-cmlb';
+function cmLbLocal(){ try{ const o=JSON.parse(localStorage.getItem(CMLBK)||'null'); if(o&&o.top&&o.sent) return o; }catch(e){} return {top:{},sent:{}}; }
+function cmLbSave(o){ try{ localStorage.setItem(CMLBK,JSON.stringify(o)); }catch(e){} }
+function cmSubmit(board,score,meta){ board=String(board||''); score=Math.round(+score); if(!/^[a-z0-9-]{1,24}$/.test(board)||!isFinite(score)||score<0) return Promise.resolve({ok:false});
+  const o=cmLbLocal(), T=o.top[board]||(o.top[board]=[]), nm=cmName()||'Player', m=typeof meta==='object'&&meta?JSON.stringify(meta):String(meta==null?'':meta);
+  T.push({name:nm,score,t:Date.now(),pid:CM.pid,meta:m.slice(0,64)}); T.sort((a,b)=>b.score-a.score||a.t-b.t); T.length=Math.min(T.length,20);
+  const k=board+'|'+CM.pid, best=o.sent[k]==null?-1:+o.sent[k];
+  if(score>best){ o.sent[k]=score; cmQAdd('scores',cmId('s'),{board,name:nm,pid:CM.pid,score,t:Date.now(),meta:m.slice(0,64)}); if(CM.lb[board]) CM.lb[board].t=0; }
+  cmLbSave(o); cmFlush(); return Promise.resolve({ok:true,online:CM.net==='ok',best:Math.max(best,score)}); }
+// the best score of each player, highest first (yours is marked). Falls back to this computer's scores when the tables can't be reached
+async function cmTop(board,n){ n=clamp(n|0||10,1,100); const best=new Map(); let after=null;
+  for(let pg=0;pg<4&&best.size<n;pg++){ const Q=[CMQ.eq('board',board),CMQ.desc('score'),CMQ.lim(250)]; if(after) Q.push(CMQ.after(after));
+    const r=await cmRun(D=>D.listRows({databaseId:CMDB,tableId:'scores',queries:Q})), L=(r&&r.rows)||[];
+    for(const x of L){ const k=x.pid||x.$id; if(!best.has(k)) best.set(k,x); } if(L.length<250) break; after=L[L.length-1].$id; }
+  let out=[...best.values()].map(x=>({name:String(x.name||'Player'),score:+x.score||0,t:+x.t||0,meta:x.meta||'',pid:x.pid||'',id:x.$id,me:x.pid===CM.pid}));
+  const mine=(cmLbLocal().top[board]||[]).filter(x=>x.pid===CM.pid)[0], had=out.find(x=>x.me); // your own best, even if it hasn't gone out yet
+  if(mine&&(!had||mine.score>had.score)){ out=out.filter(x=>!x.me); out.push({name:mine.name,score:mine.score,t:mine.t,meta:mine.meta||'',pid:CM.pid,me:true,wait:true}); }
+  return out.sort((a,b)=>b.score-a.score||a.t-b.t).slice(0,n); }
+function cmTopLocal(board,n){ return (cmLbLocal().top[board]||[]).slice(0,n).map(x=>({name:x.name,score:x.score,t:x.t,meta:x.meta||'',pid:x.pid,me:x.pid===CM.pid,local:true})); }
+async function cmTopSafe(board,n){ try{ return await cmTop(board,n); }catch(e){ return cmTopLocal(board,n|0||10); } }
+// online: your rank and money go up as you play; send them when they beat what was sent before (at most every 2 minutes, and on the way out)
+CM.onlT=0;
+function cmOnlScores(now){ if(!ONL.on||!ONL.op) return; if(!now&&Date.now()-CM.onlT<120000) return; const o=cmLbLocal(), rp=Math.round(+ONL.op.rp||0), cash=Math.round(P.cash||0), rk=String(rankOf(rp));
+  const a=o.sent['onl-rank|'+CM.pid], b=o.sent['onl-cash|'+CM.pid]; let any=false;
+  if(rp>0&&(a==null||rp>a)){ cmSubmit('onl-rank',rp,rk); any=true; } if(cash>0&&(b==null||cash>b)){ cmSubmit('onl-cash',cash,rk); any=true; } if(any) CM.onlT=Date.now(); }
+async function cmLbLoad(force){ const B=cmLbList()[CM.tab]; if(!B) return; const c=CM.lb[B.id]; if(!force&&c&&Date.now()-c.t<60000) return;
+  CM.lb[B.id]={t:Date.now(),rows:c?c.rows:null,busy:true,local:false};
+  let rows, local=false; try{ rows=await cmTop(B.id,50); }catch(e){ rows=cmTopLocal(B.id,50); local=true; }
+  CM.lb[B.id]={t:Date.now(),rows,busy:false,local}; if(state==='cm'&&CM.view==='lb') cmRender(); }
+function cmLbRender(){ const BL=cmLbList(), B=BL[CM.tab]||BL[0], c=CM.lb[B.id]||{}, rows=c.rows||[]; $('cmT').textContent='Leaderboards'; cmTabs(BL.map(b=>b.nm)); cmStatus(c.local?'':'');
+  $('cmSub').textContent=(c.local||CM.net!=='ok'&&CM.net!=='wait'?(CM.net==='soon'?'The online leaderboard opens soon. These are the scores from this computer.':cmNetLine()+' These are the scores from this computer.'):B.sub||'')+(cmName()?' You\'re '+cmName()+'.':'');
+  const onl=B.id.startsWith('onl-'), col=B.col||['Score','When'];
+  let h=`<table class="cmtab cmlbt"><tr><th class="n">#</th><th>Player</th><th class="n">${col[0]}</th><th class="n">${col[1]}</th></tr>`;
+  rows.forEach((x,i)=>{ const v=B.id==='onl-rank'?[rankOf(x.score),cmN(x.score)]:B.id==='onl-cash'?[money(x.score),x.meta||'–']:[cmN(x.score),cmWhen(x.t)];
+    h+=`<tr data-i="${i}" class="${x.me?'me':''}"><td class="n cmpos p${i+1}">${i+1}</td><td>${cmEsc(x.name)}${x.me?' <em>you</em>':''}${x.wait?' <em>sending</em>':''}</td><td class="n">${cmEsc(v[0])}</td><td class="n">${cmEsc(v[1])}</td></tr>`; });
+  h+='</table>'; if(!rows.length) h+=`<p class="cmnone">${c.busy?'Loading…':onl?'Nobody on this board yet. Play online and climb it.':'No scores yet.'}</p>`;
+  const mine=onl&&ONL.op?ONL.op:onl?opRead(OPKEY):null; if(onl&&mine&&!rows.some(x=>x.me)) h+=`<p class="cmnone">You: ${B.id==='onl-rank'?'rank '+rankOf(+mine.rp||0)+' · '+cmN(mine.rp)+' RP':money(Math.round(+mine.cash||0))}. Not in the top 50 yet.</p>`;
+  $('cmL').innerHTML=h; cmHL(false); $('cmK').innerHTML=cmHint([['D-pad','↑/↓','scroll'],['LB','Tab','board'],['Y','R','refresh'],['B','Esc','back']]); }
+function cmLbAct(k){ if(k==='y'){ cmForce(); cmLbLoad(true); cmMsg('Refreshing…'); setTimeout(()=>cmMsg(''),900); cmRender(); } else if(k==='l') cmTab(CM.tab-1); else if(k==='r') cmTab(CM.tab+1); }
+function cmOpenBoard(id,title,o){ id=String(id||''); if(!/^[a-z0-9-]{1,24}$/.test(id)) return false; if(!CM.boards.some(b=>b.id===id)&&!CMLB0.some(b=>b.id===id)) CM.boards.push({id,nm:String(title||id).slice(0,24),sub:'The best score of each player.',col:['Score','When']});
+  CM.lbTab=cmLbList().findIndex(b=>b.id===id); if(state==='cm'){ cmClose(); } cmOpen('lb',state,o||{}); return true; }
+
+// ================= the owner's dashboard =================
+// Who's playing, how much and when, their rank, money and progress, sign-ins, and moderation for the ideas board and the leaderboards.
+// It reads every play-time record a page at a time and adds them up here; the result is kept for the visit (Y / R refreshes).
+const CMDT=['Overview','Players','Sign-ins','Ideas','Scores'];
+async function cmDashLoad(force){ if(CM.dashBusy||(!force&&CM.dash)) return; CM.dashErr=''; CM.dashBusy=true; CM.dashN=0; cmRender();
+  try{ if(!cmUser()&&ONL.signP&&!CMMOCK) await ONL.signP.catch(()=>null); if(!cmUser()){ CM.dashErr='signin'; return; }
+    const ev=await cmList('events',[],60000,n=>{ CM.dashN=n; if(state==='cm'&&CM.view==='dash') cmStatus('Loading… '+cmN(n)+' records'); }); CM.dash=cmAgg(ev); CM.dash.at=Date.now(); CM.dash.n=ev.length; }
+  catch(e){ CM.dashErr=e.cm||'net'; }
+  finally{ CM.dashBusy=false; if(state==='cm'&&CM.view==='dash') cmRender(); } cmDashTabLoad(); }
+function cmDashTabLoad(){ if(!cmUser()) return; if(CM.dtab===3) cmIdeasLoad(); if(CM.dtab===4&&!CM.os) cmScoresLoad(); }
+async function cmScoresLoad(){ try{ CM.os=await cmList('scores',[CMQ.desc('score')],5000); }catch(e){ CM.os=[]; CM.osErr=e.cm; } if(state==='cm'&&CM.view==='dash') cmRender(); }
+const cmDay=t=>{ const d=new Date(t); d.setHours(0,0,0,0); return d.getTime(); };
+const cmH12=h=>{ h=(h+24)%24; return (h%12||12)+(h<12?' am':' pm'); };
+function cmUsual(hr){ let b=-1, bs=0; for(let h=0;h<24;h++){ const s=hr[h]+hr[(h+1)%24]+hr[(h+2)%24]; if(s>bs){ bs=s; b=h; } } return b<0?'—':cmH12(b)+'–'+cmH12(b+3); }
+// all the records, added up: players, visits (sessions), days and hours
+function cmAgg(ev){ const alias=new Map(); for(const e of ev){ const n=String(e.note||''); if(n.startsWith('from:')&&n.length>5&&n.slice(5)!==e.pid) alias.set(n.slice(5),e.pid); }
+  const root=p=>{ let q=p, k=0; while(alias.has(q)&&k++<6) q=alias.get(q); return q; };
+  ev.sort((a,b)=>(+a.t||0)-(+b.t||0)||(a.$sequence||0)-(b.$sequence||0));
+  const P=new Map(), S=new Map(), days=new Map(), hours=new Array(24).fill(0), signins=[];
+  for(const e of ev){ const t=+e.t||0; if(!t) continue; const pid=root(String(e.pid||'?'));
+    let p=P.get(pid); if(!p){ p={pid,name:'',first:t,last:t,act:0,afk:0,sess:0,signed:false,signins:0,dev:'',input:'',inp:{},rank:0,rp:0,cash:-1,ocash:-1,prog:'',hrs:new Array(24).fill(0),ss:[],hist:[{t,x:'First seen'}]}; P.set(pid,p); }
+    if(t>p.last) p.last=t; if(t<p.first) p.first=t;
+    const nm=String(e.name||''); if(nm&&nm!==p.name){ if(p.name&&e.kind!=='name') p.hist.push({t,x:'Now called '+nm}); p.name=nm; }
+    if(e.signed) p.signed=true;
+    if(e.kind==='signin'){ p.signins++; signins.push({t,pid,dev:e.dev||''}); p.hist.push({t,x:'Signed in with an account'}); }
+    if(e.kind==='name') p.hist.push({t,x:'Picked the username '+nm+(e.note?' (was '+e.note+')':'')});
+    const sid=String(e.sid||'?'); let s=S.get(sid); if(!s){ s={sid,pid,t0:t,t1:t,act:0,afk:0,mode:new Set(),dev:e.dev||'',input:e.input||'',end:false}; S.set(sid,s); p.ss.push(s); }
+    const a=Math.max(0,+e.act||0), f=Math.max(0,+e.afk||0), da=Math.max(0,a-s.act);
+    if(a>s.act) s.act=a; if(f>s.afk) s.afk=f; if(t>s.t1) s.t1=t; if(e.kind==='end') s.end=true; if(e.mode&&e.mode!=='menu') s.mode.add(e.mode);
+    const dk=cmDay(t); let D=days.get(dk); if(!D){ D={pl:new Set(),act:0}; days.set(dk,D); } D.pl.add(pid); D.act+=da;
+    const h=new Date(t).getHours(); hours[h]+=da; p.hrs[h]+=da;
+    if(e.input) p.inp[e.input]=(p.inp[e.input]||0)+da+1; if(e.dev) p.dev=e.dev;
+    const rp=+e.rp||0, rk=+e.rank||0; if(rp>p.rp) p.rp=rp; if(rk>p.rank) p.rank=rk;
+    if(+e.cash>=0&&e.cash!=null) p.cash=+e.cash; if(+e.ocash>=0&&e.ocash!=null) p.ocash=+e.ocash; if(e.prog) p.prog=String(e.prog); }
+  for(const p of P.values()){ for(const s of p.ss){ p.act+=s.act; p.afk+=s.afk; } p.sess=p.ss.length; p.input=Object.keys(p.inp).sort((a,b)=>p.inp[b]-p.inp[a])[0]||''; p.usual=cmUsual(p.hrs); p.hist.sort((a,b)=>b.t-a.t); p.ss.sort((a,b)=>b.t0-a.t0); }
+  const now=Date.now(), live=new Set(); for(const s of S.values()) if(!s.end&&now-s.t1<5*60e3) live.add(s.pid);
+  return {P,S,days,hours,signins:signins.sort((a,b)=>b.t-a.t),live}; }
+const cmInput=k=>k==='pad'?'Controller':k==='kb'?'Keyboard':k==='touch'?'Touch':'—';
+const CMDS=[['name','Player'],['act','Active'],['afk','AFK'],['sess','Visits'],['first','First seen'],['last','Last seen'],['usual','Usual hours',1],['prog','Story',1],['rank','Rank'],['cash','Story $'],['ocash','Online $'],['signed','Signed in'],['dev','Device',1],['input','Input',1]];
+function cmDashSort(k){ if(!CMDS.some(c=>c[0]===k&&!c[2])) return; if(CM.dsort===k) CM.ddir=-CM.ddir; else { CM.dsort=k; CM.ddir=k==='name'?1:-1; } cmSel(); cmRender(); }
+function cmPlayers(){ const D=CM.dash; if(!D) return []; const k=CM.dsort, d=CM.ddir, v=p=>k==='rank'?p.rp*1000+p.rank:k==='signed'?+p.signed:k==='name'?(p.name||'~').toLowerCase():p[k];
+  return [...D.P.values()].sort((a,b)=>{ const x=v(a), y=v(b); return (x>y?1:x<y?-1:0)*d||b.last-a.last; }); }
+function cmDashRender(){ $('cmT').textContent='Dashboard'; cmTabs(CMDT); const D=CM.dash, L=$('cmL'), top=L.scrollTop;
+  cmStatus(CM.dashBusy?'Loading… '+cmN(CM.dashN)+' records':D?'Owner only · updated '+new Date(D.at).toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit'})+' · '+cmN(D.n)+' records':'Owner only');
+  $('cmSub').textContent='';
+  const err=CM.dashErr==='signin'?'Sign in with the owner\'s account to see the numbers (Sign in, on the title screen). Everyone else\'s data stays private to that account.'
+    :CM.dashErr==='deny'?'This account can\'t read the numbers. Sign in with the owner\'s account.':CM.dashErr==='soon'?'The tables aren\'t set up yet. tools/APPWRITE-SETUP.md explains the one-time setup.'
+    :CM.dashErr==='here'?'The dashboard works on the Heat Six website.':CM.dashErr?'Couldn\'t reach the server. Check the internet, then press refresh.':'';
+  const keys=[['B','Esc','back'],['LB','Tab','tabs'],['Y','R','refresh']];
+  if(CM.dtab===3){ cmDashIdeas(); return; } if(CM.dtab===4){ cmDashScores(); return; }
+  if(err&&!D){ L.innerHTML=`<p class="cmnone cmerr">${cmEsc(err)}</p>`; $('cmK').innerHTML=cmHint(keys); return; }
+  if(!D){ L.innerHTML=`<p class="cmnone">${CM.dashBusy?'Reading the records…':''}</p>`; $('cmK').innerHTML=cmHint(keys); return; }
+  if(CM.dtab===0) cmDashOverview(); else if(CM.dtab===1){ if(CM.dp) cmDashPlayer(); else cmDashPlayers(); } else cmDashSignins();
+  if(err) $('cmSub').textContent=err; if(!CM.dp&&CM.dtab!==0) L.scrollTop=top; }
+function cmDashOverview(){ const D=CM.dash, now=Date.now(), today=cmDay(now), P=[...D.P.values()], wk=new Set(); let act=0, sl=0, sn=0;
+  for(let i=0;i<7;i++){ const d=D.days.get(cmDay(today-i*864e5+36e5)); if(d) for(const p of d.pl) wk.add(p); }
+  for(const p of P) act+=p.act; for(const s of D.S.values()) if(s.act>=20){ sl+=s.act; sn++; }
+  const td=D.days.get(today), signedP=P.filter(p=>p.signed).length;
+  const tile=(v,l,s)=>`<div class="cmtile"><b>${v}</b><span>${l}</span>${s?`<small>${s}</small>`:''}</div>`;
+  let h='<div class="cmtiles">'+tile(cmN(P.length),'Players','everyone who has opened the game')+tile(cmN(td?td.pl.size:0),'Today','since midnight')+tile(cmN(wk.size),'This week','the last 7 days')
+    +tile((act/3600).toFixed(act<36000?1:0)+' h','Played','active time, AFK left out')+tile(sn?cmDur(sl/sn):'—','Average visit','active time per visit')
+    +tile(cmN(D.live.size),'Online now','played in the last 5 minutes')+tile(cmN(D.signins.length),'Sign-ins',cmN(signedP)+' player'+(signedP===1?'':'s')+' with an account')+'</div>';
+  h+='<div class="cmcharts">'+[['cmc0','Players per day','The last 30 days'],['cmc1','Hours played per day','Active time only, the last 30 days'],['cmc2','When people play','Hours played by time of day, your time'],['cmc3','Online ranks','Players by their online rank']]
+    .map(c=>`<div class="cmchart"><h4>${c[1]}</h4><p id="${c[0]}s">${c[2]}</p><canvas id="${c[0]}"></canvas></div>`).join('')+'</div>';
+  $('cmL').innerHTML=h; $('cmK').innerHTML=cmHint([['D-pad','↑/↓','scroll'],['LB','Tab','tabs'],['Y','R','refresh'],['B','Esc','back']]);
+  const d30=[], d30h=[]; for(let i=29;i>=0;i--){ const k=cmDay(today-i*864e5+36e5), d=D.days.get(k), l=new Date(k).toLocaleDateString('en-CA',{month:'short',day:'numeric'});
+    d30.push({l,v:d?d.pl.size:0,tip:l+': '+(d?d.pl.size:0)+' player'+(d&&d.pl.size===1?'':'s')}); d30h.push({l,v:d?d.act/3600:0,tip:l+': '+cmDur(d?d.act:0)}); }
+  const hr=D.hours.map((v,h)=>({l:h%6?'':cmH12(h),v:v/3600,tip:cmH12(h)+'–'+cmH12(h+1)+': '+cmDur(v)}));
+  const BK=[[1,1,'1'],[2,4,'2–4'],[5,9,'5–9'],[10,19,'10–19'],[20,29,'20–29'],[30,49,'30–49'],[50,1e9,'50+']], rk=BK.map(b=>{ const n=P.filter(p=>p.rank>=b[0]&&p.rank<=b[1]).length; return {l:b[2],v:n,tip:'Rank '+b[2]+': '+n+' player'+(n===1?'':'s')}; });
+  const never=P.filter(p=>!p.rank).length;
+  { cmBars($('cmc0'),d30,{lab:6,fmt:v=>cmN(Math.round(v))}); cmBars($('cmc1'),d30h,{lab:6,fmt:v=>(v<10?v.toFixed(1):Math.round(v))+' h'});
+    cmBars($('cmc2'),hr,{fmt:v=>(v<10?v.toFixed(1):Math.round(v))+' h'}); cmBars($('cmc3'),rk,{fmt:v=>cmN(Math.round(v))});
+    const pk=d30.reduce((a,b)=>b.v>a.v?b:a,d30[0]), bh=hr.reduce((a,b,i)=>b.v>hr[a].v?i:a,0);
+    $('cmc0s').textContent='The last 30 days'+(pk.v?' · busiest: '+pk.l+' ('+pk.v+')':''); $('cmc2s').textContent='Hours played by time of day, your time'+(hr[bh].v?' · busiest: '+cmH12(bh)+'–'+cmH12(bh+1):'');
+    $('cmc3s').textContent='Players by their online rank'+(never?' · '+never+' never played online':''); } }
+// bars on a canvas, in the game's gold, on a quiet grid; hover a bar for its number
+function cmBars(cv,data,o){ const r=cv.getBoundingClientRect(), dpr=Math.min(2,devicePixelRatio||1), W=Math.max(40,r.width), H=Math.max(40,r.height); cv.width=W*dpr|0; cv.height=H*dpr|0;
+  const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,W,H);
+  let mx=0; for(const d of data) if(d.v>mx) mx=d.v; const m=cmNice(mx), L=40, B=20, T=8, w=W-L-4, h=H-T-B, n=data.length, slot=w/n, bw=Math.max(1,Math.min(slot-2,26));
+  c.font='700 10.5px Archivo,sans-serif'; c.textBaseline='middle'; c.textAlign='right';
+  for(let i=0;i<=2;i++){ const y=Math.round(T+h-h*i/2)+.5; c.strokeStyle=i?'rgba(246,239,226,.08)':'rgba(246,239,226,.22)'; c.lineWidth=1; c.beginPath(); c.moveTo(L,y); c.lineTo(W-4,y); c.stroke(); c.fillStyle='rgba(246,239,226,.55)'; c.fillText(o.fmt(m*i/2),L-6,y); }
+  c.textAlign='center'; c.textBaseline='top';
+  data.forEach((d,i)=>{ const x=L+i*slot+(slot-bw)/2, bh=d.v>0?Math.max(2,d.v/m*h):0, y=T+h-bh; c.fillStyle='#ffc23d';
+    if(bh>0){ const rr=Math.min(4,bw/2,bh); c.beginPath(); c.moveTo(x,T+h); c.lineTo(x,y+rr); c.quadraticCurveTo(x,y,x+rr,y); c.lineTo(x+bw-rr,y); c.quadraticCurveTo(x+bw,y,x+bw,y+rr); c.lineTo(x+bw,T+h); c.closePath(); c.fill(); }
+    const show=o.lab?(n-1-i)%o.lab===0:!!d.l; if(show&&d.l){ const tw=c.measureText(d.l).width/2; c.fillStyle='rgba(246,239,226,.55)'; c.fillText(d.l,clamp(L+i*slot+slot/2,L+tw,W-4-tw),T+h+5); } });
+  cv._cm={L,slot,data}; }
+function cmNice(v){ if(!(v>0)) return 1; const e=Math.pow(10,Math.floor(Math.log10(v))); for(const s of [1,2,2.5,5,10]) if(s*e>=v) return s*e; return 10*e; }
+addEventListener('mousemove',e=>{ const cv=e.target, tip=$('cmTip'); if(!cv||!cv._cm||state!=='cm'){ if(!tip.hidden) tip.hidden=true; return; } const q=cv._cm, r=cv.getBoundingClientRect(), i=Math.floor((e.clientX-r.left-q.L)/q.slot), d=q.data[i];
+  if(!d){ tip.hidden=true; return; } tip.textContent=d.tip; tip.hidden=false; tip.style.left=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+14)+'px'; tip.style.top=(e.clientY-34)+'px'; },{passive:true});
+function cmDashPlayers(){ const L=cmPlayers(), D=CM.dash; CM.pl=L;
+  const sorted=c=>`<th data-sort="${c[0]}" class="${CM.dsort===c[0]?'on':''}${c[2]?' ns':''}">${c[1]}${CM.dsort===c[0]?(CM.ddir>0?' ▲':' ▼'):''}</th>`;
+  let h='<table class="cmtab cmpl"><tr>'+CMDS.map(sorted).join('')+'</tr>';
+  L.forEach((p,i)=>{ h+=`<tr data-i="${i}"><td><b>${cmEsc(p.name||'(no name yet)')}</b>${D.live.has(p.pid)?' <i class="cmlive" title="Online now"></i>':''}</td><td class="n">${cmDur(p.act)}</td><td class="n">${cmDur(p.afk)}</td><td class="n">${p.sess}</td>
+    <td>${cmWhen(p.first)}</td><td>${cmWhen(p.last,1)}</td><td>${p.usual}</td><td>${cmEsc(p.prog||'—')}</td><td class="n">${p.rank?p.rank+' · '+cmN(p.rp)+' RP':'—'}</td>
+    <td class="n">${p.cash>=0?money(p.cash):'—'}</td><td class="n">${p.ocash>=0?money(p.ocash):'—'}</td><td>${p.signed?'Yes':'No'}</td><td>${cmEsc(p.dev||'—')}</td><td>${cmInput(p.input)}</td></tr>`; });
+  h+='</table>'; if(!L.length) h+='<p class="cmnone">No players yet.</p>'; $('cmL').innerHTML=h; cmHL(false);
+  $('cmSub').textContent=cmN(L.length)+' players. Sorted by '+CMDS.find(c=>c[0]===CM.dsort)[1].toLowerCase()+'. Pick one to see their visits.';
+  $('cmK').innerHTML=cmHint([['D-pad','↑/↓','pick'],['A','Enter','open'],['D-pad','←/→','sort by'],['X','Space','flip order'],['Y','R','refresh'],['LB','Tab','tabs'],['B','Esc','back']]); }
+function cmDashPlayer(){ const p=CM.dash.P.get(CM.dp); if(!p){ CM.dp=null; cmDashPlayers(); return; } const D=CM.dash;
+  const st=(l,v)=>`<div class="cmtile sm"><b>${v}</b><span>${l}</span></div>`;
+  let h=`<div class="cmph"><h2>${cmEsc(p.name||'(no name yet)')}</h2><span>${D.live.has(p.pid)?'<i class="cmlive"></i> online now · ':''}player id ${cmEsc(p.pid)}</span><button tabindex="-1" class="cmbk" data-a="back">‹ All players</button></div>`;
+  h+='<div class="cmtiles">'+st('Active',cmDur(p.act))+st('AFK',cmDur(p.afk))+st('Visits',p.sess)+st('Online rank',p.rank?p.rank+' · '+cmN(p.rp)+' RP':'—')+st('Story money',p.cash>=0?money(p.cash):'—')+st('Online money',p.ocash>=0?money(p.ocash):'—')
+    +st('Story',cmEsc(p.prog||'—'))+st('First seen',cmWhen(p.first,1))+st('Last seen',cmWhen(p.last,1))+st('Usually plays',p.usual)+st('Device',cmEsc(p.dev||'—'))+st('Plays with',cmInput(p.input)+(p.signed?' · has an account':''))+'</div>';
+  h+='<h3>Visits</h3><table class="cmtab"><tr><th>Started</th><th class="n">Length</th><th class="n">Active</th><th class="n">AFK</th><th>Played</th><th>Device</th><th>Input</th></tr>'
+    +p.ss.map(s=>`<tr><td>${cmWhen(s.t0,1)}</td><td class="n">${cmDur((s.t1-s.t0)/1000)}</td><td class="n">${cmDur(s.act)}</td><td class="n">${cmDur(s.afk)}</td><td>${[...s.mode].join(', ')||'menus'}${!s.end&&Date.now()-s.t1<3e5?' · still on':''}</td><td>${cmEsc(s.dev)}</td><td>${cmInput(s.input)}</td></tr>`).join('')+'</table>';
+  h+='<h3>History</h3><table class="cmtab">'+p.hist.map(x=>`<tr><td>${cmWhen(x.t,1)}</td><td>${cmEsc(x.x)}</td></tr>`).join('')+'</table>';
+  $('cmL').innerHTML=h; $('cmSub').textContent=''; $('cmK').innerHTML=cmHint([['D-pad','↑/↓','scroll'],['B','Esc','all players'],['Y','R','refresh']]); }
+function cmDashSignins(){ const D=CM.dash; let h='<table class="cmtab"><tr><th>When</th><th>Player</th><th>Device</th></tr>';
+  D.signins.forEach((s,i)=>{ const p=D.P.get(s.pid); h+=`<tr data-i="${i}"><td>${cmWhen(s.t,1)}</td><td><b>${cmEsc(p&&p.name||'(no name yet)')}</b></td><td>${cmEsc(s.dev)}</td></tr>`; });
+  h+='</table>'; if(!D.signins.length) h+='<p class="cmnone">Nobody has signed in yet.</p>'; $('cmL').innerHTML=h; cmHL(false);
+  $('cmSub').textContent='Every time someone signed in with an account. Only the sign-in is recorded, never the email.'; $('cmK').innerHTML=cmHint([['D-pad','↑/↓','pick'],['Y','R','refresh'],['LB','Tab','tabs'],['B','Esc','back']]); }
+function cmDashIdeas(){ const L=cmIdeasShown(); CM.iL=L; const by=!!CM.by;
+  $('cmSub').textContent=(CM.ideasErr==='deny'||!cmUser()?'Sign in with the owner\'s account to tick off and delete. ':'')+(by?'Open ones first, newest at the top, with who wrote each one.':CM.ideas?'(Authors show once you\'re signed in with the owner\'s account.)':'');
+  $('cmL').innerHTML=cmIdeaRows(L,true,false); cmHL(false); $('cmK').innerHTML=cmHint([['D-pad','↑/↓','pick'],['A','Enter','tick / untick'],['X','Delete','delete'],['Y','R','refresh'],['LB','Tab','tabs'],['B','Esc','back']]); }
+function cmDashScores(){ const S=CM.os, bs=[...new Set((S||[]).map(r=>r.board))].sort(); CM.osb=bs; CM.osi=clamp(CM.osi|0,0,Math.max(0,bs.length-1)); const b=bs[CM.osi], L=(S||[]).filter(r=>r.board===b); CM.osL=L;
+  $('cmSub').innerHTML=S?(bs.length?`Board: <b class="cmbsel">◀ ${cmEsc(b)} ▶</b> · every score sent to it, highest first. Delete the ones that look made up.`:'No scores yet.'):'Loading…';
+  let h='<table class="cmtab"><tr><th class="n">#</th><th>Player</th><th class="n">Score</th><th>Extra</th><th>When</th><th>Player id</th><th></th></tr>';
+  L.forEach((r,i)=>{ const arm=CM.arm==='sc:'+r.$id; h+=`<tr data-i="${i}"><td class="n">${i+1}</td><td><b>${cmEsc(r.name)}</b></td><td class="n">${cmN(r.score)}</td><td>${cmEsc(r.meta||'')}</td><td>${cmWhen(+r.t,1)}</td><td class="cmpid">${cmEsc(r.pid)}</td><td><span class="cmacts"><button tabindex="-1" data-a="x" class="${arm?'arm':''}">${arm?'Sure?':'Delete'}</button></span></td></tr>`; });
+  $('cmL').innerHTML=h+'</table>'; cmHL(false); $('cmK').innerHTML=cmHint([['D-pad','↑/↓','pick'],['D-pad','←/→','board'],['X','Delete','delete'],['Y','R','refresh'],['LB','Tab','tabs'],['B','Esc','back']]); }
+async function cmScoreDel(r){ if(CM.arm!=='sc:'+r.$id){ CM.arm='sc:'+r.$id; cmMsg('Delete this score? Press delete again.'); cmRender(); return; } CM.arm='';
+  try{ await cmRun(D=>D.deleteRow({databaseId:CMDB,tableId:'scores',rowId:r.$id})); CM.os=CM.os.filter(x=>x.$id!==r.$id); for(const k in CM.lb) CM.lb[k].t=0; cmMsg('Deleted.'); cmOk(); }
+  catch(e){ cmMsg(e.cm==='deny'?"Only the owner's account can do that.":"Couldn't delete it. Try again.",true); cmBad(); } cmRender(); }
+function cmDashAct(k){ const t=CM.dtab;
+  if(k==='y'){ cmForce(); CM.dash=null; CM.os=null; CM.ideasT=0; cmDashLoad(true); return; }
+  if(t===1&&!CM.dp){ if(k==='a'||k==='click'){ const p=CM.pl&&CM.pl[CM.sel]; if(p){ CM.dsb=$('cmL').scrollTop; CM.dp=p.pid; cmOk(); cmRender(); $('cmL').scrollTop=0; } }
+    else if(k==='l'||k==='r'){ const S=CMDS.filter(c=>!c[2]), i=S.findIndex(c=>c[0]===CM.dsort), n=S[(i+(k==='r'?1:-1)+S.length)%S.length]; CM.dsort=n[0]; CM.ddir=n[0]==='name'?1:-1; cmSel(); cmRender(); }
+    else if(k==='x'||k==='x2'||k==='sp'){ CM.ddir=-CM.ddir; cmSel(); cmRender(); } return; }
+  if(t===1&&CM.dp&&k==='back'){ cmBack(); return; }
+  if(t===3){ const x=CM.iL&&CM.iL[CM.sel]; if(!x) return; if(k==='a'||k==='sp') cmIdeaTick(x); else if(k==='x'||k==='x2') cmIdeaDel(x); return; }
+  if(t===4){ if(k==='l'||k==='r'){ const n=(CM.osb||[]).length; if(n){ CM.osi=(CM.osi+(k==='r'?1:-1)+n)%n; CM.sel=0; CM.arm=''; cmSel(); cmRender(); } return; }
+    const r=CM.osL&&CM.osL[CM.sel]; if(r&&(k==='x'||k==='x2')) cmScoreDel(r); } }
+addEventListener('resize',()=>{ if(state==='cm'&&CM.view==='dash'&&CM.dtab===0) cmRender(); });
+
+// ================= buttons on the title and pause screens, and the hooks into the rest of the game =================
+{ const ml=$('start').querySelector('.mlist'), pl=$('pause').querySelector('.mlist');
+  ml.insertAdjacentHTML('beforeend','<div class="mrow cmrow"><button class="play" id="cmIdeasB">Ideas &amp; bugs</button><button class="play" id="cmLbB">Leaderboards</button><button class="play" id="cmDashB" hidden>Dashboard</button></div><div class="cmwho"><span id="cmWhoT"></span><button class="play cmlink" id="cmChg">Change</button></div>');
+  pl.insertAdjacentHTML('beforeend','<div class="mgrp" id="cmPg"><h3>Community</h3><div class="mrow cmrow"><button class="play" id="cmIdeasP">Ideas &amp; bugs</button><button class="play" id="cmLbP">Leaderboards</button><button class="play" id="cmDashP" hidden>Dashboard</button></div></div>');
+  $('cmIdeasB').addEventListener('click',()=>{ if(state==='start') cmOpen('ideas','start'); }); $('cmIdeasP').addEventListener('click',()=>{ if(state==='pause') cmOpen('ideas','pause'); });
+  $('cmLbB').addEventListener('click',()=>{ if(state==='start'){ CM.lbTab=0; cmOpen('lb','start'); } }); $('cmLbP').addEventListener('click',()=>{ if(state==='pause'){ CM.lbTab=0; cmOpen('lb','pause'); } });
+  $('cmDashB').addEventListener('click',()=>{ if(state==='start') cmOpen('dash','start'); }); $('cmDashP').addEventListener('click',()=>{ if(state==='pause') cmOpen('dash','pause'); });
+  $('cmChg').addEventListener('click',()=>{ if(state==='start') cmNameOpen('start'); });
+  Object.assign(MTIP,{cmIdeasB:'Found a bug, or got an idea? Write it on the board, and see what has been fixed.',cmIdeasP:'Found a bug, or got an idea? Write it on the board, and see what has been fixed.',
+    cmLbB:'The top online players, by rank and by money.',cmLbP:'The top online players, by rank and by money.',cmDashB:'Owner only: players, play time, sign-ins, and the ideas board.',cmDashP:'Owner only: players, play time, sign-ins, and the ideas board.',
+    cmChg:()=>cmName()?'Change your username.':'Pick the name other players see.'}); }
+function cmTitleWho(){ const t=$('cmWhoT'); if(!t) return; const me=CM.me; t.innerHTML=me?'Playing as <b>'+cmEsc(me.n)+'</b>'+(me.clash?' <em class="cmbadn">taken, pick another</em>':''):'No username yet';
+  $('cmChg').textContent=me&&!me.clash?'Change':'Pick one'; $('cmDashB').hidden=$('cmDashP').hidden=!CM.own; }
+// the first press of anything that starts play asks for a username first, then carries on with that press
+$('start').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b||CM.pass||b.disabled||state!=='start'||!cmNeedName()||!['play','newgame','loadgame','netbtn1'].includes(b.id)) return;
+  e.preventDefault(); e.stopImmediatePropagation(); cmNameOpen('start',()=>{ if(state!=='start') return; CM.pass=true; try{ b.click(); }finally{ CM.pass=false; } },true); },true);
+// (an invite link opens the Online screen by itself: that asks too)
+{ const on0=openNet; openNet=function(from){ if(from==='start'&&state==='start'&&!CM.pass&&cmNeedName()){ cmNameOpen('start',()=>{ if(state!=='start') return; CM.pass=true; try{ openNet('start'); }finally{ CM.pass=false; } },true); return; } return on0.apply(this,arguments); }; }
+// online play uses the username as the player's name (the old name box stays for anyone who hasn't picked one)
+{ const nm0=netMyName; netMyName=function(){ return cmName()&&!cmNeedName()?cmName():nm0(); }; }
+{ const nn0=netNameNow; netNameNow=function(){ return cmName()&&!cmNeedName()?cmName():nn0(); }; }
+{ const nr0=netRender; netRender=function(){ nr0(); if(cmName()&&!cmNeedName()) $('ntNameW').hidden=true; }; }
+// the Online screen gets a Leaderboards button
+{ const nb0=netBtns; netBtns=function(){ const L=nb0(); if(NET.busy||NET.view!=='main') return L; const it=['Leaderboards',()=>{ CM.lbTab=0; cmOpen('lb','net'); }];
+    let w=-1; L.forEach((x,i)=>{ if(x[2]==='With friends') w=i; }); if(w>=0){ it.push('With friends'); L.splice(w+1,0,it); } else if(L.length>1) L.splice(L.length-1,0,it); else L.push(it); return L; }; }
+// Settings → Game: the username
+{ const G=SETTABS.find(t=>t.n==='Game'); if(G){ const r0=G.rows; G.rows=()=>{ const R=r0(), i=R.findIndex(r=>r.g==='Start over'), row=[{g:'You'},{t:'Username',a(){ cmNameOpen('set'); return ''; },v:()=>cmName()||'Not picked yet',d:'The name other players, the leaderboards and the ideas board see. Your username, play time and rank are shared with the game\'s maker.'}];
+    if(i<0) R.push(...row); else R.splice(i,0,...row); return R; }; } }
+// the dashboard opens for this visit once the owner types the online dev code
+function cmUnlock(){ if(CM.own) return; CM.own=true; try{ sessionStorage.setItem('heatsix-cmown','1'); }catch(e){} cmTitleWho(); }
+{ const dt0=devTry; devTry=async function(){ const r=await dt0.apply(this,arguments); if(ONL.devOk&&!CM.own){ cmUnlock(); if(state==='net') ntMsg($('ntMsg').textContent+' The owner\'s dashboard is on the title and pause screens now too.'); } return r; }; }
+{ const sp0=setPause; setPause=function(on){ sp0(on); if(on){ if(ONL.devOk) cmUnlock(); cmTitleWho(); } }; }
+{ const lo0=onlExit; onlExit=function(){ cmOnlScores(true); cmFlush(); return lo0.apply(this,arguments); }; }
+// signing in: a sign-in record (never the email), and the username follows the account
+if(window.HSCloud&&HSCloud.verify){ const v0=HSCloud.verify; HSCloud.verify=async function(code){ const u=await v0.call(this,code); let old=''; try{ old=await cmAcctLink(); }catch(e){} cmEv('signin',{note:old?'from:'+old:''}); cmFlush(); return u; }; }
+if(ONL.signP) ONL.signP.then(async u=>{ if(!u) return; try{ const old=await cmAcctLink(); if(old) cmEv('link',{note:'from:'+old}); }catch(e){} }).catch(()=>{});
+// for the arcade games (and anything else that wants a leaderboard)
+window.HSCOM={ready:CM.readyP,name:()=>cmName(),online:()=>CM.net==='ok',lbSubmit:cmSubmit,lbTop:cmTopSafe,openBoard:cmOpenBoard};
+cmTitleWho();
+setTimeout(cmProbe,CMMOCK?300:1500);
