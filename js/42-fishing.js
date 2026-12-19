@@ -1,6 +1,7 @@
 // Heat Six · Fishing. Buy a rod and bait at a gun store's Fishing counter, take the rod out (weapon wheel, Items), stand at the
 // water's edge and cast. Twelve kinds of Lake Ontario fish, each with its own bait, spot, time of day and fight. A better rod holds a
-// heavier fish; with a weak rod and a big fish on, the rod itself can snap. The catch goes in your cooler: sell it back at the counter.
+// heavier fish; with a weak rod and a big fish on, the line snaps (the fish and the lure go with it, never the rod: rods last for
+// ever). The catch goes in your cooler: sell it back at the counter.
 
 // ================= rods, bait, fish =================
 const RODS=[null,
@@ -170,7 +171,7 @@ function fishHook(){ const s=fishPick(); if(!s){ FSH.st='wait'; fishPlan(); retu
 function fishSnap(rodToo){ const f=FSH.f; FSH.f=null; if(FSH.fm&&FSH.fm.parent) FSH.fm.parent.remove(FSH.fm); FSH.fm=null;
   if(!BAITS[P.inv.baitSel].eat) fishUseBait(); // a lure goes with the line
   uiSnd('error'); thud(.5); rumble(.9,.4,300);
-  if(rodToo){ const nm=RODS[P.inv.rod].nm; P.inv.rod=0; fishSay(`Your ${nm} snapped. That ${FISH[f.s].nm.toLowerCase()} was too big for it.`,'red'); handBack(); return; }
+  if(rodToo){ fishSay(`Snap! That ${FISH[f.s].nm.toLowerCase()} was far too big for your ${RODS[P.inv.rod].nm}. The rod's fine, the line wasn't.`,'red'); FSH.st='idle'; return; } // (rods never break: a stronger one holds a bigger fish)
   fishSay(`Snap! The line broke. ${f.kg>RODS[P.inv.rod].kg?'Too heavy for this rod.':'Ease off when it runs.'}`,'red'); FSH.st='idle'; }
 function fishLand(){ const f=FSH.f; FSH.st='land'; FSH.t=0; FSH.fm=fishMesh(f.s,f.kg); scene.add(FSH.fm); lkSplash(f.x,f.z,f.kg>4); }
 function fishShow(){ const f=FSH.f, I=P.inv, s=f.s, tags=[]; const lg=I.flog[s]||[0,0]; if(!lg[0]) tags.push('New species'); else if(f.kg>lg[1]) tags.push('New best');
@@ -204,7 +205,7 @@ function fishTick(dt,shoot,side){ const S=FSH, prs=shoot&&!S.sh; S.sh=shoot; S.t
     f.runT-=dt; if(f.runT<=0){ f.run=!f.run&&Math.random()<.35+.6*f.sta; f.runT=f.run?(.7+Math.random()*1.6)*(.6+.4*F.fight):.8+Math.random()*1.4; f.side=f.run?(Math.random()<.5?-1:1)*(Math.random()<.75?1:0):0;
       if(f.run){ rumble(.4,.7,140); if(F.jump&&f.d>4&&Math.random()<.4) f.jump=0; } }
     // how hard it pulls grows with how far it is over the rod's limit (r: its weight over what the rod holds). Inside the limit a careful
-    // angler always wins; at twice the limit only a perfect one does; past that the line goes (and now and then the rod with it)
+    // angler always wins; at twice the limit only a perfect one does; past that the line goes
     const pw=Math.pow(clamp(r,.1,4),.55), pull=(f.run?1:.15)*F.fight*(.4+.6*f.sta)*pw, against=f.side?-side*f.side:0, sk=f.side?(against>.3?.72:against<-.3?1.25:1):1;
     const tgt=(reel?.22:.03)+pull*.5*sk*(reel?1.5:1); f.ten+=(tgt-f.ten)*Math.min(1,dt*(tgt>f.ten?4.5:2.6));
     f.d+=((f.run?(2.4+2*F.fight)*(.35+.65*f.sta)*(reel?.35:1):(reel?0:.12))-(reel?R.reel/Math.sqrt(Math.max(1,r))*(1-.75*(f.run?1:0)*Math.min(1,pull)):0))*dt;
@@ -287,9 +288,9 @@ addEventListener('wheel',()=>{ FSH.mw=performance.now(); },{capture:true,passive
 // ================= the gun store's Fishing counter =================
 GSEC.push(L=>{ const I=P.inv; L.push({head:true,label:'Fishing'});
   for(let t=1;t<RODS.length;t++){ const R=RODS[t];
-    if(I.rod===t) L.push({label:R.nm,sub:`Yours · holds fish up to ${R.kg} kg`,right:'✓',dis:true,why:'You already have this rod.'});
+    if(I.rod===t) L.push({label:R.nm,sub:`Yours for good · holds fish up to ${R.kg} kg`,right:'✓',dis:true,why:'You already have this rod.'});
     else if(I.rod>t) L.push({label:R.nm,sub:`Holds fish up to ${R.kg} kg`,right:money(R.p),dis:true,why:'You already have a better rod.'});
-    else L.push({label:R.nm,sub:`Holds fish up to ${R.kg} kg${I.rod?' · replaces your '+RODS[I.rod].nm:''}`,right:money(R.p),fn:()=>{ if(!pay(R.p)) return; I.rod=t; if(!fishBaitLeft()) I.baitSel=BAITK.find(k=>I.bait[k]>0)||I.baitSel;
+    else L.push({label:R.nm,sub:`Holds fish up to ${R.kg} kg · never wears out${I.rod?' · replaces your '+RODS[I.rod].nm:''}`,right:money(R.p),fn:()=>{ if(!pay(R.p)) return; I.rod=t; if(!fishBaitLeft()) I.baitSel=BAITK.find(k=>I.bait[k]>0)||I.baitSel;
       $('menuS').textContent=`${R.nm} in your bag. Hold ${KEYL[inputMode].wheel}, Items, then cast from the water's edge: the Harbourfront quay, the islands.`; }}); }
   for(const k of BAITK){ const B=BAITS[k], n=I.bait[k]|0;
     L.push({label:`${B.nm} ×${B.n}`,sub:`${B.d} · you have ${n}`,right:money(B.p),dis:n>=99,why:'Your tackle box is full of those.',fn:()=>{ if(!pay(B.p)) return; I.bait[k]=Math.min(99,n+B.n); if(!I.baitSel||!fishBaitLeft()) I.baitSel=k;

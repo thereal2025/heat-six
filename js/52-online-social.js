@@ -264,12 +264,13 @@ function ocQcPad(){ const gp=getPad(); if(!gp) return; const now=gp.buttons.map(
   else if(e(2)) ocOskOpen();
   else if(e(1)||e(8)){ ocQcClose(); uiSnd('back'); } }
 { const PP=phonePad; phonePad=function(edge){ if(OCQ.open){ ocQcPad(); return true; } return PP(edge); }; }
-// View (the far-camera button): a tap still swaps the camera, a hold opens quick chat. R3 (far camera's second button): hold to talk
+// View (the far-camera button): a tap still swaps the camera, a hold opens quick chat. R3: hold to talk (if R3 is set as far camera's second button in Controls, a tap still swaps the camera)
 { const RD=readPad; readPad=function(){ OCX.inPad=true; OCX.camPend=false; try{ RD(); } finally{ OCX.inPad=false; } ocPadAfter(); }; }
 { const AC0=actCam; OCX.cam0=AC0; actCam=function(){ if(OCX.inPad&&state==='play'&&netOn()&&!CUT.on){ OCX.camPend=true; return; } AC0(); }; }
 const ocPadTalk=()=>OCV.on&&!!OCV.mic&&ocSet('ocPtt',true);
 function ocPadAfter(){ const V=PAD.prevV||[], now=performance.now();
   if(OCX.camPend&&!OCX.hold){ const b=V[8]?8:V[11]?11:0; if(b===8||(b===11&&ocPadTalk())){ OCX.hold={b,t0:now,fired:false}; if(b===11) OCV.pad=true; } else OCX.cam0(); }
+  if(PADMAP.indexOf(11)<0&&!(OCX.hold&&OCX.hold.b===11)) OCV.pad=PAD.on&&!!(PAD.prev&&PAD.prev[11])&&remapOn()&&netOn()&&ocPadTalk(); // R3 starts free (the far camera's second button is unbound by default, js/53): then holding it is push to talk by itself
   const H=OCX.hold; if(!H) return; const down=!!V[H.b]&&PAD.on, held=now-H.t0;
   if(H.b===8){ if(down&&!H.fired&&held>=380){ H.fired=true; if(state==='play'&&!OCQ.open) ocQcOpen(); } }
   else OCV.pad=down&&ocPadTalk();
@@ -433,7 +434,7 @@ function ocSocAside(){ const N=HN(), P2=$('ntP'); if(!P2||!netOn()) return; cons
   if(!KBA.some(a=>a[0]==='talk')){ OCX.kTalk=free(['KeyV','KeyB','KeyZ','CapsLock']); KBA.push(['talk','Push to talk (online voice, hold)',OCX.kTalk,-1]); }
   let o=null; try{ o=JSON.parse(localStorage.getItem('heatsix-binds')||'null'); }catch(e){}
   for(const [id,k] of [['chat',OCX.kChat],['talk',OCX.kTalk]]){ const has=(t)=>!!(o&&o[t]&&typeof o[t]==='object'&&o[t][id]!==undefined); BIND.kb[id]=has('kb')?o.kb[id]:k; BIND.ms[id]=has('ms')?o.ms[id]:-1; }
-  for(const a of PDA){ if(a[0]==='cam'&&!/quick chat/.test(a[1])) a[1]+=' · hold: quick chat (online)'; if(a[0]==='cam2'&&!/talk/.test(a[1])) a[1]+=' · hold: push to talk (online)'; }
+  for(const a of PDA){ if(a[0]==='cam'&&!/quick chat/.test(a[1])) a[1]+=' · hold: quick chat (online)'; }
   bindBuild(); }
 
 // ================= the session: start, messages, players coming and going =================

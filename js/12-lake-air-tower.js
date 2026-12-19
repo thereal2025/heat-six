@@ -597,10 +597,10 @@ function lkEdgeSpot(a){ for(let k=0;k<3;k++) if(Math.abs(angDiff(a,LK_SPOTS[k]))
 function lkEdge(dt){
   const E=LAK.edge; if(!E||FADE.t>=0) return; const pad=PAD.on; P.aiming=false; P.aimHit=null;
   const a=Math.atan2(P.x-LK_TX,P.z-LK_TZ), spot=lkEdgeSpot(a), leanKey=(pad&&PAD.lt>.35)||!!keys.KeyK;
-  if(leanKey&&spot>=0&&!E.done[spot]){
-    LAK.lean=Math.min(1,LAK.lean+dt*1.6); E.hold+=dt; P.h+=angDiff(P.h,Math.atan2(LK_TX-P.x,LK_TZ-P.z))*Math.min(1,dt*6);
+  if(leanKey){ const at=spot>=0&&!E.done[spot]; // he leans back wherever you hold it; only at an orange mark you haven't done yet does it count
+    LAK.lean=Math.min(1,LAK.lean+dt*1.6); if(at) E.hold+=dt; else E.hold=Math.max(0,E.hold-dt*2); P.h+=angDiff(P.h,Math.atan2(LK_TX-P.x,LK_TZ-P.z))*Math.min(1,dt*6);
     P.bodyX=-.55*LAK.lean; dev.AL.rotation.x=dev.AR.rotation.x=-1.25*LAK.lean; dev.L.rotation.x=dev.R.rotation.x=0; P.moving=false;
-    if(E.hold>=3){ E.done[spot]=true; E.hold=0; chime(); rumble(.4,.4,150); const n=E.done.filter(Boolean).length; toast(`Leaned out over the city: ${n}/3`,'gold'); }
+    if(at&&E.hold>=3){ E.done[spot]=true; E.hold=0; chime(); rumble(.4,.4,150); const n=E.done.filter(Boolean).length; toast(`Leaned out over the city: ${n}/3`,'gold'); }
     return; }
   E.hold=Math.max(0,E.hold-dt*2); LAK.lean=Math.max(0,LAK.lean-dt*2.2); P.bodyX=-.55*LAK.lean; if(LAK.lean>.05) return;
   // the ledge is a ring, so walking is one-dimensional: any push along the ring walks you round it, and the camera turns with you
@@ -785,10 +785,10 @@ mod({
     }
     if(P.mode!=='foot'||P.fly) return '';
     if(P.zone==='edge'){ const E=LAK.edge; if(!E) return ''; const a=Math.atan2(P.x-LK_TX,P.z-LK_TZ), s=lkEdgeSpot(a), n=E.done.filter(Boolean).length, pct=Math.min(100,Math.round(Math.abs(E.prog)/TAU*100));
-      if(s>=0&&!E.done[s]) return E.hold>0?`Leaning out... ${Math.max(0,3-E.hold).toFixed(1)} s`:`Hold ${lkK('LT','K')} to lean back over the city`;
+      if(s>=0&&!E.done[s]) return E.hold>0?`Leaning out... ${Math.max(0,3-E.hold).toFixed(1)} s`:`Hold ${btnK('aim')} to lean back over the city`;
       return `LedgeWalk · lap ${pct}% · leans ${n}/3 · ${btnK('use')} unclip`; }
     if(P.zone==='deck'){ const k=lkStation();
-      if(LAK.snipe){ const S=LAK.snipe; return `Sharpshooter · ${S.hits}/${S.n} targets · ${Math.ceil(S.t)} s · hold ${lkK('LT','K')} to scope`; }
+      if(LAK.snipe){ const S=LAK.snipe; return `Sharpshooter · ${S.hits}/${S.n} targets · ${Math.ceil(S.t)} s · hold ${btnK('aim')} to scope`; }
       if(k==='lift') return btnK('use')+' elevator down';
       if(k==='ledge'){ const w=prizeLeft('ledge'); return btnK('use')+' LedgeWalk: clip in and walk the ledge'+(w?` (practice · prize back in ${mmss2(w)})`:' (pays $500)'); }
       if(k==='snipe'){ const w=prizeLeft('snipe'); return btnK('use')+' Sharpshooter: 12 targets, 75 seconds'+(w?` (practice · prize back in ${mmss2(w)})`:''); }

@@ -8,19 +8,19 @@ let state='start', farCam=false, muted=false, inputMode='kb';
 // (move the mouse to aim, WASD steps while aiming), the wheel picks weapons or zooms a scope, hold the middle button to look around.
 const KBA=[['fwd','Forward · gas · swim','KeyW',-1],['back','Back · brake / reverse','KeyS',-1],['left','Left · steer left','KeyA',-1],['right','Right · steer right','KeyD',-1],
   ['sprint','Sprint · helicopter down · plane dive','ShiftLeft',-1],['punch','Punch · handbrake · helicopter up · plane climb','Space',-1],['jump','Jump · vault · climb (on foot)','KeyX',-1],
-  ['use','Use · get in and out · doors, counters · aircraft yaw right','KeyE',-1],['shoot','Shoot','KeyF',0],['aim','Aim (hold)','KeyK',2],
+  ['use','Use · get in and out · doors, counters · aircraft yaw right','KeyE',-1],['shoot','Shoot · fighter jet missiles','KeyF',0],['aim','Aim (hold) · lean back on the LedgeWalk','KeyK',2],
   ['next','Next weapon · aircraft yaw left','KeyQ',-1],['wheel','Weapon wheel (hold)','Tab',-1],['dbl','Aiming out of a car: swing left','KeyJ',-1],['dbr','Aiming out of a car: swing right','KeyL',-1],
-  ['horn','Horn / siren','KeyH',-1],['radio','Next radio station (in a car)','KeyR',-1],['cam','Far camera','KeyC',-1],['phone','Phone','KeyT',-1],['map','Map','KeyM',-1],['online','Online menu','KeyO',-1],['mute','Sound on / off','KeyN',-1]];
-const PDA=[['sprint','Sprint · handbrake',0],['punch','Punch',1],['jump','Jump · vault · climb (on foot)',2],['use','Use · get in and out · doors, counters',3],
-  ['wheel','Weapon wheel (hold) · aim out of a car · plane rudder',4],['next','Next weapon · shoot out of a car · plane rudder',5],['aim','Aim · brake / reverse · helicopter down',6],['shoot','Shoot · gas · helicopter up · throttle',7],
-  ['cam','Far camera',8],['cam2','Far camera (second button)',11],['horn','Horn / siren',10],['phone','Phone · scope zoom in',12],['map','Map · scope zoom out',13],['prev','Previous weapon / radio station',14],['nextd','Next weapon / radio station',15]];
+  ['horn','Horn / siren','KeyH',-1],['radio','Next radio station · hold: radio off (in a car)','KeyR',-1],['cam','Far camera on / off','KeyC',-1],['phone','Phone','KeyT',-1],['map','Map','KeyM',-1],['online','Online menu','KeyO',-1],['mute','Sound on / off','KeyN',-1]];
+const PDA=[['sprint','Sprint · handbrake',0],['punch','Punch · fighter jet missiles',1],['jump','Jump · vault · climb (on foot) · fighter jet missiles',2],['use','Use · get in and out · doors, counters',3],
+  ['wheel','Weapon wheel (hold) · aim out of a car · plane rudder',4],['next','Next weapon · shoot out of a car · plane rudder',5],['aim','Aim · brake / reverse · helicopter down · lean back',6],['shoot','Shoot · gas · helicopter up · throttle',7],
+  ['cam','Far camera on / off',8],['cam2','Far camera (second button)',11,-1],['horn','Horn / siren',10],['phone','Phone · scope zoom in',12],['map','Map · scope zoom out',13],['prev','Previous weapon / radio station · hold: radio off',14],['nextd','Next weapon / radio station · hold: radio off',15]];
 const PADN=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','D-pad up','D-pad down','D-pad left','D-pad right','Guide'];
 const MSN=['Left mouse','Middle mouse','Right mouse','Mouse 4','Mouse 5'];
 function keyName(c){ if(!c) return '—'; if(/^Key/.test(c)) return c.slice(3); if(/^Digit/.test(c)) return c.slice(5); if(/^Numpad/.test(c)) return 'Num '+c.slice(6);
   return ({ShiftLeft:'Shift',ShiftRight:'Right Shift',ControlLeft:'Ctrl',ControlRight:'Right Ctrl',AltLeft:'Alt',AltRight:'Right Alt',Space:'Space',Tab:'Tab',Enter:'Enter',Backspace:'Backspace',CapsLock:'Caps Lock',
     ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Backquote:'\x60',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\'})[c]||c; }
-const bindDef=()=>({kb:Object.fromEntries(KBA.map(a=>[a[0],a[2]])),ms:Object.fromEntries(KBA.map(a=>[a[0],a[3]])),pad:Object.fromEntries(PDA.map(a=>[a[0],a[2]]))});
-const BIND=(()=>{ const d=bindDef(); try{ const o=JSON.parse(localStorage.getItem('heatsix-binds')||'null'); if(o) for(const t of ['kb','ms','pad']) if(o[t]) for(const k in d[t]) if(o[t][k]!==undefined) d[t][k]=o[t][k]; }catch(e){} return d; })();
+const bindDef=()=>({kb:Object.fromEntries(KBA.map(a=>[a[0],a[2]])),ms:Object.fromEntries(KBA.map(a=>[a[0],a[3]])),pad:Object.fromEntries(PDA.map(a=>[a[0],a[3]===undefined?a[2]:a[3]]))}); // (a fourth number: the button it starts on, when that isn't its own: -1 starts unbound)
+const BIND=(()=>{ const d=bindDef(); d.v=2; try{ const o=JSON.parse(localStorage.getItem('heatsix-binds')||'null'); if(o) for(const t of ['kb','ms','pad']) if(o[t]) for(const k in d[t]) if(o[t][k]!==undefined&&!(t==='pad'&&k==='cam2'&&!(o.v>=2))) d[t][k]=o[t][k]; }catch(e){} return d; })(); // v2: the right stick's click no longer switches the Far camera (pressed by accident while looking around, it zoomed the camera far out)
 let KBMAP={}, MSMAP={}, PADMAP=[];
 const KEYL={kb:{},pad:{}};
 function bindBuild(){ // physical key / button -> the default one the game reads (null: a default key that now does nothing)
@@ -231,7 +231,7 @@ function readPad(){
     if(edge(14)){ if(radioPad) radioStep(-1); else actCycle(-1); }   // d-pad left: previous weapon / station
     if(edge(15)){ if(radioPad) radioStep(1); else actCycle(1); }     // d-pad right: next weapon / station
     if(edge(5)&&P.mode==='foot') actCycle(1);                         // RB on foot: next weapon (in a car RB shoots)
-    if(edge(8)||edge(11)) actCam();        // View or right-stick click: far camera
+    if(edge(8)||edge(11)) actCam();        // View (or a second button set for it in Controls): far camera
     if(edge(10)) actHorn();                // left-stick click: horn
     if(edge(12)){ if(P.scoped) scopeZoom(1/1.5); else openPhone(); }  // d-pad up: phone (sniper scope: zoom in)
     if(edge(13)){ if(P.scoped) scopeZoom(1.5); else openMap(); }      // d-pad down: the map (sniper scope: zoom out)

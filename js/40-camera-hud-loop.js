@@ -39,6 +39,7 @@ function awnDrop(ax,ay,az,cx,cy,cz){
     drop=Math.max(drop,cy-(ay+Math.max(0,b.y0-.3-ay)/t1)); }
   return drop;
 }
+let vxFarK=0, vxCamD=-1, vxCamH=0; // how far the Far camera has eased out (0..1), and the distance and height the camera glides toward
 function updateCamera(dt){
   if(CUT.on){ cutCamera(); return; }
   { const sc=state==='play'&&P.mode==='foot'&&P.aiming&&WEAPONS[P.weapon].scope&&P.lock<=0; // sniper scope: look straight down the barrel
@@ -60,7 +61,8 @@ function updateCamera(dt){
   if(mcam){ tx=mcam.tx; ty=mcam.ty; tz=mcam.tz; head=mcam.head; dist=mcam.dist; ht=mcam.ht; }
   else if(P.mode==='car'&&P.car){ const v=P.car, sp=hyp(v.vx,v.vz), bk=v.s.bike; tx=v.pos.x; tz=v.pos.z; ty=1.3+v.pos.y; head=P.dbAim?v.h+P.dbYaw:v.h; dist=(bk?7.5:10.5)+Math.min(7,sp*.14); ht=(bk?3.2:4.2)+sp*.03; }
   else { tx=P.x; tz=P.z; ty=1.6+(P.fly?Math.max(0,P.fly.y-.15):pY()); head=P.h; dist=6.5; ht=2.6; }
-  if(farCam){ dist*=1.9; ht*=2.6; }
+  { const f=vxFarK+=((farCam?1:0)-vxFarK)*Math.min(1,dt*4); if(f>.001){ dist+=Math.min(dist*.9,12)*f; ht+=Math.min(ht*1.6,9)*f; } } // Far camera: eases out and back, at most 12 m further (a jet's own view is far enough already)
+  if(vxCamD<0){ vxCamD=dist; vxCamH=ht; } else { const k=Math.min(1,dt*(dist<vxCamD?3.5:2.5)); vxCamD+=(dist-vxCamD)*k; vxCamH+=(ht-vxCamH)*k; } dist=vxCamD; ht=vxCamH; // never jumps: in and out of a jet, a car, a parachute, it glides
   // aiming: blend into a tight over-the-shoulder view (on foot), or pull in behind the window you're shooting from (drive-by)
   const ab=aimBlend+=((P.mode==='foot'&&P.aiming?1:0)-aimBlend)*Math.min(1,dt*10);
   const db=dbBlend+=((P.mode==='car'&&P.dbAim?1:0)-dbBlend)*Math.min(1,dt*8);

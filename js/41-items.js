@@ -1,13 +1,14 @@
 // Heat Six · What you carry. The weapon wheel has a second side, Items: binoculars, a parachute, painkillers, first aid kits and the
 // food you bought. Food and drinks go in your hand and you eat them when you like, bite by bite. The parachute rides on your back
-// and opens by itself when you fall from high up: off the Tower's ledge, or out of a helicopter or a plane.
+// and opens by itself when you fall from high up: off the Tower's ledge, or out of a helicopter or a plane. It's yours to keep:
+// it packs itself again after every landing.
 
 // ================= what you carry =================
 const ITEMS={
   bino:{name:'Binoculars',g:'bino',sub:'Hold aim to look through them',max:1},
   kit:{name:'First aid kit',g:'kit',hp:75,sub:'+75 health',max:5},
   pills:{name:'Painkillers',g:'pills',hp:30,sub:'+30 health',max:5},
-  chute:{name:'Parachute',g:'chute',sub:'Opens by itself when you fall from high up',max:1}
+  chute:{name:'Parachute',g:'chute',sub:'Opens by itself when you fall from high up · packs itself again after every jump',max:1}
 };
 const INVK=['bino','kit','pills'], FOODMAX=5; // in the wheel: these first, then the food, the parachute last
 function invNew(){ const I={food:{}}; for(const k in ITEMS) I[k]=0; return I; }
@@ -230,7 +231,7 @@ gunMenu=function(S){
     L.push({label:'Body armour',sub:P.armor>=100?'Your vest is full':`Soaks up most hits · you have ${Math.round(P.armor)}%`,right:money(1000),dis:P.armor>=100,why:'Your vest is already full.',fn:()=>{ if(pay(1000)){ P.armor=100; $('menuS').textContent='Vest on. Armour: 100%'; } }});
     L.push({label:'First aid kit',sub:`+75 health, any time · you have ${P.inv.kit}`,right:money(45),dis:P.inv.kit>=5,why:'You can carry 5.',fn:()=>{ if(pay(45)){ P.inv.kit++; $('menuS').textContent=`First aid kit · ${P.inv.kit} in your bag. Hold ${KEYL[inputMode].wheel}, Items.`; } }});
     L.push({head:true,label:'Gear'});
-    L.push({label:'Parachute',sub:P.inv.chute?'On your back. Buy another after you use it.':'Rides on your back and opens by itself when you fall from high up',right:money(350),dis:P.inv.chute>=1,why:'You already have one on your back.',fn:()=>{ if(pay(350)){ P.inv.chute=1; $('menuS').textContent='Parachute on. Go jump off something tall.'; } }});
+    L.push({label:'Parachute',sub:P.inv.chute?'On your back. It packs itself again after every jump.':'Yours to keep: rides on your back, opens by itself when you fall from high up and packs itself again after every jump',right:money(350),dis:P.inv.chute>=1,why:'You already have one, and it never runs out.',fn:()=>{ if(pay(350)){ P.inv.chute=1; $('menuS').textContent='Parachute on. Go jump off something tall.'; } }});
     L.push({label:'Binoculars',sub:P.inv.bino?'Already yours':'See far: rooftops, the islands, whoever is following you',right:P.inv.bino?'✓':money(180),dis:P.inv.bino>=1,why:'You already have a pair.',fn:()=>{ if(pay(180)){ P.inv.bino=1; $('menuS').textContent=`Binoculars · hold ${KEYL[inputMode].wheel}, Items, then aim to look.`; } }});
     for(const f of GSEC) f(L,S);
     return L; }});
@@ -255,7 +256,7 @@ function chuBuild(){ if(CHU.g) return; const g=CHU.g=new THREE.Group(); g.visibl
   const pk=CHU.pack=new THREE.Mesh(sbGeo(pb),MULTI); pk.castShadow=true; pk.userData.keep=true; pk.visible=false; dev.B.U.add(pk); }
 function chuStart(x,y,z,vx,vy,vz,h){ chuBuild(); handAway(); if(wheel.open){ wheel.open=false; wheelEl.hidden=true; } P.fly=null; P.wet=false; P.aiming=false; P.aimHit=null; P.mode='foot';
   P.zone='sky'; P.x=x; P.z=z; P.yo=y; P.h=h; camA=h; Object.assign(CHU,{on:true,ph:'free',vx,vy,vz,vf:hyp(vx,vz),t:0,k:0,bank:0,brk:0,has:P.inv.chute>0,land:null,pa:!!PAD.a}); CHU.g.visible=false; hudT=0; }
-function chuOpen(){ if(!CHU.on||CHU.ph!=='free'||!CHU.has) return; CHU.ph='open'; CHU.k=0; P.inv.chute=0; CHU.g.visible=true; shakeAmt=Math.max(shakeAmt,1.1); rumble(.8,.6,260);
+function chuOpen(){ if(!CHU.on||CHU.ph!=='free'||!CHU.has) return; CHU.ph='open'; CHU.k=0; CHU.g.visible=true; shakeAmt=Math.max(shakeAmt,1.1); rumble(.8,.6,260);
   thud(.45); }
 function chuFloor(x,z,y){ return lkFloor(x,z,y); }
 function chuControl(dt){ const C=CHU, pad=PAD.on, up=keys.KeyW||keys.ArrowUp, dn=keys.KeyS||keys.ArrowDown, lf=keys.KeyA||keys.ArrowLeft, rt=keys.KeyD||keys.ArrowRight;
@@ -348,7 +349,7 @@ MODS.unshift({ // first in line, so it can take over the controls, the camera an
     if(HAND.mesh) handAt(HAND.mesh);
     if(!dev.hdOn){ if(CHU.on) chuPose(); else if(HAND.mesh&&P.mode==='foot'&&!P.fly&&!P.wet) handPose(); } // Classic bodies; the smooth ones pose after their own animation (below)
     chuDraw(Math.min(.05,DTL.dt));
-    if(CHU.pack){ const on=(P.inv.chute>0||CHU.on&&CHU.ph==='free')&&P.mode==='foot'&&!P.wet&&!BNO.on; CHU.pack.visible=on; if(on) CHU.pack.position.set(0,dev.hdOn?1.26:1.22,dev.hdOn?-.205:-.245); } },
+    if(CHU.pack){ const on=(P.inv.chute>0&&!(CHU.on&&CHU.ph!=='free')&&!(CHU.land&&CHU.land.t<1.6)||CHU.on&&CHU.ph==='free')&&P.mode==='foot'&&!P.wet&&!BNO.on; /* the pack is empty while the canopy is out, and full again once it's down */ CHU.pack.visible=on; if(on) CHU.pack.position.set(0,dev.hdOn?1.26:1.22,dev.hdOn?-.205:-.245); } },
   reset(){ handAway(); if(CHU.on){ CHU.on=false; CHU.ph=''; P.bodyX=0; chuLimbs0(); } if(CHU.g){ CHU.g.visible=false; CHU.land=null; } }
 });
 const DTL={dt:.016};
