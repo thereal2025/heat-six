@@ -349,7 +349,7 @@ function ntMsg(t,bad){ const m=$('ntMsg'); m.textContent=t||''; m.classList.togg
 function netLink(){ const N=HN(); return location.origin+location.pathname+'?join='+N.code; }
 function netSBHtml(){ const N=HN(); if(!netOn()) return ''; const ids=[...N.roster.keys()].sort((a,b)=>(netStat(b).k-netStat(a).k)||a-b);
   return '<table class="nsb"><tr><th>Player</th><th class="n">Kills</th><th class="n">Deaths</th><th class="n">Rank</th><th class="n">Cash</th></tr>'+ids.map(id=>{ const s=netStat(id), rp=NET.rp.get(id), cash=id===N.me?P.cash:rp&&rp.s?rp.s.ca:null, rk=id===N.me?(ONL.on?onlRank():0):rp&&rp.s?rp.s.rk|0:0;
-    return `<tr${id===N.me?' class="me"':''}><td><i style="background:${netCol(id)}"></i>${nesc(netName(id))}${id===N.HOST?'<em>host</em>':''}${s.bty?`<em class="bty">${money(s.bty)} bounty</em>`:''}</td><td class="n">${s.k}</td><td class="n">${s.d}</td><td class="n">${rk||'–'}</td><td class="n">${cash==null?'–':money(cash|0)}</td></tr>`; }).join('')+'</table>'; }
+    return `<tr data-id="${id}"${id===N.me?' class="me"':''}><td><i style="background:${netCol(id)}"></i>${nesc(netName(id))}${id===N.HOST?'<em>host</em>':''}${s.bty?`<em class="bty">${money(s.bty)} bounty</em>`:''}</td><td class="n">${s.k}</td><td class="n">${s.d}</td><td class="n">${rk||'–'}</td><td class="n">${cash==null?'–':money(cash|0)}</td></tr>`; }).join('')+'</table>'; }
 function netPauseSB(){ onlButtons(); const el=$('netsb'); if(!el) return; el.hidden=!netOn(); if(netOn()) el.innerHTML=netSBHtml(); }
 function netPanels(){ if(state==='net') netRender(); else if(state==='pause') netPauseSB(); }
 function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
