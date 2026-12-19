@@ -342,7 +342,8 @@ const PXSTG=[
     { const F=PXFIRE, cx=(F.x0+F.x1)/2, cz=(F.z0+F.z1)/2; bx(e,cx,4.5,cz,F.x1-F.x0,9,F.z1-F.z0,'#e4ded2',pkB,.05); for(let i=0;i<3;i++) bq(e,F.x0+7+i*13,2.7,F.z1+.03,9,5.4,.08,'#b3202a',pkG); pxSign('fire',cx,7.6,F.z1+.1,14,2.6,0);
       for(const xx of [cx-8,cx+6]){ bx(e,xx,1.6,F.z1+9,3,2.6,9,'#d22b2b',pkG,.08); bq(e,xx,2.4,F.z1+12.9,2.6,1,.08,'#22303a',pkS); bq(e,xx,3.0,F.z1+12,2,.2,.4,'#2a6bff',pkI); for(const z of [F.z1+6,F.z1+11.5]) for(const s of [-1,1]) loft(e,[{x:xx+s*1.35,y:.55,z,a:.55,b:.55},{x:xx+s*1.6,y:.55,z,a:.55,b:.55}],10,{ax:'x',col:'#18191b',kind:pkB}); } }
     for(const [x,z] of PXFUEL){ turn(e,x,0,z,[[0,9.4],[11,9.4],[11.5,8.2],[12,.01]],'#efefea',pkM,24); bq(e,x+9.3,5.5,z,.3,11,.3,'#9aa0a6',pkM); }
-    { const G=PXGAR, cx=(G.x0+G.x1)/2, cz=(G.z0+G.z1)/2, W=G.x1-G.x0, D=G.z1-G.z0;
+    if(typeof pxlGarage==='function') pxlGarage(e,CON); /* the drivable garage lives in 55-pearson-life.js */
+    else { const G=PXGAR, cx=(G.x0+G.x1)/2, cz=(G.z0+G.z1)/2, W=G.x1-G.x0, D=G.z1-G.z0;
       for(const y of [3.4,6.8,10.2,13.6]){ bq(e,cx,y,cz,W,.4,D,CON,pkB); bq(e,cx,y+.75,G.z0+.15,W,1.1,.3,CON,pkB); bq(e,cx,y+.75,G.z1-.15,W,1.1,.3,CON,pkB); bq(e,G.x0+.15,y+.75,cz,.3,1.1,D,CON,pkB); bq(e,G.x1-.15,y+.75,cz,.3,1.1,D,CON,pkB); }
       for(let x=G.x0+.4;x<=G.x1;x+=9) for(const z of [G.z0+.4,G.z1-.4]) bq(e,x,7,z,.6,14,.6,'#cfcac1',pkB); for(let z=G.z0+9;z<G.z1-4;z+=9) for(const x of [G.x0+.4,G.x1-.4]) bq(e,x,7,z,.6,14,.6,'#cfcac1',pkB);
       for(const y of [0,3.4,6.8,10.2]) bq(e,cx,y+3.0,cz,W-1.2,.06,D-1.2,'#fff6e2',pkI);
@@ -412,6 +413,7 @@ const PXSTG=[
   function planes(){ // the airliners at the gates, one in for work in Hangar 1
     for(const s of PXST){ const m=new THREE.Mesh(pxLiner(!!s.w,s.lv),MULTI); m.position.set(s.x,0,s.z); m.rotation.y=s.h; m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; m.updateMatrix(); PX.g.add(m); }
     const m=new THREE.Mesh(pxLiner(false,'north'),MULTI); m.position.set(-1870,0,-1450); m.rotation.y=-Math.PI/2; m.castShadow=m.receiveShadow=true; m.matrixAutoUpdate=false; m.updateMatrix(); PX.g.add(m); pxPlaneCol(-1870,-1450,-Math.PI/2,m.geometry.userData);
+    if(typeof pxlCars==='function'){ pxlCars(); return; } /* parked cars you can take: 55-pearson-life.js */
     // cars in the car park and the garage: one mesh for all of them
     const b=shp(); bx(b,0,.62,0,1.8,.7,4.4,'#ffffff',pkG,.12); bx(b,0,1.18,-.25,1.56,.5,2.3,'#ffffff',pkG,.12); bq(b,0,1.2,-.25,1.6,.38,2.1,'#1c2128',pkS); for(const s of [-1,1]) for(const z of [1.35,-1.35]) loft(b,[{x:s*.82,y:.34,z,a:.34,b:.34},{x:s*.96,y:.34,z,a:.34,b:.34}],10,{ax:'x',col:'#18191b',kind:pkB});
     const P=[], R=seedR(91), CC=['#c8102e','#1f4e8c','#f4f4f2','#202226','#8a8f96','#c9ced3','#2f6b45','#e8b830','#5a3a22','#1d1f24'];
@@ -471,7 +473,7 @@ function pxInside(){ const P=[], b=shp(), gl=shp(), T=PXT, put=(g,x,z,a,y,s)=>P.
   // baggage claim: two carousels
   for(const x of [-1440,-1395]){ loft(b,[{x,y:0,z:-1205,a:7,b:3.4,n:5},{x,y:.45,z:-1205,a:7,b:3.4,n:5}],28,{ax:'y',col:'#3a3d42',kind:pkM}); loft(b,[{x,y:.45,z:-1205,a:6.9,b:3.3,n:5},{x,y:.5,z:-1205,a:6.9,b:3.3,n:5}],28,{ax:'y',col:'#1d1f23',kind:pkB});
     loft(b,[{x,y:.5,z:-1205,a:5.6,b:2.1,n:5},{x,y:.95,z:-1205,a:5.6,b:2.1,n:5}],28,{ax:'y',col:'#c9ced3',kind:RK.steel});
-    const R=seedR(x|0); for(let i=0;i<9;i++){ const t=R()*TAU, xx=x+Math.sin(t)*6.3, zz=-1205+Math.cos(t)*2.75; bx(b,xx,.72,zz,.75,.42,.5,pick(['#1d1f24','#7a2a2a','#2a4a7a','#c9ced3','#e8b830','#3e5c3a']),pkF,.05); } }
+    if(typeof pxlBelt!=='function'){ const R=seedR(x|0); for(let i=0;i<9;i++){ const t=R()*TAU, xx=x+Math.sin(t)*6.3, zz=-1205+Math.cos(t)*2.75; bx(b,xx,.72,zz,.75,.42,.5,pick(['#1d1f24','#7a2a2a','#2a4a7a','#c9ced3','#e8b830','#3e5c3a']),pkF,.05); } } }
   pxSign('bag',-1418,4.6,-1214,8,1.5,0,true);
   // the boards, the banner, benches, bins, washrooms
   pxSign('dep',-1560,7.4,-1221,6.4,4.35,0); pxSign('arr',-1440,7.4,-1221,6.4,4.35,0); for(const x of [-1560,-1440]){ bq(b,x,7.4,-1221.2,6.6,4.55,.25,'#16181b',pkM); for(const s of [-1,1]) rod(b,[x+s*2.8,9.7,-1221.2],[x+s*2.8,pxRoofY(-1221)-.9,-1221.2],.03,'#9aa0a6',pkC,4); }
