@@ -103,7 +103,8 @@ const TWB=new THREE.Group(); TWB.position.set(TWK.X0-2.2,TWK.Y0,TWK.Z0); TWB.rot
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex})); m.frustumCulled=false; scene.add(m); } }
 
 // ---- the ground: the city's far ground becomes a frame around the map, so the stair holes show stairs, not more ground ----
-{ const gs=[]; for(const [x0,x1,z0,z1] of [[-2500,CITYB.x0,-2344,256],[CITYB.x1,2500,-2344,256],[CITYB.x0,CITYB.x1,-2344,CITYB.z0]]){ const g=new THREE.PlaneGeometry(x1-x0,z1-z0); g.translate((x0+x1)/2,-((z0+z1)/2+1044),0); gs.push(g); }
+{ const gs=[]; for(const [X0,X1,Z0,Z1] of [[-2500,CITYB.x0,-2344,256],[CITYB.x1,2500,-2344,256],[CITYB.x0,CITYB.x1,-2344,CITYB.z0]]) for(const [x0,z0,x1,z1] of hxCut(X0,Z0,X1,Z1)){ // (with the suburban stations' stairwells left open)
+    const g=new THREE.PlaneGeometry(x1-x0,z1-z0); g.translate((x0+x1)/2,-((z0+z1)/2+1044),0); gs.push(g); }
   farGround.geometry=mergeGeos(gs); }
 function twHoles(){ TWS.holes=true; // cut each kiosk's stairwell out of the painted ground (once everything else has been painted)
   for(const s of TTC.stations){ const b=s.ent, c=Math.cos(b.rot), sn=Math.sin(b.rot); let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
@@ -257,7 +258,7 @@ RS.wallT=new THREE.CanvasTexture(RS.wallC); RS.wallT.wrapS=THREE.RepeatWrapping;
 function twPiece(m,x0,x1,tex){ if(x1-x0<.05){ m.visible=false; return; } m.visible=true; m.scale.x=x1-x0; m.position.x=(x0+x1)/2;
   if(tex){ const t=m.material.map; t.repeat.x=(x1-x0)/10; t.offset.x=(((x0+RS.odo)/10)%1+1)%1; } }
 function twRideStation(R,dt,spd){
-  RS.odo=(RS.odo+spd*dt)%1e5; const D=24*SUBT.SEG/Math.PI; let xs, si;
+  RS.odo=(RS.odo+spd*dt)%1e5; const D=24*(R.seg||SUBT.SEG)/Math.PI; let xs, si; /* half the run between the two stations (the longer hops out in the suburbs run further) */
   if(R.at){ xs=0; si=R.i; } else if(R.q<.5){ xs=-D*(1-Math.cos(Math.PI*R.q)); si=R.i; } else { xs=D*(1+Math.cos(Math.PI*R.q)); si=R.ni; }
   if(RS.si!==si||RS.L!==R.L){ RS.si=si; RS.L=R.L; const L=R.L, s=L.st[si]; ttcWall(RS.wallC,s.name,s.tile); RS.wallT.needsUpdate=true;
     const x=RS.nameC.getContext('2d'); x.fillStyle='#15161a'; x.fillRect(0,0,512,128); x.fillStyle=L.color; x.beginPath(); x.arc(64,64,34,0,TAU); x.fill();
