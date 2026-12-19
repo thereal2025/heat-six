@@ -156,7 +156,12 @@ function genBlock(cx,cz,t,i,j){
     const rx=cx+12+Math.sin(cz*.02)*9; // the Don: a winding river down the valley floor
     g.strokeStyle='#3f7fa6'; g.lineWidth=9; g.beginPath(); g.moveTo(cx+12+Math.sin((cz-40)*.02)*9,cz-40); for(let z=cz-40;z<=cz+40;z+=5) g.lineTo(cx+12+Math.sin(z*.02)*9,z); g.stroke();
     for(let k=0;k<22;k++){ const x=cx+rnd(-30,34), z=cz+rnd(-30,30); if(Math.abs(x-(cx+12+Math.sin(z*.02)*9))<7) continue; tree(x,z,rnd(1,1.6),pick(['#3f6f35','#4f7f3a','#2f5f2f','#5f8f3f'])); }
-    for(const z of [cz-40,cz+40]) if(Math.abs(z%80)<1) for(const s of [-1,1]) pbox(rx,0,z+s*8.6,14,1.1,.4,'#8a867e',null,1.1); // bridge rails where a street crosses the river
+    for(const z of [cz-40,cz+40]) if(Math.abs(z%80)<1) for(const s of [-1,1]){ // bridge rails where a street crosses the river (open where the DVP's ramps come down: Bloor's south side, St Clair's north side)
+      const cut=(z===-320&&s>0)||(z===-480&&s<0)?[446.2,455.8]:null, a=rx-7, b=rx+7;
+      if(!cut||cut[1]<=a||cut[0]>=b){ pbox(rx,0,z+s*8.6,14,1.1,.4,'#8a867e',null,1.1); continue; }
+      const RM=Math.random, k2=[RM(),RM()]; let i2=0; Math.random=()=>k2[(i2++)&1]; /* two pieces, but the same two draws from the city's seed as one rail, so nothing after this changes */
+      for(const [u,v] of [[a,cut[0]],[cut[1],b]]) if(v-u>.4) pbox((u+v)/2,0,z+s*8.6,v-u,1.1,.4,'#8a867e',null,1.1);
+      Math.random=RM; }
   } else if(t==='brickworks'){
     R(cx-40,cz-40,80,80,'#5d8a45');
     for(const [x,z,w,d] of [[cx-12,cz-10,24,12],[cx+10,cz+8,18,14],[cx-14,cz+14,14,10]]) if(building(x,z,w,d,8,'plain','#8e4a35')) gable(x,z,w+.5,d+.5,8,3,'#4a4a4f');

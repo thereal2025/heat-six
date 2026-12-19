@@ -4,7 +4,7 @@
 // They're kinematic, like the old streetcars: each keeps an axis-aligned box in trams[] so cars, people, bullets and the camera bump into it.
 // The subway is a timetable (a pure function of `time`), so the platform board, the phone and the trains always agree.
 // Underground there's one station interior (relabelled for wherever you are) and one subway car, both far from the city.
-const TTC_FARE=3.35, TTCC={red:'#d7262e',l1:'#ffc425',l2:'#00923f'};
+const TTC_FARE=3.35, TTCC={red:'#d7262e',l1:'#ffc425',l2:'#00923f',l4:'#a8518a'};
 let ttcSeed=6; const ttcRnd=()=>{ ttcSeed=(ttcSeed*16807)%2147483647; return (ttcSeed-1)/2147483646; };
 const TTC={routes:[],stops:[],byNo:new Map(),veh:[],ride:null,fareUntil:-99,stations:[],lines:[],plat:null,kiosks:[],ferry:null};
 // vertex-coloured merged geometry: [[geometry, colour], ...] -> one mesh, one draw call
@@ -177,9 +177,26 @@ const TTC_STN={'St Clair West':[-240,-480],'Dupont':[-240,-400],'Spadina':[-240,
   'St Patrick':[-160,-80],'Osgoode':[-160,0],'St Andrew':[-160,80],'Union':[-80,168],'King':[0,80],'Queen':[0,0],'Dundas':[0,-80],'College':[0,-160],
   'Wellesley':[0,-240],'Bloor-Yonge':[0,-320],'Rosedale':[0,-370],'Summerhill':[0,-430],'St Clair':[0,-480],
   'Dufferin':[-480,-320],'Ossington':[-400,-320],'Bathurst':[-320,-320],'Bay':[-80,-320],'Sherbourne':[240,-320],'Castle Frank':[360,-320],'Broadview':[480,-320],'Chester':[520,-320],'Pape':[560,-320]};
+// The lines out to the suburbs: Line 1 up Yonge to Finch and up the west side to Downsview Park, Line 2 out to Kipling and Victoria Park, and Line 4 along Sheppard.
+// Every new station and its street entrance, in one place: [name, station x, z, entrance x, z, the way its open end faces (n/s/e/w), the corner it's at].
+// The entrances are stair heads on the sidewalk (out past the city, 10.8 m from the middle of the road); nothing else may be built on them.
+const HX_SUBWAY=[
+  ['Davisville',0,-560, 9,-576,'n','Yonge St & Davisville Ave'],['Eglinton',0,-640, 9,-656,'n','Yonge St & Eglinton Ave'],['Lawrence',0,-720, 9,-736,'n','Yonge St & Lawrence Ave'],
+  ['York Mills',0,-1000, -10.8,-1015,'s','Yonge St & York Mills Rd'],['Sheppard-Yonge',0,-1120, 10.8,-1141,'s','Yonge St & Sheppard Ave'],
+  ['North York Centre',0,-1280, -10.8,-1280,'s','Yonge St & Park Home Ave'],['Finch',0,-1440, 10.8,-1461,'s','Yonge St & Finch Ave'],
+  ['Eglinton West',-240,-640, -231,-656,'n','Spadina Ave & Eglinton Ave'],['Lawrence West',-240,-720, -231,-704,'s','Spadina Ave & Lawrence Ave'],
+  ['Yorkdale',-480,-960, -469.2,-972,'s','Dufferin St & Yorkdale Rd'],['Sheppard West',-480,-1120, -490.8,-1104,'s','Dufferin St & Sheppard Ave'],['Downsview Park',-640,-1120, -649,-1130.8,'e','Sheppard Ave & Downsview Park'],
+  ['Lansdowne',-560,-320, -576,-311,'w','Lansdowne Ave & Bloor St'],['Dundas West',-640,-320, -656,-311,'w','Roncesvalles Ave & Bloor St'],['High Park',-720,-320, -736,-311,'w','Parkside Dr & Bloor St'],
+  ['Keele',-800,-320, -784,-311,'e','Keele St & Bloor St'],['Islington',-1080,-320, -1080,-330.8,'e','Bloor St W & Islington Ave'],['Kipling',-1200,-320, -1225,-330.8,'e','Bloor St W & Kipling Ave'],
+  ['Donlands',640,-320, 656,-311,'e','Jones Ave & Danforth Ave'],['Greenwood',720,-320, 736,-311,'e','Greenwood Ave & Danforth Ave'],['Coxwell',800,-320, 816,-311,'e','Coxwell Ave & Danforth Ave'],
+  ['Main Street',880,-320, 896,-330.8,'w','Danforth Ave & Main St'],['Victoria Park',960,-320, 985,-330.8,'w','Danforth Ave & Victoria Park Ave'],
+  ['Bayview',400,-1120, 425,-1130.8,'w','Sheppard Ave & Bayview Ave'],['Bessarion',520,-1120, 520,-1109.2,'e','Sheppard Ave & Bessarion Rd'],['Leslie',640,-1120, 665,-1109.2,'w','Sheppard Ave & Leslie St'],
+  ['Don Mills',800,-1120, 800,-1130.8,'w','Sheppard Ave & Don Mills Rd']];
+for(const e of HX_SUBWAY) TTC_STN[e[0]]=[e[1],e[2]];
 const TTC_LDEF=[
-  {id:1,name:'Line 1 Yonge-University',short:'Line 1',color:TTCC.l1,names:['St Clair West','Dupont','Spadina','St George','Museum',"Queen's Park",'St Patrick','Osgoode','St Andrew','Union','King','Queen','Dundas','College','Wellesley','Bloor-Yonge','Rosedale','Summerhill','St Clair']},
-  {id:2,name:'Line 2 Bloor-Danforth',short:'Line 2',color:TTCC.l2,names:['Dufferin','Ossington','Bathurst','Spadina','St George','Bay','Bloor-Yonge','Sherbourne','Castle Frank','Broadview','Chester','Pape']}];
+  {id:1,name:'Line 1 Yonge-University',short:'Line 1',color:TTCC.l1,names:['Downsview Park','Sheppard West','Yorkdale','Lawrence West','Eglinton West','St Clair West','Dupont','Spadina','St George','Museum',"Queen's Park",'St Patrick','Osgoode','St Andrew','Union','King','Queen','Dundas','College','Wellesley','Bloor-Yonge','Rosedale','Summerhill','St Clair','Davisville','Eglinton','Lawrence','York Mills','Sheppard-Yonge','North York Centre','Finch']},
+  {id:2,name:'Line 2 Bloor-Danforth',short:'Line 2',color:TTCC.l2,names:['Kipling','Islington','Keele','High Park','Dundas West','Lansdowne','Dufferin','Ossington','Bathurst','Spadina','St George','Bay','Bloor-Yonge','Sherbourne','Castle Frank','Broadview','Chester','Pape','Donlands','Greenwood','Coxwell','Main Street','Victoria Park']},
+  {id:4,name:'Line 4 Sheppard',short:'Line 4',color:TTCC.l4,names:['Sheppard-Yonge','Bayview','Bessarion','Leslie','Don Mills']}];
 const TTC_TILE=['#e9d98f','#a9c9d8','#d8b4a0','#b9d3a6','#e3c7d6','#cfc4e8','#f0c98a','#9fd0c7','#e6a99a','#c8d0d8','#d9e2a1','#b7c4e6'];
 { const byName={};
   for(const nm in TTC_STN){ const [x,z]=TTC_STN[nm]; const s={name:nm,x,z,lines:[],idx:{},tile:TTC_TILE[TTC.stations.length%TTC_TILE.length]}; byName[nm]=s; TTC.stations.push(s); }
@@ -187,7 +204,11 @@ const TTC_TILE=['#e9d98f','#a9c9d8','#d8b4a0','#b9d3a6','#e3c7d6','#cfc4e8','#f0
   TTC.stByName=byName;
 }
 const SUBT={H:90,SEG:22,DW:8,C:30,OFF:[0,47]}; // headway, between stations, dwell; a trip leaves each terminus every 90 s
-const subBase=(L,i,dir)=>{ const n=L.st.length, id=dir>0?i:n-1-i; return SUBT.OFF[dir>0?0:1]+id*SUBT.C; };
+// each stop is the dwell and the run to the next station: SEG for the city's short hops, longer where the stations are far apart (out in the suburbs).
+// L.cu[0][k]: seconds from the first station to the k-th going up the line; L.cu[1][k]: the same coming back down from the far end
+const subHop=(a,b)=>SUBT.DW+SUBT.SEG+Math.max(0,hyp(b.x-a.x,b.z-a.z)-80)*.06;
+for(const L of TTC.lines){ const S=L.st, n=S.length; L.cu=[[0],[0]]; for(let k=1;k<n;k++){ L.cu[0].push(L.cu[0][k-1]+subHop(S[k-1],S[k])); L.cu[1].push(L.cu[1][k-1]+subHop(S[n-k],S[n-1-k])); } }
+const subBase=(L,i,dir)=>{ const n=L.st.length, id=dir>0?i:n-1-i; return SUBT.OFF[dir>0?0:1]+L.cu[dir>0?0:1][id]; };
 function subNext(L,i,dir,t){ const b=subBase(L,i,dir); return b+Math.ceil((t-b)/SUBT.H)*SUBT.H; }   // next arrival at or after t
 const subEnds=(L,i,dir)=>dir>0?i===L.st.length-1:i===0;                                              // trains terminate here
 // ---- street entrances: a glass stair-head with a lit SUBWAY pylon, tucked on a sidewalk near each station ----
@@ -198,9 +219,13 @@ const subEnds=(L,i,dir)=>dir>0?i===L.st.length-1:i===0;                         
       [tbx(.14,3.6,.14,0,1.8,-2.55),'#2f3238'],[tbx(.08,.08,4.2,-.86,1.1,0),'#9aa0a6'],[tbx(.08,.08,4.2,.86,1.1,0),'#9aa0a6']]);
   const glassG=mergeGeos([tbx(.03,1.05,4.2,-.88,.55,0),tbx(.03,1.05,4.2,.88,.55,0),tbx(1.7,1.05,.03,0,.55,-2.15),tbx(1.9,.04,4.4,0,2.66,0)]);
   const signG=new THREE.BoxGeometry(.95,.95,.22).translate(0,3.95,-2.55);
-  const list=[], taken=[];
+  const list=[], taken=[], HXF={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
   for(const s of TTC.stations){
     const ni=Math.round(s.x/CELL), nj=Math.round(s.z/CELL), nx=ni*CELL, nz=nj*CELL; let best=null, bd=1e9;
+    const hxe=HX_SUBWAY.find(e=>e[0]===s.name); // the new stations stand where the list says (the search below is the fallback, in the city, if something's in the way)
+    if(hxe){ const fr=HXF[hxe[5]], ax=fr[0]?1:0, out=hxe[3]<CITYB.x0||hxe[3]>CITYB.x1||hxe[4]<CITYB.z0;
+      if(out||ttcClear(hxe[3],hxe[4],ax?2.4:1.1,ax?1.1:2.4,taken.concat(TTC.stops.map(q=>({x:q.x,z:q.z,r:1.4}))))){ best={x:hxe[3],z:hxe[4],ax,rot:ax?fr[0]*Math.PI/2:(fr[1]>0?0:Math.PI),front:fr}; bd=0; } }
+    if(!best)
     for(const a of [16,20,26,32,38,46,54,62]) for(const sx of [-1,1]) for(const sz of [-1,1]) for(const ax of [0,1]){
       const x=ax?nx+sx*a:nx+sx*9.0, z=ax?nz+sz*9.0:nz+sz*a; if(z>238||x<BXMIN+4||x>BXMAX-4) continue;
       const hx=ax?2.4:1.1, hz=ax?1.1:2.4; if(!ttcClear(x,z,hx,hz,taken.concat(TTC.stops.map(q=>({x:q.x,z:q.z,r:1.4}))))) continue;
@@ -210,12 +235,23 @@ const subEnds=(L,i,dir)=>dir>0?i===L.st.length-1:i===0;                         
     twKioskWalls(best);
     // where you stand to go down (and come up): just past the open end
     s.door={x:best.x+best.front[0]*3.3,z:best.z+best.front[1]*3.3,h:Math.atan2(best.front[0],best.front[1])};
-    s.street=nsName(ni)+' & '+ewName(nj,nx);
+    s.street=hxe?hxe[6]:nsName(ni)+' & '+ewName(nj,nx);
   }
   const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), one=new THREE.Vector3(1,1,1), p=new THREE.Vector3();
   const inst=(geo,mat)=>{ const im=new THREE.InstancedMesh(geo,mat,list.length); list.forEach((o,k)=>{ q.setFromEuler(e.set(0,o.rot,0)); m4.compose(p.set(o.x,0,o.z),q,one); im.setMatrixAt(k,m4); }); im.frustumCulled=false; scene.add(im); return im; };
   inst(frameG,ttcMat()); inst(glassG,new THREE.MeshPhongMaterial({color:'#a9cfe0',transparent:true,opacity:.3,shininess:90,depthWrite:false})); inst(signG,new THREE.MeshBasicMaterial({map:signTex}));
 }
+// out past the city the ground is plain geometry, not a painted tile: these are the stairwells there, to leave out of the grass and the sidewalks (14-subway-walk.js, 48-highways.js)
+const HXHOLE=[]; for(const s of TTC.stations){ const b=s.ent; if(b.x>=CITYB.x0&&b.x<=CITYB.x1&&b.z>=CITYB.z0) continue; const c=Math.cos(b.rot), sn=Math.sin(b.rot); let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;
+  for(const xl of [-.86,.86]) for(const zl of [-2.16,1.9]){ const x=b.x+xl*c+zl*sn, z=b.z-xl*sn+zl*c; x0=Math.min(x0,x); x1=Math.max(x1,x); z0=Math.min(z0,z); z1=Math.max(z1,z); }
+  HXHOLE.push([x0,z0,x1,z1]); }
+function hxCut(x0,z0,x1,z1){ // a rectangle of ground less the stairwells in it, as rectangles: [[x0,z0,x1,z1], ...]
+  const H=HXHOLE.filter(h=>h[2]>x0&&h[0]<x1&&h[3]>z0&&h[1]<z1); if(!H.length) return [[x0,z0,x1,z1]];
+  const zs=[z0,z1]; for(const h of H) zs.push(Math.max(z0,h[1]),Math.min(z1,h[3])); zs.sort((a,b)=>a-b); const out=[];
+  for(let k=0;k+1<zs.length;k++){ const a=zs[k], b=zs[k+1]; if(b-a<1e-3) continue; const m=(a+b)/2; let x=x0;
+    for(const h of H.filter(h=>h[1]<m&&h[3]>m).sort((p,q)=>p[0]-q[0])){ if(h[0]>x) out.push([x,a,Math.min(h[0],x1),b]); x=Math.max(x,h[2]); }
+    if(x<x1) out.push([x,a,x1,b]); }
+  return out; }
 
 // ---------------- underground: one station hall, relabelled for wherever you are ----------------
 // Far south of the map and 60 m down, so nothing from the city can wander in. Track 'N' (z 2591.9) runs toward the end of the
@@ -273,7 +309,7 @@ const TTCT={};
 { const car=col=>ttcGeo([[tbx(15.4,3,3,0,2.45,0),'#c3c7cc'],[tbx(14.8,.7,2.7,0,.6,0),'#2b2c2e'],[tbx(15.42,.32,3.02,0,1.45,0),col],[tbx(15,.3,2.5,0,4.05,0),'#8e9399'],
       [tbx(.05,1.25,2.3,7.72,3,0),'#1a1c1f'],[tbx(.05,1.25,2.3,-7.72,3,0),'#1a1c1f'],
       ...[-5,0,5].flatMap(x=>[[tbx(1.5,2.15,.02,x,2.05,1.512),'#dfe7ef'],[tbx(1.5,2.15,.02,x,2.05,-1.512),'#dfe7ef']])]);
-  TTCT.body={1:car(TTCC.l1),2:car(TTCC.l2)};
+  TTCT.body={1:car(TTCC.l1),2:car(TTCC.l2),4:car(TTCC.l4)};
   TTCT.win=mergeGeos([tbx(13.9,.85,3.04,0,2.95,0)]);
   TTCT.doorP=ttcGeo([-5,0,5].map(x=>[tbx(1.46,2.1,.05,x,2.05,1.56),'#6b7077'])); TTCT.doorN=ttcGeo([-5,0,5].map(x=>[tbx(1.46,2.1,.05,x,2.05,-1.56),'#6b7077']));
   TTCT.mat=ttcMat({fog:false}); TTCT.winMat=ttcBasic({color:'#dfeaf5'});
@@ -473,13 +509,13 @@ function ttcPlatUse(){
   const nd=P.z<HALL.cz?1:-1; if(!subEnds(L,i,nd)) toast('Next train '+(nd>0?L.up:L.down).toLowerCase()+': '+ttcFmt(subNext(L,i,nd,time-SUBT.DW)-time),'');
 }
 function ttcTrip(R){ // the train you're on, from the timetable: which station, at it or between, how far along
-  const n=R.L.st.length, tau=time-R.t0; let id=Math.floor(tau/SUBT.C); if(id<0) id=0; if(id>n-1) id=n-1; const u=tau-id*SUBT.C;
-  R.id=id; R.u=u; R.at=u<SUBT.DW||id>=n-1; R.q=R.at?0:Math.min(1,(u-SUBT.DW)/SUBT.SEG);
+  const n=R.L.st.length, cu=R.L.cu[R.dir>0?0:1], tau=time-R.t0; let id=0; while(id<n-1&&tau>=cu[id+1]) id++; const u=tau-cu[id], seg=id<n-1?cu[id+1]-cu[id]-SUBT.DW:SUBT.SEG;
+  R.id=id; R.u=u; R.seg=seg; R.at=u<SUBT.DW||id>=n-1; R.q=R.at?0:Math.min(1,(u-SUBT.DW)/seg);
   R.i=R.dir>0?id:n-1-id; R.ni=R.dir>0?Math.min(n-1,id+1):Math.max(0,n-2-id); }
 function ttcBoardTrain(d,arr){
   const L=TTC.plat.L, i=TTC.plat.i, n=L.st.length, id=d>0?i:n-1-i;
   TTC.leaving=true;
-  fadeThen(()=>{ const R={kind:'sub',L,dir:d,t0:arr-id*SUBT.C,req:false,key:-1,ev:0,leaving:false,id:0,u:0,at:true,q:0,i:0,ni:0,spd:0,tube:-1};
+  fadeThen(()=>{ const R={kind:'sub',L,dir:d,t0:arr-L.cu[d>0?0:1][id],req:false,key:-1,ev:0,leaving:false,id:0,u:0,at:true,q:0,i:0,ni:0,spd:0,tube:-1};
     TTC.ride=R; TTC.leaving=false; ttcTrip(R); P.mode='ride'; P.hideDev=true; dev.g.visible=false; P.aiming=false; P.aimHit=null; P.moving=false;
     P.x=0; P.z=RIDEZ; P.yo=-60.2; HALLG.visible=false; RIDEG.visible=true; ttcSubUpdate(0);
     say('TTC','This is a '+L.short+' train to '+(d>0?L.upName:L.downName)+'.',2.6); },.7);
@@ -616,7 +652,8 @@ mod({
     if(ttcUnder()){ // underground: a dim map of the city above you, with the lines bright
       c.save(); c.setTransform(1,0,0,1,0,0); c.fillStyle='#121317'; c.fillRect(0,0,200,200); c.restore();
       const cx=TTC.city.x, cz=TTC.city.z, sp=150; c.save(); c.translate(P.x-cx,P.z-cz);
-      c.globalAlpha=.3; c.drawImage(mapc,(cx-sp-MAPB.x0)*MAPK,(cz-sp-MAPB.z0)*MAPK,sp*2*MAPK,sp*2*MAPK,cx-sp,cz-sp,sp*2,sp*2); c.globalAlpha=1;
+      if(cx-sp>=MAPB.x0&&cx+sp<=MAPB.x0+MAPB.w&&cz-sp>=MAPB.z0&&cz+sp<=MAPB.z0+MAPB.h){ c.globalAlpha=.3; c.drawImage(mapc,(cx-sp-MAPB.x0)*MAPK,(cz-sp-MAPB.z0)*MAPK,sp*2*MAPK,sp*2*MAPK,cx-sp,cz-sp,sp*2,sp*2); c.globalAlpha=1; }
+      else mapAtlasDraw(c,cx-sp,cz-sp,cx+sp,cz+sp); // (near the edge and out past the city: the big map's own picture, already about as dim)
       ttcDrawLines(c,4.5/S,3.4/S); c.restore(); return; }
     ttcDrawLines(c,3/S,2.6/S);
     const px=P.x, pz=P.z; c.fillStyle='#d7262e';

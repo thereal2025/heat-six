@@ -4,7 +4,7 @@
 // The ring: s = metres along it (0 at the Gardiner's west end, east along the lake, north up the DVP, west along the 401, south down the 427);
 // o = metres across it, + to the right of the way s runs (that side drives with s, the other side against it). Ramps run alongside in the same s and o.
 
-const HWY={H:10.4,legs:[],L:0,ramps:[],ext:[],walls:[],gaps:[[],[]],near:null,py:0,ly:0,lyT:0,q:{},cars:[],exits:[]};
+const HWY={H:10.4,legs:[],L:0,ramps:[],ext:[],walls:[],gaps:[[],[]],noses:[],near:null,py:0,ly:0,lyT:0,q:{},cars:[],exits:[]};
 { const L=HWY.legs; let s=0;
   const st=(x0,z0,x1,z1,nm,up,dn)=>{ const len=hyp(x1-x0,z1-z0); L.push({k:0,s,len,x0,z0,x1,z1,dx:(x1-x0)/len,dz:(z1-z0)/len,nm,up,dn}); s+=len; };
   const arc=(cx,cz,R,a0,nm,up,dn)=>{ const len=R*Math.PI/2; L.push({k:1,s,len,cx,cz,R,a0,nm,up,dn}); s+=len; };
@@ -36,6 +36,14 @@ function hwDiamond(sC,half,nm,no,prof,D,T,oR){ D=D||150; T=T||60; oR=oR||15; con
   for(const sd of [1,-1]){
     hwRampDef({nm,no,kind:'off',side:sd,dir:sd,s0:sC-sd*(half+D+T),ph:[{len:T,o0:6.4,o1:oR,y0:H,y1:H,e:ez},{len:D,o0:oR,o1:oR,y:'dn',prof}]});
     hwRampDef({nm,no,kind:'on',side:sd,dir:sd,s0:sC+sd*half,ph:[{len:D,o0:oR,o1:oR,y:'up',prof},{len:T,o0:oR,o1:6.4,y0:H,y1:H,e:ez}]}); } }
+// two diamonds too close together for full-length ramps (the 427 at Bloor and at Queen, 320 m apart): there, the way on from the first street
+// climbs into a weaving lane alongside the deck, and the way off to the next street leaves from that same lane, so the ramps between them never cross
+function hwPair(sA,sB,half,A,B){ const D=150,T=60,oR=15,oW=11.6,ez=u=>u*u*(3-2*u), D2=112, T2=(sB-sA-2*half-2*D2)/2;
+  for(const sd of [1,-1]){ const F=sd>0?A:B, N=sd>0?B:A, sF=sd>0?sA:sB, sN=sd>0?sB:sA; // F: the first street you pass on this side, N: the next one
+    hwRampDef({nm:F[0],no:F[1],kind:'off',side:sd,dir:sd,s0:sF-sd*(half+D+T),ph:[{len:T,o0:6.4,o1:oR,y0:1,y1:1,e:ez},{len:D,o0:oR,o1:oR,y:'dn'}]});
+    hwRampDef({nm:F[0],no:F[1],kind:'on',side:sd,dir:sd,s0:sF+sd*half,ph:[{len:D2,o0:oR,o1:oR,y:'up'},{len:T2,o0:oR,o1:oW,y0:1,y1:1,e:ez}]});
+    hwRampDef({nm:N[0],no:N[1],kind:'off',side:sd,dir:sd,s0:sN-sd*(half+D2+T2),ph:[{len:T2,o0:oW,o1:oR,y0:1,y1:1,e:ez},{len:D2,o0:oR,o1:oR,y:'dn'}]});
+    hwRampDef({nm:N[0],no:N[1],kind:'on',side:sd,dir:sd,s0:sN+sd*half,ph:[{len:D,o0:oR,o1:oR,y:'up'},{len:T,o0:oR,o1:6.4,y0:1,y1:1,e:ez}]}); } }
 // the street that runs under the ring at a diamond: an at-grade strip out to just past the far ramps
 function hwExt(x0,z0,x1,z1,nm){ HWY.ext.push({x0:Math.min(x0,x1),x1:Math.max(x0,x1),z0:Math.min(z0,z1),z1:Math.max(z0,z1),nm,ns:Math.abs(z1-z0)>Math.abs(x1-x0)}); }
 { const ez=u=>u*u*(3-2*u), sG=x=>x+880, sD=z=>hwS(436,z), s401=x=>hwS(x,-880), s427=z=>hwS(-960,z);
@@ -50,7 +58,7 @@ function hwExt(x0,z0,x1,z1,nm){ HWY.ext.push({x0:Math.min(x0,x1),x1:Math.max(x0,
   hwRampDef({nm:'St Clair Ave E',no:'7',kind:'off',side:-1,dir:-1,s0:c+8+144+60,ph:[{len:60,o0:6.4,o1:15,y0:1,y1:1,e:ez},{len:144,o0:15,o1:15,y:'dn',prof:'cross'}]});
   // the 401 over Yonge and Dufferin, the 427 over Bloor and Queen: full diamonds
   hwDiamond(s401(0),8,'Yonge St','367'); hwDiamond(s401(-480),8,'Dufferin St','366');
-  hwDiamond(s427(-320),8,'Bloor St W','40'); hwDiamond(s427(0),8,'Queen St W','38');
+  hwPair(s427(-320),s427(0),8,['Bloor St W','40'],['Queen St W','38']);
   hwExt(-8,CITYB.z0,8,-906,'Yonge St'); hwExt(-488,CITYB.z0,-472,-906,'Dufferin St');
   hwExt(CITYB.x0,-328,-986,-312,'Bloor St W'); hwExt(CITYB.x0,-8,-986,8,'Queen St W'); }
 // the main roads out past the city (seen on the map with their names; no traffic, but you can drive them)
@@ -67,10 +75,18 @@ HWY.ar=[]; { const ns=(x,z0,z1,nm)=>HWY.ar.push({x0:x-8,x1:x+8,z0:Math.min(z0,z1
       for(let k=r.pts.length?1:0;k<=n;k++){ const u=k/n, e=ph.e?ph.e(u):u, o=ph.o0+(ph.o1-ph.o0)*e, y=ph.y==='dn'?H*hwProf(ph.prof,1-u):ph.y==='up'?H*hwProf(ph.prof,u):H*(ph.y0+(ph.y1-ph.y0)*u);
         const s=r.s0+r.dir*(t+ph.len*u); hwAt(s,r.side*o,q); r.pts.push({s,o,y,x:q.x,z:q.z,t:t+ph.len*u,hide:!!ph.hide}); }
       t+=ph.len; }
-    for(const p of r.pts){ p.att=Math.abs(p.y-H)<.3&&p.o-r.w<11.2; r.sMin=Math.min(r.sMin,p.s); r.sMax=Math.max(r.sMax,p.s); }
+    // attached: up at deck height and overlapping the ring's own road (its inner edge no further out than the ring's edge, o 10)
+    for(const p of r.pts){ p.att=Math.abs(p.y-H)<.3&&p.o-r.w<10; r.sMin=Math.min(r.sMin,p.s); r.sMax=Math.max(r.sMax,p.s); }
     r.byS=r.pts.slice().sort((a,b)=>a.s-b.s);
-    for(const p of r.pts) if(p.att&&!p.hide){ const g=HWY.gaps[r.side>0?0:1]; const l=g[g.length-1]; if(l&&l.r===r&&p.s>=l.a-3.5&&p.s<=l.b+3.5){ l.a=Math.min(l.a,p.s); l.b=Math.max(l.b,p.s); } else g.push({r,a:p.s,b:p.s}); } }
-  for(const g of HWY.gaps) for(const q2 of g){ q2.a-=1.5; q2.b+=1.5; } }
+    // the ring's outer barrier opens wherever a ramp is attached. The gore (where the ramp splits off) is a nose: the ramp's own inner barrier starts there,
+    // right where the ring's starts again, with a crash cushion in the barrier line just before it, so there's never a slot between the two to fall down.
+    // a: b: the opening for things bumping into it; va: vb: the opening as drawn (the cushion stands in the last bit of it)
+    const A=r.pts, g=HWY.gaps[r.side>0?0:1]; let k0=-1;
+    for(let k=0;k<=A.length;k++){ const on=k<A.length&&A[k].att&&!A[k].hide; if(on&&k0<0) k0=k; if(on||k0<0) continue;
+      const k1=k-1, nz0=k0>0, nz1=k1<A.length-1, lo=r.dir>0?nz0:nz1, hi=r.dir>0?nz1:nz0, a=Math.min(A[k0].s,A[k1].s), b=Math.max(A[k0].s,A[k1].s);
+      g.push({r,a:a+(lo?2.9:-1.5),b:b-(hi?2.9:-1.5),va:a-(lo?0:1.5),vb:b+(hi?0:1.5)});
+      for(const [nz,s,din] of [[lo,a,1],[hi,b,-1]]) if(nz) HWY.noses.push({r,s,din,sd:r.side,y:H});
+      k0=-1; } } }
 // where a ramp is, along s: the height and the centre line at any s it covers
 function hwRampAt(r,s,q){ const A=r.byS; if(s<A[0].s||s>A[A.length-1].s) return null; let lo=0, hi=A.length-1; while(hi-lo>1){ const m=(lo+hi)>>1; if(A[m].s<=s) lo=m; else hi=m; }
   const a=A[lo], b=A[hi], k=b.s>a.s?(s-a.s)/(b.s-a.s):0; q.o=r.side*(a.o+(b.o-a.o)*k); q.y=a.y+(b.y-a.y)*k; q.att=a.att&&b.att; q.hide=a.hide||b.hide; return q; }
@@ -84,7 +100,7 @@ const hwNearHw=(x,z)=>{ const G=HWY.near, i=Math.floor((x-G.x0)/20), j=Math.floo
 // ---- the floor: every road surface over (x,z), and the highest one no higher than yMax ----
 const HWQ={}, HWR={};
 function hwTop(x,z,yMax){ if(!hwNearHw(x,z)) return -1; let best=-1;
-  for(const e of HWY.ext) if(x>=e.x0&&x<=e.x1&&z>=e.z0&&z<=e.z1&&.05<=yMax) best=.05;
+  for(const e of HWY.ext) if(x>=e.x0&&x<=e.x1&&z>=e.z0&&z<=e.z1&&yMax>=0) best=0;
   const n=hwNear(x,z,HWQ); if(n.d>2) return best;
   if(Math.abs(n.o)<=10.05&&HWY.H<=yMax&&HWY.H>best) best=HWY.H;
   for(const r of HWY.ramps){ if(n.s<r.sMin-1||n.s>r.sMax+1) continue; const a=hwRampAt(r,n.s,HWR); if(!a||a.hide) continue;
@@ -160,10 +176,10 @@ for(const k in HWM) HWM[k].userData.surf='ground';
 // ---- ramps: the same, narrower; low down near the street the sides go right to the ground (a ramp on a bank of fill) ----
 { const q={};
   for(const r of HWY.ramps){ const P=r.pts.filter(p=>!p.hide); if(P.length<2) continue; const sg=r.side, L=[],R=[],UL=[],UR=[];
-    const ed=p=>{ let a=sg*p.o-sg*r.w, b=sg*p.o+sg*r.w; if(p.att) a=sg*Math.min(10,p.o+r.w); return sg>0?[a,b]:[b,a]; }; // left, right edges in o (left = smaller o)
+    const ed=p=>{ let a=sg*p.o-sg*r.w, b=sg*p.o+sg*r.w; if(Math.abs(p.y-HWY.H)<.3) a=sg*Math.min(p.o+r.w,Math.max(10,p.o-r.w)); return sg>0?[a,b]:[b,a]; }; // left, right edges in o (left = smaller o)
     for(const p of P){ const [a,b]=ed(p); hwAt(p.s,a,q); L.push([q.x,p.y,q.z]); hwAt(p.s,b,q); R.push([q.x,p.y,q.z]); UL.push([(a-sg*p.o)/(2*r.w)*sg+.5,p.t/12]); UR.push([(b-sg*p.o)/(2*r.w)*sg+.5,p.t/12]); }
-    // lift the attached part a hair, so it doesn't flicker against the ring deck where they overlap
-    hwStrip('ramp',L.map((v,k)=>P[k].att?[v[0],v[1]+.012,v[2]]:v),R.map((v,k)=>P[k].att?[v[0],v[1]+.012,v[2]]:v),[0,1,0],null,UL,UR);
+    // drawn a hair above what you drive on, so it doesn't flicker against the ring deck beside it, or the ground at its low end
+    hwStrip('ramp',L.map(v=>[v[0],v[1]+.015,v[2]]),R.map(v=>[v[0],v[1]+.015,v[2]]),[0,1,0],null,UL,UR);
     const bot=p=>p.y<3.4?-.02:p.y-1.15;
     for(const [E,o2] of [[L,-1],[R,1]]){ const A=[],B=[]; for(let k=0;k<P.length;k++){ const p=P[k]; if(p.att&&((o2<0)===(sg>0))) { A.push(null); B.push(null); continue; } A.push([E[k][0],bot(p),E[k][2]]); B.push([E[k][0],p.y+.01,E[k][2]]); }
       for(let k=0;k+1<A.length;k++){ if(!A[k]||!A[k+1]) continue; hwAt(P[k].s,0,q); hwQ(hwB(A[k][0],A[k][2],'conc'),A[k],B[k],B[k+1],A[k+1],[-q.dz*o2,0,q.dx*o2],null,HWC1); } }
@@ -177,7 +193,7 @@ for(const e of HWY.ext){ const y=.035; if(e.ns){ const xs=[e.x0,e.x1]; const A=[
   else { const A=[],B=[],UA=[],UB=[]; for(let x=e.x0;x<=e.x1+.01;x+=Math.min(10,e.x1-x||10)){ A.push([x,y,e.z1]); B.push([x,y,e.z0]); UA.push([0,x/12]); UB.push([1,x/12]); if(x>=e.x1) break; } hwStrip('street',A,B,[0,1,0],null,UA,UB); }
 }
 // ---- concrete barriers: a sloped face to the road, a flat top, a straight back ----
-{ const q={}, EDGE=[[.3,0],[.12,.85],[-.22,.85],[-.25,0]], MED=[[.3,0],[.1,.85],[-.1,.85],[-.3,0]];
+{ const q={}, EDGE=[[.3,0],[.12,.85],[-.22,.85],[-.25,0]], EDGE2=[[.3,0],[.12,.86],[-.22,.86],[-.25,0]], MED=[[.3,0],[.1,.85],[-.1,.85],[-.3,0]];
   const bar=(s0,s1,o0,o1,y0,y1,rd,prof)=>{ // one piece from s0 to s1; o: the wall line, rd: the way to the road (+1/-1 in o), y: what it stands on
     hwAt(s0,0,q); const nx0=-q.dz, nz0=q.dx; hwAt(s1,0,q); const nx1=-q.dz, nz1=q.dx;
     for(let k=0;k+1<prof.length;k++){ const [c1,h1]=prof[k], [c2,h2]=prof[k+1]; let dc=c2-c1, dh=h2-h1; const l=hyp(dc,dh); const nc=dh/l, nh=-dc/l;
@@ -187,15 +203,17 @@ for(const e of HWY.ext){ const y=.035; if(e.ns){ const xs=[e.x0,e.x1]; const A=[
   const S=HWY.S, H=HWY.H;
   for(let k=0;k+1<S.length;k++){ const a=S[k], b=S[k+1], m=(a+b)/2;
     bar(a,b,0,0,H,H,1,MED.slice(0,3)); bar(a,b,0,0,H,H,-1,MED.slice(0,3));
-    for(const sd of [1,-1]){ let open=false; for(const g of HWY.gaps[sd>0?0:1]) if(m>=g.a&&m<=g.b){ open=true; break; } if(!open) bar(a,b,sd*9.75,sd*9.75,H,H,-sd,EDGE); } }
+    for(const sd of [1,-1]){ const G=HWY.gaps[sd>0?0:1]; let u=a; // the outer barrier: the pieces of this stretch that aren't open for a ramp
+      while(u<b-.01){ let v=b, skip=-1; for(const g of G){ if(g.va<=u+1e-6&&g.vb>u+1e-6){ skip=g.vb; break; } if(g.va>u&&g.va<v) v=g.va; }
+        if(skip>=0){ u=skip; continue; } if(v-u>.05) bar(u,v,sd*9.75,sd*9.75,H,H,-sd,EDGE); u=v; } } }
   for(const r of HWY.ramps){ const P=r.vis; if(!P) continue; const sg=r.side;
     for(let k=0;k+1<P.length;k++){ const a=P[k], b=P[k+1];
       bar(a.s,b.s,sg*(a.o+r.w-.25),sg*(b.o+r.w-.25),a.y,b.y,-sg,EDGE);
-      if(!a.att&&!b.att) bar(a.s,b.s,sg*(a.o-r.w+.25),sg*(b.o-r.w+.25),a.y,b.y,sg,EDGE); }
-    // the gore: a yellow crash cushion where the ramp's own barrier starts
-    for(let k=1;k<P.length;k++) if(P[k-1].att!==P[k].att){ const p=P[k-1].att?P[k]:P[k-1], o=sg*(p.o-r.w+.25), d=r.dir*(r.kind==='off'?-1:1); hwAt(p.s+d*1.6,o-sg*.75,q);
-      const cx=q.x, cz=q.z, cb=hwB(cx,cz,'conc'); for(let i=0;i<4;i++){ const x=cx+q.dx*d*(i*.72-1.1), z=cz+q.dz*d*(i*.72-1.1), c=i%2?'#1d1d1f':'#f2c230'; hwPrism(cb,x,z,q.dx,q.dz,.7,.9,p.y,p.y+.95,.08,c); hwQ(cb,[x-q.dx*.35-q.dz*.45,p.y+.95,z-q.dz*.35+q.dx*.45],[x+q.dx*.35-q.dz*.45,p.y+.95,z+q.dz*.35+q.dx*.45],[x+q.dx*.35+q.dz*.45,p.y+.95,z+q.dz*.35-q.dx*.45],[x-q.dx*.35+q.dz*.45,p.y+.95,z-q.dz*.35-q.dx*.45],[0,1,0],null,c); }
-      HWY.walls.push({x:cx,z:cz,y:p.y}); break; } } }
+      if(!(a.att&&b.att)) bar(a.s,b.s,sg*(a.o-r.w+.25),sg*(b.o-r.w+.25),a.y,b.y,sg,EDGE2); } } // (a hair taller than the ring's, where they stand back to back at the gore)
+  // the gores: a yellow and black crash cushion in the line of the ring's barrier, just before the nose where the ramp's own barrier starts
+  for(const n of HWY.noses){ hwAt(n.s+n.din*1.45,n.sd*9.75,q); const cx=q.x, cz=q.z, cb=hwB(cx,cz,'conc'), d=n.din, y=n.y;
+    for(let i=0;i<4;i++){ const x=cx+q.dx*d*(i*.72-1.1), z=cz+q.dz*d*(i*.72-1.1), c=i%2?'#1d1d1f':'#f2c230'; hwPrism(cb,x,z,q.dx,q.dz,.7,.9,y,y+.95,.08,c); hwQ(cb,[x-q.dx*.35-q.dz*.45,y+.95,z-q.dz*.35+q.dx*.45],[x+q.dx*.35-q.dz*.45,y+.95,z+q.dz*.35+q.dx*.45],[x+q.dx*.35+q.dz*.45,y+.95,z+q.dz*.35-q.dx*.45],[x-q.dx*.35+q.dz*.45,y+.95,z-q.dz*.35-q.dx*.45],[0,1,0],null,c); }
+    HWY.walls.push({x:cx,z:cz,y}); } }
 // ---- piers: on the Gardiner a frame either side of Lake Shore; everywhere else one big column with a hammerhead cap. Ramps get a column of their own. ----
 HWY.piers=[];
 function hwFree(x,z,hw,hd){ // nothing solid there, and not on a street
@@ -215,10 +233,11 @@ function hwCap(b,s,o0,o1,yT,dep,th,taper,col){ // a cap beam across the deck fro
   hwAt(s,0,q); const n=[-q.dz,0,q.dx], l=hyp(taper,dep)||1;
   hwQ(b,P(o1,yT,-th/2),P(a1,yB,-th/2),P(a1,yB,th/2),P(o1,yT,th/2),[n[0]*dep/l,-taper/l,n[2]*dep/l],null,col);
   hwQ(b,P(o0,yT,-th/2),P(a0,yB,-th/2),P(a0,yB,th/2),P(o0,yT,th/2),[-n[0]*dep/l,-taper/l,-n[2]*dep/l],null,col); }
-{ const H=HWY.H, q={}, yG=H-1.72;
+{ const H=HWY.H, q={}, yG=H-1.72, qr={};
+  const onRamp=(s,o)=>HWY.ramps.some(r=>{ if(s<r.sMin-2||s>r.sMax+2) return false; const a=hwRampAt(r,s,qr); return a&&a.y<yG&&Math.abs(o-a.o)<r.w+1.3; }); // a ramp low down there (the Gardiner's run in under the deck to Lake Shore)
   for(let s0=18;s0<HWY.L-10;s0+=38){ let ok=null;
     for(const ds of [0,4,-4,8,-8,12,-12]){ const s=s0+ds, gard=s<1256; let good=true;
-      if(gard){ for(const sg of [1,-1]){ hwAt(s,sg*9.6,q); if(!hwFree(q.x,q.z,1,1)) good=false; } }
+      if(gard){ for(const sg of [1,-1]){ hwAt(s,sg*9.6,q); if(!hwFree(q.x,q.z,1,1)||onRamp(s,sg*9.6)) good=false; } }
       else { hwAt(s,0,q); if(!hwFree(q.x,q.z,1.7,1.7)) good=false; }
       if(good){ ok=s; break; } }
     if(ok===null) continue; const s=ok, gard=s<1256; hwAt(s,0,q); const b=hwB(q.x,q.z,'conc'), dx=q.dx, dz=q.dz;
@@ -259,7 +278,7 @@ function hwPanel(x,top,lines,tab,arrow){ const W=256,Hh=128; x.fillStyle='#0b6a3
     for(const dy of [6.9,7.45]) for(const d of [-.25,.25]){ const a={},c={}; hwAt(s+d,sg*.2,a); hwAt(s+d,sg*10.1,c); const gb=hwB(a.x,a.z,'conc'); hwQ(gb,[a.x,H+dy,a.z],[c.x,H+dy,c.z],[c.x,H+dy+.22,c.z],[a.x,H+dy+.22,a.z],[a.dx*Math.sign(d),0,a.dz*Math.sign(d)],null,'#8a8f94'); }
     panel(s+face*.3,sg*6.4,4.6,2.3,H+5.0,ex,face); panel(s+face*.3,sg*2.4,3.6,2.3,H+5.0,rt,face);
     // and a small EXIT sign on a post at the gore
-    const gp=r.pts.find((p,k)=>k>0&&!p.att&&r.pts[k-1].att); if(gp){ const sn=hwSignCell(x=>hwPanel(x,'',['EXIT'],'',Math.PI/4)), o=sg*(gp.o-r.w-.4); hwAt(gp.s,o,q); hwPrism(hwB(q.x,q.z,'conc'),q.x,q.z,q.dx,q.dz,.12,.12,gp.y,gp.y+2.4,0,'#8a8f94'); panel(gp.s+face*.1,o,1.4,.7,gp.y+2.2,sn,face); }
+    const gp=r.pts.find(p=>!p.hide&&p.o-r.w>10.9&&Math.abs(p.y-H)<.3); if(gp){ const sn=hwSignCell(x=>hwPanel(x,'',['EXIT'],'',Math.PI/4)), o=sg*(10+gp.o-r.w)/2; /* between the two barriers, once the gore has opened up */ hwAt(gp.s,o,q); hwPrism(hwB(q.x,q.z,'conc'),q.x,q.z,q.dx,q.dz,.12,.12,gp.y,gp.y+2.4,0,'#8a8f94'); panel(gp.s+face*.1,o,1.4,.7,gp.y+2.2,sn,face); }
     HWE.off.push(r); }
   HWSG.tex=new THREE.CanvasTexture(HWSG.c); HWSG.tex.anisotropy=MAXANI; }
 // ---- into meshes ----
@@ -285,6 +304,7 @@ hwFlush();
   const box=(x,z,w,d,h,col,kind,ry)=>{ put(kind||'far',x,h/2,z,w,h,d,ry,col); BMBOX.push([x,z,ry?d:w,ry?w:d,h]); addCollider(x-(ry?d:w)/2,x+(ry?d:w)/2,z-(ry?w:d)/2,z+(ry?w:d)/2,h); };
   const tree=(x,z,s)=>{ window.tree(x,z,(s||rnd(.85,1.35))*1.08,pick(['#456f31','#4f7d36','#3b622c','#5a8439','#4a7533','#62803a'])); const t=TREES[TREES.length-1]; t.out=1; if(t.col) t.col.brk={tree:t}; }; // (the city's own trees: they get the leafy look, fall when you hit them)
   const flat=(x0,z0,x1,z1,y,col)=>hwQ(hwB((x0+x1)/2,(z0+z1)/2,'asph',CS),[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1],[0,1,0],null,col);
+  const sflat=(x0,z0,x1,z1,y,col)=>{ for(const r of hxCut(Math.min(x0,x1),Math.min(z0,z1),Math.max(x0,x1),Math.max(z0,z1))) flat(r[0],r[1],r[2],r[3],y,col); }; // a sidewalk, open where a subway stair goes down through it
   // the main roads, cut at every crossing (the crossings are plain asphalt, so no lines run through them)
   const cross=[]; for(const a of AR) if(a.ns) for(const b of AR) if(!b.ns&&a.c>=b.x0&&a.c<=b.x1&&b.c>=a.z0&&b.c<=a.z1) cross.push([a.c,b.c]);
   for(const [x,z] of cross) flat(x-8,z-8,x+8,z+8,.031,'#3a3c40');
@@ -294,10 +314,10 @@ hwFlush();
       for(let i=0;i+1<A.length;i++) hwQ(hwB(A[i][0],A[i][2],'street',CS),A[i],B[i],B[i+1],A[i+1],[0,1,0],[UA[i],UB[i],UB[i+1],UA[i+1]]); 
       // sidewalks both sides, where there's nothing in the way (not under a highway, not into the city)
       for(const sd of [-1,1]){ let run=null; const ok=u=>{ const x=a.ns?a.c+sd*11:u, z=a.ns?u:a.c+sd*11; return !CIT(x,z,1)&&!nearHw(x,z,14)&&!PEAR(x,z,2); };
-        for(let u=u0+2;;u=Math.min(u1-2,u+8)){ const g=ok(u); if(g&&run===null) run=u; if((!g||u>=u1-2)&&run!==null){ if(u-run>4){ if(a.ns) flat(a.c+sd*9.6,run,a.c+sd*12.4,u,.028,'#aaa69d'); else flat(run,a.c+sd*9.6,u,a.c+sd*12.4,.028,'#aaa69d'); } run=null; } if(u>=u1-2) break; } } } }
+        for(let u=u0+2;;u=Math.min(u1-2,u+8)){ const g=ok(u); if(g&&run===null) run=u; if((!g||u>=u1-2)&&run!==null){ if(u-run>4){ if(a.ns) sflat(a.c+sd*9.6,run,a.c+sd*12.4,u,.028,'#aaa69d'); else sflat(run,a.c+sd*9.6,u,a.c+sd*12.4,.028,'#aaa69d'); } run=null; } if(u>=u1-2) break; } } } }
   // street lights down the main roads
   const LP=[[],[],[]]; for(const a of AR){ const L=a.ns?a.z1-a.z0:a.x1-a.x0; for(let u=20,k=0;u<L-10;u+=46,k++){ const sd=k%2?1:-1; let x,z,ry; if(a.ns){ x=a.c+sd*9.4; z=a.z0+u; ry=sd<0?Math.PI/2:-Math.PI/2; } else { x=a.x0+u; z=a.c+sd*9.4; ry=sd<0?0:Math.PI; }
-      if(cross.some(([cx,cz])=>Math.abs(cx-x)<14&&Math.abs(cz-z)<14)||CIT(x,z,2)||nearHw(x,z,12)||PEAR(x,z,5)) continue; LP[reg(x,z)].push([x,z,ry]); } }
+      if(cross.some(([cx,cz])=>Math.abs(cx-x)<14&&Math.abs(cz-z)<14)||CIT(x,z,2)||nearHw(x,z,12)||PEAR(x,z,5)||HXHOLE.some(h=>x>h[0]-4&&x<h[2]+4&&z>h[1]-4&&z<h[3]+4)) continue; LP[reg(x,z)].push([x,z,ry]); } } // (none in front of a subway entrance)
   // the blocks between the main roads, and what each one is
   const xsN=[-1000,-800,-480,-320,0,400,640,960,1050], zsN=[-1900,-1760,-1440,-1120,-930], xsW=[-2100,-1840,-1520,-1200,-970], zsW=[-930,-640,-320,-80,0,240], xsE=[880,960,1050], zsE=[-906,-720,-640,-320,0,252];
   const blocks=[]; const grid=(xs,zs)=>{ for(let i=0;i+1<xs.length;i++) for(let j=0;j+1<zs.length;j++) blocks.push({x0:xs[i],x1:xs[i+1],z0:zs[j],z1:zs[j+1]}); };
@@ -355,7 +375,7 @@ hwFlush();
     pole.castShadow=true; pool.renderOrder=1; pole._icg=head._icg=pool._icg=1; pole.matrixAutoUpdate=head.matrixAutoUpdate=pool.matrixAutoUpdate=false; scene.add(pole); scene.add(head); scene.add(pool); HWY.sub.push(pole,head,pool); });
   hwFlush(); Math.random=RS; }
 // ---- nothing growing or standing through a deck ----
-{ for(let k=TREES.length-1;k>=0;k--){ const t=TREES[k], top=5.8*(t.s||1)+.6; if(hwUnder(t.x,t.z,-5)<top||HWY.piers.some(p=>hyp(p.x-t.x,p.z-t.z)<p.r+1.4)||hwTop(t.x,t.z,.5)>0){ if(t.col) t.col.h=0; TREES.splice(k,1); } }
+{ for(let k=TREES.length-1;k>=0;k--){ const t=TREES[k], top=5.8*(t.s||1)+.6; if(hwUnder(t.x,t.z,-5)<top||HWY.piers.some(p=>hyp(p.x-t.x,p.z-t.z)<p.r+1.4)||hwTop(t.x,t.z,.5)>=0){ if(t.col) t.col.h=0; TREES.splice(k,1); } }
   const z0=new THREE.Matrix4().makeScale(0,0,0);
   for(let k=LAMPS.length-1;k>=0;k--){ const l=LAMPS[k]; if(hwUnder(l[0],l[1],-5)<7.6||HWY.piers.some(p=>hyp(p.x-l[0],p.z-l[1])<p.r+.8)){ for(const m of [l.mp,l.mh,l.mq]) if(m){ m.setMatrixAt(l.k,z0); m.instanceMatrix.needsUpdate=true; } if(l.col) l.col.h=0; LAMPS.splice(k,1); } } }
 
@@ -363,6 +383,9 @@ hwFlush();
 HWY.lx=P.x; HWY.lz=P.z;
 // the player on foot finds the floor near the one they were on (a teleport starts from the street again)
 { const rH1=rampH; rampH=function(x,z,y){ if(y===undefined&&P.mode==='foot'&&x===P.x&&z===P.z&&Math.abs(x-HWY.lx)+Math.abs(z-HWY.lz)>20) return rH1(x,z,.15); return rH1(x,z,y); }; }
+// the Gardiner's ramps at Spadina and Yonge run out over the edge of the quay: up on one (or on any deck) you're on the road, not in the lake
+{ const sk=lkCarSink, dv=lkDive; lkCarSink=function(c){ if(hwTop(c.pos.x,c.pos.z,(c.pos.y||0)+.9)>.5) return; return sk(c); };
+  lkDive=function(){ if(P.mode==='foot'&&HWY.py>.5&&hwTop(P.x,P.z,HWY.py+.5)>.5) return; return dv(); }; }
 // barriers remember which side of them you were on last frame, so nothing slips through one between two frames
 { const rc=resolveCar, nq={}; resolveCar=function(v){ HWY.cur=v; const n=rc(v); HWY.cur=null;
     if(hwNearHw(v.pos.x,v.pos.z)){ const q=hwNear(v.pos.x,v.pos.z,nq); if(q.d<1){ v._ho=q.o; v._hs=q.s; v._hy=v.pos.y||0; } else v._ho=undefined; } else v._ho=undefined; return n; }; }
@@ -463,4 +486,4 @@ mod({ bigmap(c,k){ const q={}, W=innerWidth, H=innerHeight, x0=BM.x-W/2/k, x1=BM
     if(k>.3){ const step=k>1?420:k>.6?700:1100; for(let s=step/2;s<HWY.L;s+=step){ hwAt(s,0,q); if(!vis(q.x,q.z)) continue; const g=q.g, t=g.nm==='Hwy 401'?'401':g.nm==='Hwy 427'?'427':g.nm==='Don Valley Pkwy'?'DVP':'GARDINER';
         c.save(); c.translate(q.x,q.z); c.scale(1/k,1/k); c.font='800 11px Archivo,sans-serif'; const w=Math.max(26,c.measureText(t).width+12); c.fillStyle='#f4f4ee'; c.strokeStyle='#14161c'; c.lineWidth=2; c.beginPath(); if(c.roundRect) c.roundRect(-w/2,-9,w,18,4); else c.rect(-w/2,-9,w,18); c.fill(); c.stroke();
         c.fillStyle=t.length<4?'#1d5fb3':'#0b6a3b'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(t,0,.5); c.restore(); } }
-    if(k>1.05) for(const a of HWY.ar){ const L=a.ns?a.z1-a.z0:a.x1-a.x0, st=k>2?160:320; for(let u=st/2;u<L;u+=st){ const x=a.ns?a.c:a.x0+u, z=a.ns?a.z0+u:a.c; if(vis(x,z)) txt(x,z,a.nm.toUpperCase(),k>2?11.5:10.5,'rgba(233,237,245,.78)',a.ns?-Math.PI/2:0); } } } });
+    if(k>1.05) for(const a of HWY.ar){ const L=a.ns?a.z1-a.z0:a.x1-a.x0, st=k>2?160:320; for(let u=st/2;u<L;u+=st){ const x=a.ns?a.c:a.x0+u, z=a.ns?a.z0+u:a.c; if(vis(x,z)&&!TTC.stations.some(q=>Math.abs(q.x-x)<110/k&&Math.abs(q.z-z)<110/k)) txt(x,z,a.nm.toUpperCase(),k>2?11.5:10.5,'rgba(233,237,245,.78)',a.ns?-Math.PI/2:0); } } } });
