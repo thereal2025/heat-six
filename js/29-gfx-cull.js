@@ -17,8 +17,8 @@ function culFrame(cam){ CUL.ready=false; SRT.F++; if(!CUL.on) return icAll(); ck
 // From where you stand, a solid box hides everything behind its near sides and between its outline. Each plane: a ball of radius r at p is hidden by it when n·p+c >= r
 function culWalls(){ CUL.nO=0; if(CUL.ey<.1||CUL.ex>1200||CUL.ez>900) return; if(!CUL.walls){ if(!WALLS.length) return; CUL.walls=WALLS.filter(w=>w.y0<=.02&&w.h>4&&Math.max(w.w,w.d)>5); }
   const x=CUL.ex, y=CUL.ey, z=CUL.ez, P=CUL.P, best=CUL.best||(CUL.best=[]); best.length=0; let low=0;
-  for(const w of CUL.walls){ const dx=Math.abs(x-w.x)-w.w/2, dz=Math.abs(z-w.z)-w.d/2, d=Math.max(dx,dz); if(d>190||(d<1&&y<w.h+1)) continue; const D=Math.max(d,y-w.h,1), s=(w.w+w.d)*Math.min(w.h,50)/(D*D); if(best.length>=14&&s<=low) continue;
-    const r=Math.hypot(w.w,w.d,w.h)/2, cy=w.h/2; let out=false; for(let k=0;k<20;k+=4) if(P[k]*w.x+P[k+1]*cy+P[k+2]*w.z+P[k+3]<-r){ out=true; break; } if(out) continue;
+  const CW=CUL.walls; for(let wi=0;wi<CW.length;wi++){ const w=CW[wi], dx=Math.abs(x-w.x)-w.w/2, dz=Math.abs(z-w.z)-w.d/2, d=Math.max(dx,dz); if(d>190||(d<1&&y<w.h+1)) continue; const D=Math.max(d,y-w.h,1), s=(w.w+w.d)*Math.min(w.h,50)/(D*D); if(best.length>=14&&s<=low) continue;
+    const r=Math.sqrt(w.w*w.w+w.d*w.d+w.h*w.h)/2, cy=w.h/2; let out=false; for(let k=0;k<20;k+=4) if(P[k]*w.x+P[k+1]*cy+P[k+2]*w.z+P[k+3]<-r){ out=true; break; } if(out) continue;
     w._s=s; let i=best.length; if(i<14) best.push(w); else i=13; while(i>0&&best[i-1]._s<s){ best[i]=best[i-1]; i--; } best[i]=w; low=best[best.length-1]._s; }
   for(const w of best){ const o=CUL.O[CUL.nO]||(CUL.O[CUL.nO]={n:0,p:new Float64Array(44)}); CUL.nO++; const p=o.p; let n=0; const x0=w.x-w.w/2, x1=w.x+w.w/2, z0=w.z-w.d/2, z1=w.z+w.d/2, y1=w.y0+w.h; const put=(a,b,c,d)=>{ p[n++]=a; p[n++]=b; p[n++]=c; p[n++]=d-.03; };
     const fx0=x<x0, fx1=x>x1, fz0=z<z0, fz1=z>z1, ft=y>y1; if(fx0) put(1,0,0,-x0); if(fx1) put(-1,0,0,x1); if(fz0) put(0,0,1,-z0); if(fz1) put(0,0,-1,z1); if(ft) put(0,-1,0,y1); // the sides that face you

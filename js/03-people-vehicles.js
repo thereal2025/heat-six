@@ -43,20 +43,21 @@ function psAdd(u,dir,u0,u1,w0,w1){ // a thing near the line: if it's ahead (or a
 function pedStroll(p,dt){
   const L2=SIDE*2, per=L2*4, t=((p.t%per)+per)%per, seg=Math.floor(t/L2), u=t-seg*L2-SIDE, dir=p.dir, off=p.off||0;
   PSB.length=0; let pref=0, follow=1e9, byYou=false;
-  for(const o of psObs(p.bx,p.bz,seg)) if(o.b.h>.3) psAdd(u,dir,o.u0,o.u1,o.w0,o.w1);
+  let OL=p._psL; if(!OL||p._psx!==p.bx||p._psz!==p.bz||p._pss!==seg){ OL=p._psL=psObs(p.bx,p.bz,seg); p._psx=p.bx; p._psz=p.bz; p._pss=seg; } // each walker keeps its side's list, so the lookup key isn't built every frame
+  for(let i=0;i<OL.length;i++){ const o=OL[i]; if(o.b.h>.3) psAdd(u,dir,o.u0,o.u1,o.w0,o.w1); }
   const nStatic=PSB.length;
   if(P.mode==='foot'&&!P.zone&&!P.hideDev&&Math.abs(P.x-p.x)<5&&Math.abs(P.z-p.z)<5){ psFrame(seg,p.bx,p.bz,P.x,P.z,PSQ); const n0=PSB.length; psAdd(u,dir,PSQ.u-.4,PSQ.u+.4,PSQ.w-.42,PSQ.w+.42); if(PSB.length>n0) byYou=true; }
-  for(const q of peds){ if(q===p||q.state!=='walk'||q.bx!==p.bx||q.bz!==p.bz||Math.abs(q.x-p.x)>5||Math.abs(q.z-p.z)>5) continue;
+  for(let qi=0;qi<peds.length;qi++){ const q=peds[qi]; if(q===p||q.state!=='walk'||q.bx!==p.bx||q.bz!==p.bz||Math.abs(q.x-p.x)>5||Math.abs(q.z-p.z)>5) continue;
     psFrame(seg,p.bx,p.bz,q.x,q.z,PSQ); const du=(PSQ.u-u)*dir; if(du<=0||du>4.5||Math.abs(PSQ.w-off)>1.2) continue;
     if(q.dir!==dir) pref=-.5*dir; else if(du<1.3) follow=Math.min(follow,q.sp*(du<.8?.5:1)); }
-  for(const v of vehicles){ if(Math.abs(v.pos.x-p.x)>8||Math.abs(v.pos.z-p.z)>8||v.pos.y>1.5||hyp(v.vx,v.vz)>4) continue;
+  for(let vi=0;vi<vehicles.length;vi++){ const v=vehicles[vi]; if(Math.abs(v.pos.x-p.x)>8||Math.abs(v.pos.z-p.z)>8||v.pos.y>1.5||hyp(v.vx,v.vz)>4) continue;
     const fx=Math.sin(v.h), fz=Math.cos(v.h), hl=v.s.L/2, hw=v.s.w/2; let u0=1e9,u1=-1e9,w0=1e9,w1=-1e9;
     for(let c=0;c<4;c++){ const a=c&1?hl:-hl, b=c&2?hw:-hw; psFrame(seg,p.bx,p.bz,v.pos.x+fx*a+fz*b,v.pos.z+fz*a-fx*b,PSQ); if(PSQ.u<u0)u0=PSQ.u; if(PSQ.u>u1)u1=PSQ.u; if(PSQ.w<w0)w0=PSQ.w; if(PSQ.w>w1)w1=PSQ.w; }
     psAdd(u,dir,u0,u1,w0,w1); }
   // the free spot nearest to where you are (with a pull toward keeping right), inside the sidewalk
   PSC.length=0; PSC.push(pref); for(let k=0;k<PSB.length;k+=2) PSC.push(PSB[k]-.02,PSB[k+1]+.02);
   let best=null, bc=1e9;
-  for(const c of PSC){ if(c<PS_WIN||c>PS_WOUT) continue; let ok=true; for(let k=0;k<PSB.length;k+=2) if(c>PSB[k]&&c<PSB[k+1]){ ok=false; break; } if(!ok) continue;
+  for(let ci=0;ci<PSC.length;ci++){ const c=PSC[ci]; if(c<PS_WIN||c>PS_WOUT) continue; let ok=true; for(let k=0;k<PSB.length;k+=2) if(c>PSB[k]&&c<PSB[k+1]){ ok=false; break; } if(!ok) continue;
     const cost=Math.abs(c-off)+.35*Math.abs(c-pref); if(cost<bc){ bc=cost; best=c; } }
   let sp=Math.min(p.sp,follow);
   if(best===null){ sp=0; p.wait=(p.wait||0)+dt; // no way past
@@ -503,21 +504,22 @@ function touchCar(v,x,z,r){
   return {nx:nx*c+nz*sn, nz:-nx*sn+nz*c, depth};
 }
 // two cars: separating-axis test on their two boxes; the normal points from A to B
+const BHA=new Float64Array(8), BHR={nx:0,nz:0,ov:0}; // boxHit's axes and answer, reused: read the answer straight away
 function boxHit(A,B){
   const ca=Math.cos(A.h), sa=Math.sin(A.h), cb=Math.cos(B.h), sb=Math.sin(B.h), dx=B.pos.x-A.pos.x, dz=B.pos.z-A.pos.z;
-  const ax=[sa,ca,ca,-sa,sb,cb,cb,-sb]; // A forward, A side, B forward, B side
+  const ax=BHA; ax[0]=sa; ax[1]=ca; ax[2]=ca; ax[3]=-sa; ax[4]=sb; ax[5]=cb; ax[6]=cb; ax[7]=-sb; // A forward, A side, B forward, B side
   const aL=A.s.L/2, aW=A.s.w/2, bL=B.s.L/2, bW=B.s.w/2; let best=1e9, nx=0, nz=0;
   for(let k=0;k<8;k+=2){ const ux=ax[k], uz=ax[k+1];
     const ra=aL*Math.abs(sa*ux+ca*uz)+aW*Math.abs(ca*ux-sa*uz), rb=bL*Math.abs(sb*ux+cb*uz)+bW*Math.abs(cb*ux-sb*uz);
     const dd=dx*ux+dz*uz, ov=ra+rb-Math.abs(dd); if(ov<=0) return null;
     if(ov<best){ best=ov; const sg=dd<0?-1:1; nx=ux*sg; nz=uz*sg; } }
-  return {nx,nz,ov:best};
+  BHR.nx=nx; BHR.nz=nz; BHR.ov=best; return BHR;
 }
 // walls: three circles down the car's length, so its sides can sit right up against a wall
 const CC={x:0,z:0};
 function resolveCar(v){
   const fx=Math.sin(v.h), fz=Math.cos(v.h), r=v.s.w/2, off=v.s.L/2-r; let nx=0,nz=0,hit=false; CC.wet=!!(v.isPlayer||v.sink);
-  for(const k of [1,-1,0]){ CC.x=v.pos.x+fx*off*k; CC.z=v.pos.z+fz*off*k; const ox=CC.x, oz=CC.z, n=resolve(CC,r,v.pos.y||0);
+  for(let q=0;q<3;q++){ const k=q===0?1:q===1?-1:0; CC.x=v.pos.x+fx*off*k; CC.z=v.pos.z+fz*off*k; const ox=CC.x, oz=CC.z, n=resolve(CC,r,v.pos.y||0);
     if(n){ v.pos.x+=CC.x-ox; v.pos.z+=CC.z-oz; nx+=n[0]; nz+=n[1]; hit=true; } }
   if(!hit) return null; const l=hyp(nx,nz)||1; return [nx/l,nz/l];
 }
@@ -543,7 +545,7 @@ function collideVehicles(){
 
 // ================= pedestrians update =================
 function updatePeds(dt){
-  for(const p of peds){
+  for(let pi=0;pi<peds.length;pi++){ const p=peds[pi];
     if(p.state==='walk') pedStroll(p,dt);
     else if(p.state==='flee'){ p.x+=p.vx*dt; p.z+=p.vz*dt; resolve(p,.4); p.h=Math.atan2(p.vx,p.vz); p.ph+=dt*14; animLimbs(p,p.ph,.9); p.timer-=dt;
       if(p.timer<=0){ const pp=playerPos(); if(hyp(p.x-pp.x,p.z-pp.z)>45) placePed(p,pp.x,pp.z,70,170); else p.timer=2; } }

@@ -18,7 +18,7 @@ function hwAt(s,o,q){ const T=HWY.L; s=((s%T)+T)%T; const g=hwLeg(s), u=s-g.s; q
   if(!g.k){ dx=g.dx; dz=g.dz; x=g.x0+dx*u; z=g.z0+dz*u; } else { const a=g.a0-u/g.R; dx=Math.cos(a); dz=Math.sin(a); x=g.cx-dz*g.R; z=g.cz+dx*g.R; }
   q.x=x-dz*o; q.z=z+dx*o; q.dx=dx; q.dz=dz; q.g=g; return q; }
 function hwNear(x,z,q){ q=q||{}; let bd=1e9; // the nearest place on the ring: s, o, and how far off the ends of a leg (d)
-  for(const g of HWY.legs){ let u,o,d;
+  const LG=HWY.legs; for(let gi=0;gi<LG.length;gi++){ const g=LG[gi]; let u,o,d;
     if(!g.k){ const rx=x-g.x0, rz=z-g.z0, a=rx*g.dx+rz*g.dz; u=clamp(a,0,g.len); o=-rx*g.dz+rz*g.dx; d=Math.abs(a-u); }
     else { const rx=x-g.cx, rz=z-g.cz, r=hyp(rx,rz)||1; let da=g.a0-Math.atan2(-rx,rz); da=((da%TAU)+TAU)%TAU; if(da>Math.PI*1.75) da-=TAU; const a=da*g.R; u=clamp(a,0,g.len); o=r-g.R; d=Math.abs(a-u); }
     const k=d*4+Math.abs(o); if(k<bd){ bd=k; q.s=g.s+u; q.o=o; q.d=d; } }
@@ -100,10 +100,10 @@ const hwNearHw=(x,z)=>{ const G=HWY.near, i=Math.floor((x-G.x0)/20), j=Math.floo
 // ---- the floor: every road surface over (x,z), and the highest one no higher than yMax ----
 const HWQ={}, HWR={};
 function hwTop(x,z,yMax){ if(!hwNearHw(x,z)) return -1; let best=-1;
-  for(const e of HWY.ext) if(x>=e.x0&&x<=e.x1&&z>=e.z0&&z<=e.z1&&yMax>=0) best=0;
+  const EX=HWY.ext; for(let i=0;i<EX.length;i++){ const e=EX[i]; if(x>=e.x0&&x<=e.x1&&z>=e.z0&&z<=e.z1&&yMax>=0) best=0; }
   const n=hwNear(x,z,HWQ); if(n.d>2) return best;
   if(Math.abs(n.o)<=10.05&&HWY.H<=yMax&&HWY.H>best) best=HWY.H;
-  for(const r of HWY.ramps){ if(n.s<r.sMin-1||n.s>r.sMax+1) continue; const a=hwRampAt(r,n.s,HWR); if(!a||a.hide) continue;
+  const RS=HWY.ramps; for(let ri=0;ri<RS.length;ri++){ const r=RS[ri]; if(n.s<r.sMin-1||n.s>r.sMax+1) continue; const a=hwRampAt(r,n.s,HWR); if(!a||a.hide) continue;
     let lo=a.o-r.w, hi=a.o+r.w; if(a.att){ if(r.side>0) lo=Math.min(lo,10); else hi=Math.max(hi,-10); } if(n.o<lo-.05||n.o>hi+.05) continue;
     if(a.y<=yMax&&a.y>best) best=a.y; }
   return best; }
@@ -121,9 +121,16 @@ function hwWalls(s,cb){ const H=HWY.H, n=HWQ;
   for(const sd of [1,-1]){ let open=false; for(const g of HWY.gaps[sd>0?0:1]) if(s>=g.a&&s<=g.b){ open=true; break; } if(!open) cb(sd*9.75,H,sd); }
   cb(0,H,0);
   for(const r of HWY.ramps){ if(s<r.sMin||s>r.sMax) continue; const a=hwRampAt(r,s,HWR); if(!a||a.hide) continue; const sg=r.side; const fill=a.y<3.4; cb(a.o+sg*(r.w-.25),a.y,sg,fill); if(!a.att) cb(a.o-sg*(r.w-.25),a.y,-sg,fill); } }
+const HWWL=[]; let HWWN=0; // hwWallsL's list, reused
+function hwWA(o,y,sd,fill){ let w=HWWL[HWWN]; if(!w) w=HWWL[HWWN]={o:0,y:0,sd:0,fill:false}; w.o=o; w.y=y; w.sd=sd; w.fill=!!fill; HWWN++; }
+function hwWallsL(s){ HWWN=0; const H=HWY.H; // the same walls as hwWalls, into HWWL[0..HWWN)
+  for(let sd=1;sd>=-1;sd-=2){ let open=false; const G=HWY.gaps[sd>0?0:1]; for(let i=0;i<G.length;i++){ const g=G[i]; if(s>=g.a&&s<=g.b){ open=true; break; } } if(!open) hwWA(sd*9.75,H,sd,false); }
+  hwWA(0,H,0,false);
+  const RS=HWY.ramps; for(let i=0;i<RS.length;i++){ const r=RS[i]; if(s<r.sMin||s>r.sMax) continue; const a=hwRampAt(r,s,HWR); if(!a||a.hide) continue; const sg=r.side, fill=a.y<3.4; hwWA(a.o+sg*(r.w-.25),a.y,sg,fill); if(!a.att) hwWA(a.o-sg*(r.w-.25),a.y,-sg,fill); }
+  return HWWN; }
 function hwPush(p,r,y,h,who){ // p: anything with x,z; r: its radius; y: its feet; h: how tall it is; who: whose last-frame side to trust. Returns [nx,nz] if a barrier pushed it
   if(!hwNearHw(p.x,p.z)) return null; const n=hwNear(p.x,p.z,HWQ); if(n.d>1) return null; let push=0; const po=who&&who._ho!==undefined&&Math.abs(who._hs-n.s)<30&&Math.abs((who._hy||0)-y)<2.5?who._ho:null;
-  hwWalls(n.s,(o,yb,sd,fill)=>{ if(!(y<yb+.85&&(fill||y+h>yb-1.3))) return; const d=n.o-o, lim=r+.28; const side=po!==null&&Math.abs(po-o)<5?(po>=o?1:-1):(d>=0?1:-1); if(d*side>=lim) return; push+=side*lim-d; });
+  const nw=hwWallsL(n.s); for(let i=0;i<nw;i++){ const W=HWWL[i], o=W.o, yb=W.y; if(!(y<yb+.85&&(W.fill||y+h>yb-1.3))) continue; const d=n.o-o, lim=r+.28; const side=po!==null&&Math.abs(po-o)<5?(po>=o?1:-1):(d>=0?1:-1); if(d*side>=lim) continue; push+=side*lim-d; }
   if(!push) return null; const q=hwAt(n.s,0,HWY.q); p.x+=-q.dz*push; p.z+=q.dx*push; const l=Math.sign(push); return [-q.dz*l,q.dx*l]; }
 { const rs0=resolve; resolve=function(p,r,y){ const yy=y===undefined?(p===P?HWY.py:0):y; const n=rs0(p,r,yy); const w=hwPush(p,r,yy,p===P?1.7:p===CC?1.4:1.7,p===P?P:p===CC?HWY.cur:null);
     if(!w) return n; if(!n) return w; const x=n[0]+w[0], z=n[1]+w[1], l=hyp(x,z)||1; return [x/l,z/l]; }; }
@@ -391,10 +398,10 @@ HWY.lx=P.x; HWY.lz=P.z;
     if(hwNearHw(v.pos.x,v.pos.z)){ const q=hwNear(v.pos.x,v.pos.z,nq); if(q.d<1){ v._ho=q.o; v._hs=q.s; v._hy=v.pos.y||0; } else v._ho=undefined; } else v._ho=undefined; return n; }; }
 // a car up on a deck isn't in the way of one down on the street (and the other way round)
 blocked=function(v,fx,fz){ const vy=v.pos.y||0;
-  for(const o of vehicles){ if(o===v)continue; const rx=o.pos.x-v.pos.x, rz=o.pos.z-v.pos.z; if(Math.abs(rx)>13||Math.abs(rz)>13)continue; if(Math.abs((o.pos.y||0)-vy)>3) continue;
+  for(let i=0;i<vehicles.length;i++){ const o=vehicles[i]; if(o===v)continue; const rx=o.pos.x-v.pos.x, rz=o.pos.z-v.pos.z; if(Math.abs(rx)>13||Math.abs(rz)>13)continue; if(Math.abs((o.pos.y||0)-vy)>3) continue;
     const f=rx*fx+rz*fz; if(f<=0||f>10)continue; if(Math.abs(rx*fz-rz*fx)<2.6) return true; }
   if(P.mode==='foot'&&Math.abs(pY()-vy)<3){ const rx=P.x-v.pos.x, rz=P.z-v.pos.z, f=rx*fx+rz*fz; if(f>0&&f<8&&Math.abs(rx*fz-rz*fx)<2) return true; }
-  if(vy<3) for(const t of trams) for(const k of [4,8]){ const px=v.pos.x+fx*k, pz=v.pos.z+fz*k; if(px>t.box.minx-1&&px<t.box.maxx+1&&pz>t.box.minz-1&&pz<t.box.maxz+1) return true; }
+  if(vy<3) for(let i=0;i<trams.length;i++){ const t=trams[i]; for(let k=4;k<=8;k+=4){ const px=v.pos.x+fx*k, pz=v.pos.z+fz*k; if(px>t.box.minx-1&&px<t.box.maxx+1&&pz>t.box.minz-1&&pz<t.box.maxz+1) return true; } }
   return false; };
 // ---- highway traffic: cars that keep their lane, change lanes, slow for the car ahead, and take the exits ----
 const HWQ2={}, HWQ3={};

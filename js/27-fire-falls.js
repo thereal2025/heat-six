@@ -92,7 +92,7 @@ function fallLeaves(x,y,z,n,vx,vz){ if(!FXQ) return; const C=[[.16,.26,.07],[.22
 // a car going fast enough takes a post or a tree down with it, instead of stopping dead (checked just before the car is pushed back out of things)
 function fallHit(v){ if(v.s.custom||v.s.bike||v.air||(v.pos.y||0)>1.2||v.removed) return; const sp=hyp(v.vx,v.vz); if(sp<6) return;
   const fx=Math.sin(v.h), fz=Math.cos(v.h), r=v.s.w/2, off=v.s.L/2-r, ux=v.vx/sp, uz=v.vz/sp, heavy=Math.sqrt(Math.max(1,v.mass||1));
-  for(const s of [1,0,-1]){ const cx=v.pos.x+fx*off*s, cz=v.pos.z+fz*off*s;
+  for(let s=1;s>=-1;s--){ const cx=v.pos.x+fx*off*s, cz=v.pos.z+fz*off*s;
     for(let i=Math.floor((cx-r)/CELL);i<=Math.floor((cx+r)/CELL);i++) for(let j=Math.floor((cz-r)/CELL);j<=Math.floor((cz+r)/CELL);j++){ const arr=COL.get((i+100)*1000+j+100); if(!arr) continue;
       for(const b of arr){ if(!b.brk||b.h<=.3) continue; const bx=clamp(cx,b.minx,b.maxx), bz=clamp(cz,b.minz,b.maxz); if(hyp(cx-bx,cz-bz)>=r+.08) continue;
         const ox=(b.minx+b.maxx)/2-v.pos.x, oz=(b.minz+b.maxz)/2-v.pos.z; if(ox*ux+oz*uz<=0) continue; // backing away from it

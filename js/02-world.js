@@ -394,8 +394,8 @@ const LAND=[
   {n:'sunnyside',pts:[[-880,256],[-566,256],[-566,264],[-600,280],[-700,290],[-800,293],[-880,297]]},
   {n:'woodbine',pts:[[648,256],[880,256],[880,302],[800,306],[720,298],[662,284],[648,270]]}
 ];
-function inPoly(x,z,pts){ let ins=false; for(let a=0,b=pts.length-1;a<pts.length;b=a++){ const [xa,za]=pts[a],[xb,zb]=pts[b]; if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa) ins=!ins; } return ins; }
-function isLand(x,z){ if(z<256) return true; for(const L of LAND) if(inPoly(x,z,L.pts)) return true; return false; }
+function inPoly(x,z,pts){ let ins=false; for(let a=0,b=pts.length-1;a<pts.length;b=a++){ const A=pts[a], B=pts[b], xa=A[0], za=A[1], xb=B[0], zb=B[1]; if((za>z)!==(zb>z)&&x<(xb-xa)*(z-za)/(zb-za)+xa) ins=!ins; } return ins; }
+function isLand(x,z){ if(z<256) return true; for(let i=0;i<LAND.length;i++) if(inPoly(x,z,LAND[i].pts)) return true; return false; }
 {
   const sand='#d8c79a', grass='#6c9a4a';
   for(const L of LAND){ gpoly(L.pts,L.n==='ferry'||L.n==='harbourfront'||L.n==='marina'?'#c9c2b6':sand); }

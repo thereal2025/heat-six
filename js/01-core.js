@@ -20,7 +20,7 @@ const clamp = (v,a,b) => v<a?a:v>b?b:v;
 const TAU = Math.PI*2;
 const angDiff = (a,b) => { let d=(b-a)%TAU; if(d>Math.PI)d-=TAU; if(d<-Math.PI)d+=TAU; return d; };
 const validNode = (i,j) => i>=IMIN&&i<=IMAX&&j>=JMIN&&j<=JMAX;
-const hyp = Math.hypot;
+const hyp = (a,b,c) => c===undefined ? Math.sqrt(a*a+b*b) : Math.sqrt(a*a+b*b+c*c); // like Math.hypot for 2 or 3 numbers, without its cost
 // one-way streets: arrows are painted on the road, traffic obeys them, and so does the GPS (cops don't care)
 const ONE_NS = {1:1};    // Church St: southbound only (+z is south)
 const ONE_EW = {[-1]:-1}; // Dundas St: westbound only
@@ -118,18 +118,19 @@ function addCollider(minx,maxx,minz,maxz,h,see){
 const trams = [];
 // awnings: thin roofs over the sidewalk. Nothing bumps into them, but the camera has to stay underneath (see awnDrop)
 const AWN = [];
+const PUSHN = [0,0]; // pushOut's answer, reused: read it straight away, never keep it
 function pushOut(p,r,b){
-  const cx=clamp(p.x,b.minx,b.maxx), cz=clamp(p.z,b.minz,b.maxz), dx=p.x-cx, dz=p.z-cz, d2=dx*dx+dz*dz;
+  const px=p.x, pz=p.z, cx=px<b.minx?b.minx:px>b.maxx?b.maxx:px, cz=pz<b.minz?b.minz:pz>b.maxz?b.maxz:pz, dx=px-cx, dz=pz-cz, d2=dx*dx+dz*dz;
   if(d2>=r*r) return null;
-  if(d2>1e-8){const d=Math.sqrt(d2),k=(r-d)/d;p.x+=dx*k;p.z+=dz*k;return [dx/d,dz/d];}
+  if(d2>1e-8){const d=Math.sqrt(d2),k=(r-d)/d;p.x+=dx*k;p.z+=dz*k;PUSHN[0]=dx/d;PUSHN[1]=dz/d;return PUSHN;}
   const l=p.x-b.minx, rr=b.maxx-p.x, t=p.z-b.minz, bt=b.maxz-p.z, m=Math.min(l,rr,t,bt);
-  if(m===l){p.x=b.minx-r;return[-1,0];} if(m===rr){p.x=b.maxx+r;return[1,0];} if(m===t){p.z=b.minz-r;return[0,-1];} p.z=b.maxz+r;return[0,1];
+  if(m===l){p.x=b.minx-r;PUSHN[0]=-1;PUSHN[1]=0;} else if(m===rr){p.x=b.maxx+r;PUSHN[0]=1;PUSHN[1]=0;} else if(m===t){p.z=b.minz-r;PUSHN[0]=0;PUSHN[1]=-1;} else {p.z=b.maxz+r;PUSHN[0]=0;PUSHN[1]=1;} return PUSHN;
 }
 function resolve(p,r,y){ // y: how high off the ground this thing is (default 0); boxes lower than that don't stop it
   let nx=0,nz=0,hit=false; const yy=y||0;
   const i0=Math.floor((p.x-r)/CELL),i1=Math.floor((p.x+r)/CELL),j0=Math.floor((p.z-r)/CELL),j1=Math.floor((p.z+r)/CELL);
-  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const arr=COL.get((i+100)*1000+j+100);if(arr)for(const b of arr){ if(b.h<=yy+.3) continue; const n=pushOut(p,r,b);if(n){nx+=n[0];nz+=n[1];hit=true;}}}
-  if(yy<3) for(const t of trams){const n=pushOut(p,r,t.box);if(n){nx+=n[0];nz+=n[1];hit=true;}}
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const arr=COL.get((i+100)*1000+j+100);if(arr)for(let k=0;k<arr.length;k++){ const b=arr[k]; if(b.h<=yy+.3) continue; const n=pushOut(p,r,b);if(n){nx+=n[0];nz+=n[1];hit=true;}}}
+  if(yy<3) for(let k=0;k<trams.length;k++){const n=pushOut(p,r,trams[k].box);if(n){nx+=n[0];nz+=n[1];hit=true;}}
   if(p.x>1200){ if(!hit) return null; const l=hyp(nx,nz)||1; return [nx/l,nz/l]; } // the story's indoor sets are built far east of the city: their own walls hold you in
   if(p.x<BXMIN){p.x=BXMIN;nx+=1;hit=true;} if(p.x>BXMAX){p.x=BXMAX;nx-=1;hit=true;}
   if(p.z<BZMIN){p.z=BZMIN;nz+=1;hit=true;}

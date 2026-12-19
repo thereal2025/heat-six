@@ -106,7 +106,7 @@ for(const r of TTC.routes){ const G=TTCV[r.kind], ph=TTC.routes.indexOf(r)*.137;
 }
 function ttcAhead(v,x,z,rad){ const rx=x-v.x, rz=z-v.z, a=rx*v.fx+rz*v.fz-v.L/2, b=Math.abs(rx*v.fz-rz*v.fx); return a>-1&&a<8.5&&b<1.9+rad; }
 function ttcBlocked(v){ // something in the lane just ahead of the front bumper?
-  for(const o of vehicles){ if(o.pos.y>3||o.exploded) continue; if(ttcAhead(v,o.pos.x,o.pos.z,.9)) return true; }
+  for(let i=0;i<vehicles.length;i++){ const o=vehicles[i]; if(o.pos.y>3||o.exploded) continue; if(ttcAhead(v,o.pos.x,o.pos.z,.9)) return true; }
   if(P.mode==='foot'&&!P.zone&&!P.wet&&ttcAhead(v,P.x,P.z,.3)) return true;
   for(const o of TTC.veh) if(o!==v&&ttcAhead(v,o.x,o.z,1.2)) return true;
   return false;
