@@ -5,35 +5,35 @@
 // (Windows PowerShell:  $env:APPWRITE_KEY="..."; $env:HS_OWNER_ID="..."; node tools/appwrite-setup.mjs)
 // Settings, all from environment variables (nothing secret is written in this file):
 //   APPWRITE_KEY       an API key from the Appwrite console (Overview → Integrations → API keys) with the databases.*, tables.*, columns.* and indexes.* scopes
-//   HS_OWNER_ID        the owner's user id (Auth → Users → your account → the long id at the top). Only this account can read the play-time records
-//                      and who wrote each idea, tick ideas off, and delete ideas and scores.
+//   HS_OWNER_ID        the owners' user ids, separated by commas (Auth → Users → an account → the long id at the top). Only these accounts can
+//                      read the play-time records and who wrote each idea, tick ideas off, and delete ideas and scores.
 //   APPWRITE_ENDPOINT  optional, default https://tor.cloud.appwrite.io/v1
 //   APPWRITE_PROJECT   optional, default 6b18720000356c88dec6 (the Heat Six project)
 const END=(process.env.APPWRITE_ENDPOINT||'https://tor.cloud.appwrite.io/v1').replace(/\/+$/,'');
 const PROJECT=process.env.APPWRITE_PROJECT||'6b18720000356c88dec6';
 const KEY=process.env.APPWRITE_KEY||'';
-const OWNER=process.env.HS_OWNER_ID||'';
+const OWNERS=(process.env.HS_OWNER_ID||'').split(',').map(s=>s.trim()).filter(Boolean);
 const DB='hs';
-if(!KEY||!OWNER){ console.log('Missing settings. Set APPWRITE_KEY (an API key) and HS_OWNER_ID (your user id), then run this again. See tools/APPWRITE-SETUP.md.'); process.exit(1); }
-if(!/^[A-Za-z0-9._-]{1,36}$/.test(OWNER)){ console.log('HS_OWNER_ID does not look like an Appwrite user id.'); process.exit(1); }
+if(!KEY||!OWNERS.length){ console.log('Missing settings. Set APPWRITE_KEY (an API key) and HS_OWNER_ID (your user id), then run this again. See tools/APPWRITE-SETUP.md.'); process.exit(1); }
+for(const id of OWNERS) if(!/^[A-Za-z0-9._-]{1,36}$/.test(id)){ console.log('HS_OWNER_ID: "'+id+'" does not look like an Appwrite user id.'); process.exit(1); }
 
-const ANY_ADD='create("any")', ANY_READ='read("any")', O=a=>`${a}("user:${OWNER}")`;
+const ANY_ADD='create("any")', ANY_READ='read("any")', O=a=>OWNERS.map(id=>`${a}("user:${id}")`);
 // who can do what with each table (rows don't get their own permissions: rowSecurity is off, so these are the only rules)
 const TABLES=[
-  {id:'names',name:'Usernames',perm:[ANY_ADD,ANY_READ,O('update'),O('delete')],
+  {id:'names',name:'Usernames',perm:[ANY_ADD,ANY_READ,...O('update'),...O('delete')],
     cols:[['name','str',32,true],['pid','str',36,true],['t','int',true]],
     idx:[['by_pid','key',['pid']]]},
-  {id:'events',name:'Play time',perm:[ANY_ADD,O('read'),O('delete')],
+  {id:'events',name:'Play time',perm:[ANY_ADD,...O('read'),...O('delete')],
     cols:[['pid','str',36,true],['name','str',32],['sid','str',36,true],['kind','str',12,true],['act','int'],['afk','int'],['t','int',true],
       ['rank','int'],['rp','int'],['cash','int'],['ocash','int'],['prog','str',64],['mode','str',12],['input','str',12],['dev','str',64],['signed','bool'],['note','str',80],['v','str',32]],
     idx:[['by_t','key',['t']],['by_pid_t','key',['pid','t']],['by_kind_t','key',['kind','t']]]},
-  {id:'ideas',name:'Ideas and bugs',perm:[ANY_ADD,ANY_READ,O('update'),O('delete')],
+  {id:'ideas',name:'Ideas and bugs',perm:[ANY_ADD,ANY_READ,...O('update'),...O('delete')],
     cols:[['kind','str',8,true],['text','str',320,true],['t','int',true],['done','bool'],['doneT','int']],
     idx:[['by_t','key',['t'],['DESC']]]},
-  {id:'ideaby',name:'Who wrote each idea',perm:[ANY_ADD,O('read'),O('delete')],
+  {id:'ideaby',name:'Who wrote each idea',perm:[ANY_ADD,...O('read'),...O('delete')],
     cols:[['ideaId','str',36,true],['name','str',32],['pid','str',36,true],['t','int',true]],
     idx:[['by_t','key',['t']]]},
-  {id:'scores',name:'Leaderboards',perm:[ANY_ADD,ANY_READ,O('delete')],
+  {id:'scores',name:'Leaderboards',perm:[ANY_ADD,ANY_READ,...O('delete')],
     cols:[['board','str',24,true],['name','str',32],['pid','str',36,true],['score','int',true],['t','int',true],['meta','str',64]],
     idx:[['by_board_score','key',['board','score'],['ASC','DESC']],['by_board_pid','key',['board','pid']]]}
 ];
