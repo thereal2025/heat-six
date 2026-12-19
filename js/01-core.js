@@ -247,6 +247,25 @@ const SHOPS=[
   {i:-5,j:-4,f:'s',o:6.5,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'Koreatown · open 24 hours'},
   {i:6,j:-6,f:'s',o:6.5,W:18,D:16,k:'gym',nm:'Iron Six Gym',t:'East End · open 24 hours'}
 ];
+// ---- the bigger city's own shops (js/56-outer-city.js dresses them and lists them in WZPLACES): main streets out past the old downtown,
+// then plazas out in the suburbs, given by where the door is. low: a plaza unit, so no flats upstairs
+{ const wzAt=(x,z,f,k,nm,t,o)=>{ const n={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[f]; return Object.assign({i:(x-n[0]*27.5)/CELL-.5,j:(z-n[1]*27.5)/CELL-.5,f,o:0,k,nm,t,low:1,wz:1},o||{}); };
+  SHOPS.push(
+  {i:-9,j:-6,f:'n',o:-8,k:'liquor',nm:'Stockyards Spirits',t:'The Junction was dry for 96 years · we\'re catching up',wz:1},
+  {i:-10,j:-5,f:'s',o:6,k:'coffee',nm:'Double-Double Donuts',t:'Bloor West Village · open 24 hours',wz:1},
+  {i:-8,j:0,f:'n',o:8,k:'conv',nm:'Parkdale Variety',t:'Milk · lotto · phone cards · no washroom',wz:1},
+  {i:-5,j:-9,f:'s',o:-6,k:'bakery',nm:'Patty King Bakery',t:'Little Jamaica · patties hot all day',wz:1},
+  {i:8,j:-5,f:'s',o:-6,k:'barber',nm:'Danforth Barber Co.',t:'Hot towel shaves · opinions free',wz:1},
+  {i:9,j:0,f:'n',o:6,k:'cloth',nm:'Queen East Vintage',t:'Leslieville · worn in, not worn out',wz:1},
+  {i:9,j:2,f:'s',o:-6,k:'burger',nm:'Burger Baron',t:'The Beaches · fries on the boardwalk',wz:1},
+  {i:9,j:-7,f:'s',o:6,k:'garage',nm:'East York Collision',t:'Body work · paint · we\'ve seen worse',wz:1},
+  wzAt(-1166,-40,'s','conv','Kipling Gas & Go','Etobicoke · gas · snacks · washer fluid',{D:10}),
+  wzAt(-1117.8,-46,'s','pharm','Queensway Pharmacy','Etobicoke · prescriptions · first aid',{D:12}),
+  wzAt(-1105.4,-46,'s','pizza','Pizza Pizzazz','Etobicoke · two slices and a pop',{D:12}),
+  wzAt(66,-1160,'s','gun','Sheppard Sporting Goods','North York · licensed dealer · fishing too',{D:12}),
+  wzAt(78.4,-1160,'s','shoes','Sole Society Outlet','North York · last season, half price',{D:12}),
+  wzAt(990,-597,'w','conv','Vic Park Gas & Go','Scarborough · gas · snacks · lotto',{D:10}),
+  wzAt(989,-560,'w','garage','Scarborough Customs','Scarborough · repairs · paint · mods')); }
 const FACE={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]};
 for(const S of SHOPS){
   const gar=S.k==='garage'||!!S.wide, W=S.W||(gar?16:12), D=S.D||(gar?15:11), cx=(S.i+.5)*CELL, cz=(S.j+.5)*CELL, n=FACE[S.f], a=[-n[1],n[0]];

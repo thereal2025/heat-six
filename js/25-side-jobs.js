@@ -17,9 +17,11 @@ Object.assign(CAST,{
   Zara:{s:'#14b8a6',p:'#101114',k:'#c68642',hair:['#e23f8a','long'],glasses:true,v:{voice:'female',pitch:1.25,rate:1.2}},
   Walt:{s:'#7a7466',p:'#3a3d46',k:'#f1c27d',hair:['#efeae2','short'],glasses:true,v:{voice:'male',pitch:.74,rate:.88}},
   Colette:{s:'#1f4e8c',p:'#f2f2f2',k:'#ffdbac',hair:['#5a3a22','bun'],scarf:'#c8102e',v:{voice:'female',pitch:1.14,rate:1.06}},
-  Digger:{s:'#ff7a1a',p:'#31415f',k:'#c68642',cap:'#ffd43b',vest:true,v:{voice:'male',pitch:.72,rate:.98}}
+  Digger:{s:'#ff7a1a',p:'#31415f',k:'#c68642',cap:'#ffd43b',vest:true,v:{voice:'male',pitch:.72,rate:.98}},
+  Rose:{s:'#c8102e',p:'#2b2b33',k:'#8d5524',hair:['#d9d4cc','bun'],glasses:true,v:{voice:'female',pitch:.92,rate:.9}},
+  Kev:{s:'#2b2b2b',p:'#31415f',k:'#ffdbac',hair:['#5a3a22','long'],beard:'#5a3a22',v:{voice:'male',pitch:1.05,rate:1.18}}
 });
-for(const k of ['Priya','Marco','Brenda','Gus','Zara','Walt','Colette','Digger']) VOICES[k]=CAST[k].v;
+for(const k of ['Priya','Marco','Brenda','Gus','Zara','Walt','Colette','Digger','Rose','Kev']) VOICES[k]=CAST[k].v;
 
 // kind: soft (hates bumps and speeding) · rush (T seconds) · wild (wants speed) · hot (the police want your rider) · tail (follow that car)
 const FARES=[
@@ -40,7 +42,11 @@ const FARES=[
   {id:'gus',key:'Gus',nm:'Gus',where:'behind a doughnut shop on Wellesley',a:cEW(-240,100,-1),b:cNS(-320,-366,-1),to:'Get Gus home. Lose the police first.',note:'Gus. Note for driver: "engine running pls"',kind:'hot',stars:2,
     say:[['Gus','Go. Go go go. Normal go. Not fast go. Okay, fast go!'],['Dev','What did you do?'],['Gus','I took a box of fifty. Assorted.'],['Dev','You robbed a doughnut shop?'],['Gus','They said they were out of honey dip! I could SEE the honey dip!'],['Dev','They sent two cars for doughnuts?'],['Gus','It\'s Toronto! They sent EVERYBODY for doughnuts!']],rev:['Discreet. Took a sour cream glazed and asked no questions.','We made it. The doughnuts didn\'t.']},
   {id:'brenda',key:'Brenda',nm:'Brenda',where:'in big sunglasses on Queen',a:cEW(0,-214,1),b:null,to:'Follow that car',note:'Brenda. Going to: "wherever HE goes".',kind:'tail',
-    say:[['Brenda','See the red car? That\'s my husband. He says he\'s at "bowling". Follow him.'],['Dev','How far back do you want me?'],['Brenda','Close enough to see. Not so close he sees ME.'],['Dev','You know you\'re wearing sunglasses at... okay.'],['Brenda','Nineteen years, and he has never once owned a ball. Who bowls without a BALL, Dev?'],['Dev','They rent them.'],['Brenda','Don\'t you take his side.']],rev:['He was learning to DANCE. For our anniversary. I cried in a Hopper.','He saw us. He thinks I bowl now.']}
+    say:[['Brenda','See the red car? That\'s my husband. He says he\'s at "bowling". Follow him.'],['Dev','How far back do you want me?'],['Brenda','Close enough to see. Not so close he sees ME.'],['Dev','You know you\'re wearing sunglasses at... okay.'],['Brenda','Nineteen years, and he has never once owned a ball. Who bowls without a BALL, Dev?'],['Dev','They rent them.'],['Brenda','Don\'t you take his side.']],rev:['He was learning to DANCE. For our anniversary. I cried in a Hopper.','He saw us. He thinks I bowl now.']},
+  {id:'rose',key:'Rose',nm:'Miss Rose',where:'outside Patty King on Eglinton West',a:cEW(-640,-372,-1),b:cEW(240,760,-1),to:'Drive Miss Rose to her sister\'s in the Beaches. Gently: there are patties on board.',note:'Miss Rose. Note for driver: "Carrying patties. Drive accordingly."',kind:'soft',
+    say:[['Rose','Good afternoon, young man. Mind the box, those patties are for my sister.'],['Dev','Where are we headed?'],['Rose','The Beaches. She moved there in 1979 and she has not stopped talking about the lake since.'],['Dev','It\'s a nice lake.'],['Rose','It\'s the same lake! We have it on Eglinton too. You just have to drive to it.'],['Rose','Gentle on the corners. If those patties slide, there will be words.']],rev:['The patties arrived warm. My sister cried. Five stars.','All the patties ended up on one side of the box. Like a landslide.']},
+  {id:'kev',key:'Kev',nm:'Kev',where:'outside a vintage shop in Leslieville',a:cEW(0,770,1),b:cEW(-480,-694,1),to:'Get Kev to the Junction before the record shop closes',note:'Kev. Note for driver: "life or death (record store)"',kind:'rush',T:190,late:'The record shop closed. Kev is sitting on the curb holding a tote bag and nothing else.',
+    say:[['Kev','The Junction. As fast as legally possible, and then a bit faster.'],['Dev','What\'s the rush?'],['Kev','There\'s a record shop up there with the only copy of my band\'s album. They close in two minutes.'],['Dev','You don\'t have a copy of your own album?'],['Kev','We pressed ONE! It was expensive! My drummer sold it for gas money!'],['Dev','How much do they want for it?'],['Kev','Four dollars. FOUR DOLLARS, Dev. It\'s a double album.']],rev:['Got the record. It\'s terrible. Five stars.','Made it. Left my stomach somewhere on the Gardiner.']}
 ];
 const fareDist=F=>F.b?hyp(F.a.x-F.b.x,F.a.z-F.b.z):520;
 const farePay=(F,r)=>Math.round((260+fareDist(F)*1.15)*(F.kind==='hot'||F.kind==='tail'?1.7:F.kind==='rush'||F.kind==='wild'?1.45:1)*(r/5)*(r>4.6?1.3:1)/10)*10;
@@ -100,7 +106,8 @@ const HLC=[
   {t:'van',c:'#3e6b4a',nm:'a green van',p:3500,say:'green van. dont ask. its for a wedding. really. its for a wedding'},
   {t:'offroad',c:'#5b4b8a',nm:'a purple off-roader',p:5000,say:'purple off-roader, never seen dirt in its life. rescue it'},
   {t:'sports',c:'#7a1f24',nm:'a dark red sports car',p:6500,say:'dark red sports car. belongs to a condo guy. need i say more'}];
-const HLS=[cNS(-80,-190,-1),cNS(-240,-260,1),cEW(-320,40,-1),cNS(-480,-120,1),cEW(0,-440,1),cNS(480,-200,1),cEW(-160,-360,-1),cNS(160,-280,-1),cEW(-240,-120,1)];
+const HLS=[cNS(-80,-190,-1),cNS(-240,-260,1),cEW(-320,40,-1),cNS(-480,-120,1),cEW(0,-440,1),cNS(480,-200,1),cEW(-160,-360,-1),cNS(160,-280,-1),cEW(-240,-120,1),
+  cEW(-480,-700,-1),cNS(-640,-200,1),cEW(-640,40,1),cEW(-320,700,1),cEW(160,760,1),cNS(560,-120,-1)]; // the last six: the Junction, Roncesvalles, Yonge and Eglinton, the Danforth, the Beaches, Little India
 mission_({id:'hot',name:'The Hot List',who:'mari',side:true,need:['wagon'],at:{x:361,z:149.7,h:Math.PI/2},reward:X=>Math.round((X.p||0)*(.4+.6*clamp(X.cond==null?1:X.cond,0,1))/50)*50,pay:12000,
   desc:'Mari has buyers. Steal the car she wants and bring it back without a scratch. A new car every time.',tell:()=>smTxt('mari','hey so i have a LIST. cars people want. you steal, i sell, we split. its in Jobs when you feel like it'),
   go(){ sideGo(this); },
@@ -119,7 +126,7 @@ mission_({id:'hot',name:'The Hot List',who:'mari',side:true,need:['wagon'],at:{x
 
 // ================= Rook's Loose Change =================
 // An armoured truck on its rounds. Stop it, crack it, and decide how long to stand there.
-const LCR=[{from:{x:-76,z:-250,h:Math.PI},path:[[-76,-160],[-160,-156],[-164,0],[-320,-4]]},{from:{x:150,z:-316,h:Math.PI/2},path:[[240,-316],[236,-160],[236,0],[400,4],[476,80]]},{from:{x:-396,z:-120,h:Math.PI},path:[[-396,-80],[-320,-76],[-240,-76],[-80,-76],[80,-76],[84,-240]]}];
+const LCR=[{from:{x:-76,z:-250,h:Math.PI},path:[[-76,-160],[-160,-156],[-164,0],[-320,-4]]},{from:{x:150,z:-316,h:Math.PI/2},path:[[240,-316],[236,-160],[236,0],[400,4],[476,80]]},{from:{x:564,z:-392,h:0},path:[[564,-4],[796,4]]},{from:{x:-716,z:-470,h:0},path:[[-716,-4],[-484,4]]},{from:{x:-396,z:-120,h:Math.PI},path:[[-396,-80],[-320,-76],[-240,-76],[-80,-76],[80,-76],[84,-240]]}];
 const LCN=8, lcRear=v=>{ const fx=Math.sin(v.h), fz=Math.cos(v.h), b=v.s.L/2+.7; return {x:v.pos.x-fx*b,z:v.pos.z-fz*b,fx,fz}; };
 mission_({id:'loose',name:'Loose Change',who:'rook',side:true,need:['rocket'],at:{x:-353.5,z:10.3,h:0},reward:X=>(X.bags||0)*1800,pay:14400,
   desc:'A small heist for a quiet day: stop an armoured truck and empty it. The longer you stay, the more you get, and the more police you meet.',tell:()=>smTxt('rook','There is an armoured truck. It is slow, rich and alone. I find this offensive. See Jobs on your phone.'),
