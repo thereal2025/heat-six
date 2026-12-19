@@ -10,7 +10,7 @@ const NRACE=[ // checkpoints on street corners (x = i*80, z = j*80); the first i
   {nm:'Downtown Loop',pts:[[80,-320],[80,-160],[80,0],[80,160],[0,160],[0,80],[-160,80],[-160,-80],[-160,-320],[80,-320]]},
   {nm:'Don Valley Dash',pts:[[560,-320],[400,-320],[400,-80],[400,160],[240,160],[240,0],[80,0]]}];
 const NDM=[{nm:'Chinatown Crossfire',x:-160,z:-80,r:75},{nm:'Financial District',x:0,z:80,r:75},{nm:'Old Town Brawl',x:240,z:80,r:75}];
-const NET={from:'start',busy:false,view:'main',rp:new Map(),hit:null,down:false,pvp:false,refund:0,dmSpawn:false,passive:false,passT:-1e9,
+const NET={from:'start',busy:false,view:'main',rp:new Map(),hit:null,down:false,pvp:false,refund:0,dmSpawn:false,
   lx:0,lz:0,lt:0,sendI:0,hostI:0,stats:new Map(),job:null,jh:null,wpt:false,my:{cp:1,fin:false},code:'',cdT:[]};
 const HN=()=>window.HSNet||null;
 function netOn(){ const N=HN(); return !!(N&&N.on); }
@@ -30,7 +30,7 @@ const netBty=id=>{ const s=NET.stats.get(id); return s?s.bty:0; };
 // jobs: am I in one, and are two players on the same side right now (racers can't hurt each other)
 function netInJob(){ const j=NET.job; return !!(j&&j.mine&&(j.ph==='count'||j.ph==='run')); }
 function netAlly(id){ const j=NET.job; return !!(j&&j.kind==='race'&&(j.ph==='count'||j.ph==='run')&&j.mine&&j.parts.includes(id)); }
-function netSafe(id){ const rp=NET.rp.get(id); return NET.passive||!!(rp&&rp.s&&rp.s.pa)||netAlly(id); } // no damage either way
+function netSafe(id){ return netAlly(id); } // no damage either way
 
 // ---- other players: a person in their colour, the car they're driving, a name tag ----
 const NETCAP=new THREE.BoxGeometry(.48,.14,.5), NV3=new THREE.Vector3();
@@ -82,15 +82,15 @@ function netTags(){ requestAnimationFrame(netTags);
     const d=hyp(rp.x-pp.x,rp.z-pp.z), top=rp.y+(s.m==='c'&&rp.car?(rp.car.s.custom?4:2.7):(s.ko?.9:2.5));
     NV3.set(rp.x,top,rp.z).project(camera); if(d>180||NV3.z>1){ if(!t.hidden) t.hidden=true; continue; }
     t.hidden=false; t.style.transform=`translate(${((NV3.x+1)/2*W).toFixed(1)}px,${((1-NV3.y)/2*H).toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.2-d/170,.62,1.1).toFixed(2)})`;
-    const b=netBty(rp.id), sub=s.ps?'Paused':s.ko?'Down':s.pa?'Passive':b?money(b)+' bounty':s.st?'★'.repeat(Math.min(6,s.st)):s.rk?'Rank '+(s.rk|0):'', key=netName(rp.id)+'|'+sub+'|'+(s.hp|0);
+    const b=netBty(rp.id), sub=s.ps?'Paused':s.ko?'Down':b?money(b)+' bounty':s.st?'★'.repeat(Math.min(6,s.st)):s.rk?'Rank '+(s.rk|0):'', key=netName(rp.id)+'|'+sub+'|'+(s.hp|0);
     if(key!==rp.tagK){ rp.tagK=key; t.querySelector('b').textContent=netName(rp.id); t.querySelector('small').textContent=sub; t.querySelector('u').style.width=clamp(s.hp|0,0,100)+'%';
-      t.classList.toggle('pas',!!s.pa||!!s.ps); t.classList.toggle('bty',!!b&&!s.pa); } } }
+      t.classList.toggle('pas',!!s.ps); t.classList.toggle('bty',!!b); } } }
 requestAnimationFrame(netTags);
 
 // ---- what we send: where we are, 10 times a second ----
 function netSend(){ const N=HN(); if(!netOn()||!netInGame()) return;
   const c=P.car, now=performance.now(), s={t:'s',hp:Math.round(Math.max(0,P.hp)),ca:Math.round(P.cash),st:WA.stars,w:P.weapon,
-    pa:NET.passive?1:0,ps:state!=='play'?1:0,ko:P.lock>0&&!P.respawned?1:0,cu:CUT.on?1:0,hd:(P.hideDev||(ONL.on&&ONL.inside))?1:0}; if(ONL.on) s.rk=onlRank();
+    ps:state!=='play'?1:0,ko:P.lock>0&&!P.respawned?1:0,cu:CUT.on?1:0,hd:(P.hideDev||(ONL.on&&ONL.inside))?1:0}; if(ONL.on) s.rk=onlRank();
   if(c&&P.mode==='car'){ s.m='c'; s.x=r2(c.pos.x); s.z=r2(c.pos.z); s.y=r2(c.pos.y); s.h=r2(c.h); s.vx=r2(c.vx); s.vz=r2(c.vz); s.vt=c.type;
     s.vr=c.role==='cop'||c.role==='ems'||c.role==='fire'?c.role:''; s.vc='#'+c.m.body.color.getHexString(); s.rx=r2(c.mesh.rotation.x); s.rz=r2(c.mesh.rotation.z);
     if(c.m.inner) s.ln=r2(c.m.inner.rotation.z); s.wn=c.win.reduce((a,b,i)=>a|(b?1<<i:0),0); if(P.dbAim||P.aimT>0){ s.ab=1; s.ay=r2(P.dbYaw); } }
@@ -228,7 +228,7 @@ function netJob(j){ const N=HN(), old=NET.job, now=performance.now();
     netFeed(`${netTag(j.by)} started <b>${nesc(nm)}</b>`); netSetWpt(st[0],st[1]); }
   if(j.ph==='count'&&(fresh||old.ph!=='count')){ NET.cdT.forEach(clearTimeout); NET.cdT=[];
     if(j.mine){ NET.my={cp:1,fin:false};
-      if(race){ const R=NRACE[j.idx].pts, c=R[1]; netSetWpt(c[0],c[1]); netRaceCar(R); } else { netClearWpt(); if(NET.passive){ NET.passive=false; toast('Passive mode is off for the deathmatch',''); }
+      if(race){ const R=NRACE[j.idx].pts, c=R[1]; netSetWpt(c[0],c[1]); netRaceCar(R); } else { netClearWpt();
         for(const k of ['pistol','smg']){ P.owned[k]=true; P.ammo[k]=(P.ammo[k]||0)+WEAPONS[k].give; } if(P.weapon==='fists'&&P.mode==='foot') setWeapon('smg'); }
       const lead=Math.max(0,(+j.left||3.5)-3)*1000; ['3','2','1'].forEach((n,i)=>NET.cdT.push(setTimeout(()=>{ banner(n,race?nm:nm+': most kills wins','gold'); blip(660,.12,'square',.12); },lead+i*1000)));
       NET.cdT.push(setTimeout(()=>{ banner('Go!',race?'Follow the purple line through every checkpoint.':'No cops in a deathmatch. Every kill pays '+money(NETDM)+'.','gold'); blip(990,.3,'square',.14); },lead+3000)); }
@@ -301,11 +301,11 @@ function netEvent(ev){ const N=HN();
   else if(ev.type==='join'){ netFeed(`${netTag(ev.p.id)} joined`); if(N.host){ netStat(ev.p.id); netAll({t:'sb',st:netStatsOut()}); if(NET.jh) hostJobPush(ev.p.id); } netPanels(); }
   else if(ev.type==='leave'){ if(ev.p) netFeed(`<span style="--c:${NETPAL[ev.p.col%8]}">${nesc(ev.p.name)}</span> left`); rpDrop(ev.id); NET.stats.delete(ev.id); netPanels(); }
   else if(ev.type==='end') netStopped(ev.why); }
-function netStarted(){ const N=HN(); for(const id of [...NET.rp.keys()]) rpDrop(id); NET.stats.clear(); NET.job=null; NET.jh=null; NET.passive=false; NET.hit=null; NET.down=false;
+function netStarted(){ const N=HN(); for(const id of [...NET.rp.keys()]) rpDrop(id); NET.stats.clear(); NET.job=null; NET.jh=null; NET.hit=null; NET.down=false;
   for(const id of N.roster.keys()) netStat(id);
   clearInterval(NET.sendI); NET.sendI=setInterval(netSend,100); clearInterval(NET.hostI); if(N.host) NET.hostI=setInterval(hostJobTick,250);
   $('netbtn1').textContent='Online ('+N.code+')'; $('netbtn').textContent='Online ('+N.code+')'; onlEnter(); }
-function netStopped(why){ clearInterval(NET.sendI); clearInterval(NET.hostI); for(const id of [...NET.rp.keys()]) rpDrop(id); NET.stats.clear(); NET.jh=null; netJobClear(); NET.passive=false;
+function netStopped(why){ clearInterval(NET.sendI); clearInterval(NET.hostI); for(const id of [...NET.rp.keys()]) rpDrop(id); NET.stats.clear(); NET.jh=null; netJobClear();
   $('kfeed').innerHTML=''; $('netbtn1').textContent='Play online'; $('netbtn').textContent='Online';
   if(why){ if(state==='play') banner('Offline',why,'red'); else toast(why,'red'); if(state==='net') ntMsg(why,true); } NET.view='main'; netPanels(); }
 if(HN()) HSNet.listen(netEvent);
@@ -318,14 +318,14 @@ mod({
   control(){ return netOn()&&netControl(); },
   reset(){ if(NET.pvp){ if(NET.refund) P.cash+=NET.refund; NET.pvp=false; NET.refund=0; } },
   hud(){ if(netOn()) netJobHud(); },
-  ray(R,best){ if(!netOn()||NET.passive) return null; let out=null, lim=best; const now=performance.now();
-    for(const rp of NET.rp.values()){ const s=rp.s; if(!rpLive(rp)||s.pa||s.ko||s.cu||s.m==='r'||s.hd||netAlly(rp.id)) continue;
+  ray(R,best){ if(!netOn()) return null; let out=null, lim=best; const now=performance.now();
+    for(const rp of NET.rp.values()){ const s=rp.s; if(!rpLive(rp)||s.ko||s.cu||s.m==='r'||s.hd||netAlly(rp.id)) continue;
       if(s.m==='c'&&rp.car){ const v=rp.car; if(rayCircle(R.ox,R.oz,R.hx,R.hz,v.pos.x,v.pos.z,(v.s.br||3)+.9)===null) continue;
         const r=vehicleRay(v,R,lim); if(r&&r.t<lim&&r.part!=='through'){ lim=r.t; out={t:r.t,kind:'target',hit:{rp,info:r,onHit:netShotCar,person:r.part==='driver'}}; } continue; }
       const th=rayCircle(R.ox,R.oz,R.hx,R.hz,rp.x,rp.z,.5); if(th===null) continue; const t=th/R.cp, y=R.oy+R.dy*t;
       if(y<rp.y-.05||y>rp.y+1.95||t>=lim) continue; lim=t; out={t,kind:'target',hit:{rp,onHit:netShotPerson,person:true}}; }
     return out; },
-  punch(fx,fz){ if(!netOn()) return false; HN().send({t:'pu'}); if(NET.passive) return false;
+  punch(fx,fz){ if(!netOn()) return false; HN().send({t:'pu'});
     for(const rp of NET.rp.values()){ const s=rp.s; if(!rpLive(rp)||s.m!=='f'||s.ko||s.cu||s.hd||netSafe(rp.id)) continue; const dx=rp.x-P.x, dz=rp.z-P.z, d=hyp(dx,dz);
       const stk=P.weapon==='stick'; if(d<(stk?(WEAPONS.stick.reach||2.6):2.3)&&(dx*fx+dz*fz)/(d||1)>.3&&Math.abs(rp.y-pY())<1.2){ netHit(rp.id,{k:'p',d:stk?45:25,w:stk?'stick':'fists',fx,fz}); if(stk) stickS(); else punchS(); rumble(stk?.5:.3,.7,stk?130:90); return true; } }
     return false; },
@@ -334,7 +334,7 @@ mod({
   minimap(ctx,S){ if(!netOn()) return; const pp=playerPos(), maxR=92/S, fl=(time*4|0)%2, j=NET.job;
     if(j&&(j.ph!=='off')){ if(j.kind==='dm'){ const A=NDM[j.idx]; ctx.beginPath(); ctx.arc(A.x,A.z,A.r,0,TAU); ctx.lineWidth=3/S; ctx.strokeStyle='rgba(230,57,70,.85)'; ctx.stroke(); } }
     for(const rp of NET.rp.values()){ const s=rp.s; if(!rpLive(rp)||s.cu) continue; let dx=rp.x-pp.x, dz=rp.z-pp.z; const d=hyp(dx,dz); if(d>maxR){ dx*=maxR/d; dz*=maxR/d; }
-      ctx.globalAlpha=s.pa||s.ps?.55:1; ctx.beginPath(); ctx.arc(pp.x+dx,pp.z+dz,(s.m==='c'?5.2:4.4)/S,0,TAU); ctx.fillStyle=netBty(rp.id)&&fl?'#ff3b3b':rp.col; ctx.fill();
+      ctx.globalAlpha=s.ps?.55:1; ctx.beginPath(); ctx.arc(pp.x+dx,pp.z+dz,(s.m==='c'?5.2:4.4)/S,0,TAU); ctx.fillStyle=netBty(rp.id)&&fl?'#ff3b3b':rp.col; ctx.fill();
       ctx.lineWidth=1.8/S; ctx.strokeStyle=netBty(rp.id)?'#ff3b3b':'#15161a'; ctx.stroke(); ctx.globalAlpha=1; } },
   bigmap(c,k){ if(!netOn()) return; const j=NET.job;
     if(j){ if(j.kind==='dm'){ const A=NDM[j.idx]; c.beginPath(); c.arc(A.x,A.z,A.r,0,TAU); c.lineWidth=3/k; c.strokeStyle='rgba(230,57,70,.9)'; c.stroke(); }
@@ -344,7 +344,7 @@ mod({
       c.font='800 12px Archivo,sans-serif'; c.textAlign='center'; c.lineWidth=3.5; c.strokeStyle='rgba(6,12,22,.9)'; c.strokeText(netName(rp.id),0,-13); c.fillStyle='#fff'; c.fillText(netName(rp.id),0,-13); c.restore(); } }
 });
 
-// ---- the Online screen (title screen and pause screen): host, join, invite, passive mode, meet up, jobs ----
+// ---- the Online screen (title screen and pause screen): host, join, invite, meet up, jobs ----
 function ntMsg(t,bad){ const m=$('ntMsg'); m.textContent=t||''; m.classList.toggle('svbad',!!bad); }
 function netLink(){ const N=HN(); return location.origin+location.pathname+'?join='+N.code; }
 function netSBHtml(){ const N=HN(); if(!netOn()) return ''; const ids=[...N.roster.keys()].sort((a,b)=>(netStat(b).k-netStat(a).k)||a-b);
@@ -374,7 +374,6 @@ function netBtns(){ const N=HN(), on=netOn(), j=NET.job, L=[];
   add('With friends',j?(j.ph==='lobby'?'Job starting: '+jobName(j):'Job on: '+jobName(j)):'Races and deathmatches',()=>{ NET.view='jobs'; SCR.netm=0; netRender(); });
   add('With friends','Find a player',()=>{ NET.view='meet'; SCR.netm=0; netRender(); });
   add('With friends','Copy invite link',netCopy);
-  add('With friends','Passive mode: '+(NET.passive?'On':'Off'),netPassive);
   if(!onlSignedIn()&&HSC()) add('Options','Save it to my account',netSignIn);
   if(ONL.on){ const d=devBtn(); if(d) add('Options',d[0],d[1]); }
   add('Options','Leave online game',()=>{ N.leave(); ntMsg('You left the online game. Your online character is still here: host or join again, or go back to story mode.'); });
@@ -421,10 +420,6 @@ async function netJoin(){ const N=HN(); if(NET.busy) return; if(!N){ ntMsg('Onli
   finally{ NET.busy=false; if(state==='net') netRender(); } }
 function netCopy(){ const link=netLink(), ok=()=>ntMsg('Invite link copied. Paste it to your friends.'), no=()=>ntMsg('Copy this link and send it to your friends: '+link);
   try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok,no); else no(); }catch(e){ no(); } }
-function netPassive(){ if(NET.passive){ NET.passive=false; ntMsg('Passive mode off. Other players can hurt you, and you can hurt them.'); netRender(); return; }
-  const j=NET.job; if(j&&j.mine&&j.kind==='dm'&&(j.ph==='count'||j.ph==='run')){ ntMsg('Not in the middle of a deathmatch.',true); return; }
-  if(NET.hit&&performance.now()-NET.hit.t<10000){ ntMsg("Not while you're under fire. Try again in a few seconds.",true); return; }
-  NET.passive=true; ntMsg("Passive mode on. Nobody can hurt you, and you can't hurt anyone."); netRender(); }
 function netTpBlock(){ if(P.lock>0||CUT.on) return "You can't do that right now."; if(WA.stars>0) return 'Lose the cops first.';
   if(storyBusy()||(M.phase>=1&&M.phase<=3)) return 'Finish or quit your story job first.'; if(P.zone||P.wet||P.mode==='ride'||lkHigh()||P.fly) return 'Get back down to the street first.';
   if(P.car&&P.car.s.custom) return 'Leave the boat or aircraft first.'; return ''; }

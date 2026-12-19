@@ -98,7 +98,8 @@ function osBiz(){ openMenu({title:'Businesses',sub:'Everything you own, from the
 function osBank(){ openMenu({title:'Maple Bank',sub:'Personal banking · account ending 0416',verb:'look',build:()=>{ const O=ONL.op, s=O.st, r=onlRank(), inf=(l,v,sb)=>({label:l,sub:sb,right:v,info:true,dis:true});
   return [{head:true,label:'Accounts'},inf('Cash on hand',money(P.cash),'What you carry. Spent at shops, lost a little when you go down.'),
     {head:true,label:'Your numbers'},inf('Rank '+r,O.rp.toLocaleString('en-CA')+' RP',r>=100?'Top rank':`${(RPN(r+1)-O.rp).toLocaleString('en-CA')} RP to rank ${r+1}`),
-    inf('Earned online',money(s.earned)),inf('Heists done',String(s.heists)),inf('Cars exported',String(s.exports)),inf('Business sales',String(s.sales))]; }}); }
+    inf('Earned online',money(s.earned)),inf('Heists done',String(s.heists)),inf('Cars exported',String(s.exports)),inf('Business sales',String(s.sales)),
+    inf('Player kills',String(s.k|0)),inf('Player deaths',String(s.d|0)),inf('NPC kills',String(s.nk|0),'People, cops and gang members'),inf('Other deaths',String(s.nd|0),'Cops, gangs, crashes, falls, explosions')]; }}); }
 // (the online emails that lived here are in Coldmail now: js/fz-mail.js)
 mod({ hud(){ if(OS.on&&state!=='menu') osShut(); } }); // anything that takes you out of the menus (a cutscene, getting shot) shuts the laptop too
 laptopMenu=function(){ osOpen(); }; // the E at the laptop opens the desktop

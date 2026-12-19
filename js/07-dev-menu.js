@@ -1,8 +1,10 @@
 // Heat Six · The dev menu.
 // ================= dev mode =================
-// For testing: ` (backquote) on the keyboard, or pause and press X on the controller. Settings are remembered in this browser.
+// Only for the owners' accounts (cmOwnerSet in 50-community.js): ` (backquote) on the keyboard, or pause and press X on the controller.
+// Settings are remembered in this browser, but dev mode stays off until the game knows an owner is signed in.
 const DEV={on:false,god:true,ghost:false,ammo:true,boxes:false};
 try{ const s=JSON.parse(localStorage.getItem('heatsix-dev')||'{}'); for(const k in DEV) if(typeof s[k]==='boolean') DEV[k]=s[k]; }catch(e){}
+let devWas=DEV.on; DEV.on=false; // (cmOwnerSet turns it back on for an owner)
 function devSave(){ try{ localStorage.setItem('heatsix-dev',JSON.stringify(DEV)); }catch(e){} }
 function god(){ return DEV.on&&DEV.god; }
 function infAmmo(){ return DEV.on&&DEV.ammo; }
@@ -50,7 +52,7 @@ function devAct(){
   const msg=it.f(); devSave(); renderDev(); if(msg==null) return; devMsg(msg);
   // actions never close the menu: you close it yourself (B / Esc / `), so you can teleport, then spawn a car, then close
 }
-function openDev(){ if(state!=='play'&&state!=='pause') return; if(ONL.on){ if(!ONL.devOk) return; if(state==='pause') setPause(false); onlDevMenu(); return; } state='dev'; $('pause').hidden=true; $('devm').hidden=false; for(const k in keys) keys[k]=false;
+function openDev(){ if(state!=='play'&&state!=='pause') return; if(!ONL.devOk) return; if(ONL.on){ if(state==='pause') setPause(false); onlDevMenu(); return; } state='dev'; $('pause').hidden=true; $('devm').hidden=false; for(const k in keys) keys[k]=false;
   $('devh').textContent=inputMode==='pad'?'D-pad or left stick to pick, A to use, B to close.':'Arrow keys or W/S to pick, Enter to use, Esc or ` to close. Or just click.';
   devMsg(DEV.on?'':'Dev mode is off. Turn it on to use the rest.'); renderDev(); holdAudio(true); }
 function closeDev(){ if(state!=='dev') return; $('devm').hidden=true; state='play'; holdAudio(false); }

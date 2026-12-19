@@ -9,6 +9,12 @@
 // the date of the update being built right now: change it on the day it goes out
 const UPD_NEXT_DATE='2026-12-19';
 const UPDATES=[
+  {id:14,d:'2026-12-19',t:'Kills and deaths',s:'Kills and deaths on the leaderboards, online and in story mode. Passive mode is gone.',
+    n:['Online leaderboards for player kills, player deaths, NPC kills, and deaths that weren\u2019t another player.',
+      'Story leaderboards for kills and deaths.',
+      'Your online kills and deaths are in Maple Bank on your laptop at home, under Your numbers.'],
+    b:['Passive mode is gone: online, other players can always hurt you, and you can always hurt them.',
+      'The Dev menu is gone from the pause screen.']},
   {id:13,d:'2026-12-19',t:'Leaderboards for everyone',s:'An Online section and a Story section on the leaderboards, with everyone on them, and a way to see how much of the story you\u2019ve done.',
     n:['Story leaderboards: how much of the story each player has done, the most money they\u2019ve had, and their time played.',
       'An online play time leaderboard, and one for total time played, story and online together.',
