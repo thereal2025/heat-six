@@ -9,6 +9,11 @@
 // the date of the update being built right now: change it on the day it goes out
 const UPD_NEXT_DATE='2026-12-20';
 const UPDATES=[
+  {id:17,d:UPD_NEXT_DATE,t:'Message anyone',s:'Find players lists everyone with a username, and you can message anyone, not just your friends.',
+    n:['Find players shows everyone with a username, even players who haven\'t opened Friends yet. Add them as a friend, or send them a message.',
+      'A message or friend request to someone who hasn\'t played since chat came out waits, and goes to them once they\'re back.',
+      'Messages from players who aren\'t your friends show up in Chats, where you can add them as a friend or block them.'],
+    b:['Friends sets itself up when you play signed in, so other players can find you and message you straight away. If someone wants to be friends or has sent you a message, the game tells you.']},
   {id:16,d:UPD_NEXT_DATE,t:'Friends and private chat',s:'Add friends, and chat with them one to one or in group chats. Chats are private.',
     n:['Friends, on the title screen and the pause menu. Find players by their username, send a friend request, and chat once they say yes.',
       'Group chats: pick friends, name the group and chat all together. Whoever makes a group chooses who is in it.',

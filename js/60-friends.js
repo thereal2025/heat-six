@@ -2,10 +2,15 @@
 // Only for players signed in to an account, because the account is what proves who is who. It all lives in four Appwrite tables in the
 // database 'hs' (tools/appwrite-setup.mjs makes them). Each has row security: any signed-in player can read the rows, and only the player
 // who wrote a row can change or delete it.
-//   people · one row per player who has opened Friends (the row id is their account id): username, player id, public key, last seen.
-//            Opening Friends once is what puts a player in Find players.
+//   people · one row per signed-in player with a username (the row id is their account id): username, player id, public key, last seen.
+//            It's made by itself in the background the first time they play signed in (budStart), so others can reach them.
 //   links  · friend requests and friendships: a row from a to b. 'friend' = a wants to be friends with b, 'no' = a declined or removed
 //            them, 'block' = a blocked b, 'left' = a left the group chat b. A 'friend' row each way makes two players friends.
+//            b can also be 'p:<player id>': a request to someone who hasn't set up chat yet. Once they have, the sender's game turns it
+//            into an ordinary request to their account (budAlias).
+// Find players lists everyone with a username (from the names table), set up or not. Anyone can message anyone they haven't blocked
+// (and who hasn't blocked them). Messages to someone who hasn't set up chat can't be locked for them yet, so they wait on the sender's
+// computer ('heatsix-budwait') and are locked and sent the first time the sender's game sees that person has set up (budWaitGo).
 //   rooms  · group chats: who made it, who's in it, its name and its key for each member (both locked, see below).
 //   msgs   · messages: which chat, who sent it, when, and the text, locked.
 // Private: every message is locked (AES-GCM) with a key only the people in that chat have. Each player has a key pair (ECDH P-256): the
@@ -19,7 +24,7 @@
 // Testing on localhost: ?cmmock=user:alice signs in as "alice" in the pretend backend (CMMOCK.as('bob') switches to bob).
 
 // ================= state =================
-const BUD={tab:0,me:'',ok:false,st:'',err:'',people:new Map(),out:new Map(),inn:new Map(),left:new Map(),rooms:new Map(),msgs:new Map(),dec:new Map(),
+const BUD={tab:0,me:'',ok:false,st:'',err:'',people:new Map(),names:new Map(),out:new Map(),inn:new Map(),left:new Map(),rooms:new Map(),msgs:new Map(),dec:new Map(),
   conv:null,comp:false,gopt:null,pick:null,nm:null,search:false,q:'',ai:0,aiRow:-1,rows:[],loadT:0,convT:0,bgT:0,bgN:0,seenT:0,sendT:0,startT:0,
   since:'',asked:new Set(),read:null,loading:null,ensuring:null,convBusy:false,sending:false,stick:false};
 const BUDK={priv:null,pub:'',pair:new Map(),room:new Map()};
@@ -28,8 +33,22 @@ const budUid=()=>{ const u=cmUser(); return u&&u.id?String(u.id):''; };
 const budSub=()=>!!(window.crypto&&crypto.subtle&&window.TextEncoder);
 const budMine=uid=>['read','update','delete'].map(o=>o+'("user:'+uid+'")');
 const budBy=(r,uid)=>!!uid&&!!r&&Array.isArray(r.$permissions)&&r.$permissions.includes('delete("user:'+uid+'")');
-const budName=uid=>uid===BUD.me?cmName()||'You':(BUD.people.get(uid)||{}).name||'Someone';
+// a player who hasn't set up chat yet goes by their player id, as 'p:<pid>'
+const budIsP=u=>typeof u==='string'&&u.slice(0,2)==='p:';
+const budName=uid=>uid===BUD.me?cmName()||'You':budIsP(uid)?((BUD.names.get(uid.slice(2))||{}).name||budWaitName(uid.slice(2))||'Someone'):(BUD.people.get(uid)||{}).name||'Someone';
 const budDm=uid=>'d'+[BUD.me,uid].sort().join('');
+// where a request to me can be addressed: my account, or any player id I've had (asked before I set up chat)
+const budInb=()=>[BUD.me,...[...new Set([CM.pid,...cmPids()])].filter(cmPidOk).map(p=>'p:'+p)].slice(0,90);
+// the account behind a player id, once they've set up chat (by the id itself, or by their username)
+function budWho(P){ for(const p of BUD.people.values()) if(p.pid===P&&p.uid!==BUD.me) return p.uid; const n=BUD.names.get(P);
+  if(n) for(const p of BUD.people.values()) if(p.k&&p.k===n.k&&p.uid!==BUD.me) return p.uid; return ''; }
+// messages waiting for someone who hasn't set up chat (this computer, per account)
+const BUDWK='heatsix-budwait';
+function budWaitAll(){ try{ const o=JSON.parse(localStorage.getItem(BUDWK)||'{}'); return o&&typeof o==='object'?o:{}; }catch(e){ return {}; } }
+function budWait(){ const m=budWaitAll()[BUD.me]; return m&&typeof m==='object'?m:{}; }
+function budWaitSave(m){ const o=budWaitAll(); for(const k of Object.keys(m)) if(!Array.isArray(m[k])||!m[k].length) delete m[k];
+  if(Object.keys(m).length) o[BUD.me]=m; else delete o[BUD.me]; try{ localStorage.setItem(BUDWK,JSON.stringify(o)); }catch(e){} }
+function budWaitName(P){ const L=budWait()[P]; return L&&L[0]&&typeof L[0].n==='string'?L[0].n:''; }
 const budOpenNow=()=>state==='cm'&&CM.view==='fr';
 
 // the account's settings (the pretend backend keeps its own)
@@ -84,6 +103,7 @@ async function budLinkId(a,b){ const h=new Uint8Array(await crypto.subtle.digest
 function budRel(uid){ const o=BUD.out.get(uid), i=BUD.inn.get(uid);
   if(o&&o.kind==='block') return 'blocked'; if(o&&o.kind==='friend') return i&&i.kind==='friend'?'friend':'sent';
   if(i&&i.kind==='friend'&&(!o||(+i.t||0)>(+o.t||0))) return 'asked'; return ''; }
+const budBlockedMe=uid=>{ const i=BUD.inn.get(uid); return !!i&&i.kind==='block'; };
 const budFriends=()=>[...BUD.people.keys()].filter(u=>u!==BUD.me&&budRel(u)==='friend').sort((a,b)=>budName(a).localeCompare(budName(b)));
 const budAsked=()=>[...BUD.inn.keys()].filter(u=>BUD.people.has(u)&&budRel(u)==='asked');
 // write my row about b (a player, or a group I'm leaving)
@@ -95,13 +115,19 @@ async function budDo(f,ok){ if(BUD.busy) return; BUD.busy=true; cmMsg('One momen
 
 // ================= chats =================
 function budChat(id){ if(!id) return null;
+  if(id.slice(0,2)==='w:'){ const P=id.slice(2), U=budWho(P); if(U&&(BUD.people.get(U)||{}).pub) return budChat(budDm(U));
+    return BUD.names.has(P)||budWait()[P]?{id,dm:true,wait:true,pid:P,uid:'p:'+P,name:budName('p:'+P)}:null; }
   if(id[0]==='d'){ for(const u of BUD.people.keys()) if(u!==BUD.me&&budDm(u)===id) return {id,dm:true,uid:u,name:budName(u)}; return null; }
   const R=BUD.rooms.get(id); return R?{id,dm:false,R,name:R.name||'Group chat'}:null; }
-function budChats(){ const L=budFriends().map(u=>({id:budDm(u),dm:true,uid:u,name:budName(u)}));
+function budChats(){ const me=BUD.me, U=new Set(budFriends());
+  for(const u of BUD.people.keys()) if(u!==me&&!U.has(u)&&budRel(u)!=='blocked'&&(BUD.msgs.get(budDm(u))||[]).length) U.add(u);
+  const L=[...U].map(u=>({id:budDm(u),dm:true,uid:u,name:budName(u)}));
+  for(const P of Object.keys(budWait())){ const c=budChat('w:'+P); if(c&&c.wait) L.push(c); }
   for(const R of BUD.rooms.values()) if(!((BUD.left.get(R.id)||0)>=R.t)) L.push({id:R.id,dm:false,R,name:R.name||'Group chat'});
-  for(const c of L){ const A=BUD.msgs.get(c.id)||[]; c.lm=A[A.length-1]||null; c.lt=c.lm?+c.lm.t||0:0; c.un=budUnread(c.id); }
+  for(const c of L){ if(c.wait){ const W=budWait()[c.pid]||[], w=W[W.length-1]; c.lm=w?{$id:'w',by:me,t:+w.t||0,wait:true,x:String(w.x||'')}:null; c.lt=c.lm?c.lm.t:0; c.un=0; continue; }
+    const A=BUD.msgs.get(c.id)||[]; c.lm=A[A.length-1]||null; c.lt=c.lm?+c.lm.t||0:0; c.un=budUnread(c.id); }
   return L.sort((a,b)=>b.lt-a.lt||a.name.localeCompare(b.name)); }
-function budCanSend(c){ if(!c) return false; if(c.dm) return budRel(c.uid)==='friend'&&!!(BUD.people.get(c.uid)||{}).pub; const R=c.R; return R.mem.includes(BUD.me)&&!!(R.keys[R.v]&&R.keys[R.v][BUD.me]); }
+function budCanSend(c){ if(!c) return false; if(c.dm){ if(budRel(c.uid)==='blocked'||budBlockedMe(c.uid)) return false; return !!c.wait||!!(BUD.people.get(c.uid)||{}).pub; } const R=c.R; return R.mem.includes(BUD.me)&&!!(R.keys[R.v]&&R.keys[R.v][BUD.me]); }
 // a message counts if its writer really wrote it and belongs in that chat
 function budMsgOk(r){ if(!r||typeof r.c!=='string'||!budBy(r,r.by)) return false; const c=budChat(r.room); if(!c) return false;
   if(c.dm) return r.by===BUD.me||r.by===c.uid; const R=c.R; return R.mem.includes(r.by)||(r.v|0)<R.v&&(+r.t||0)<=R.t; }
@@ -147,13 +173,30 @@ function budEnsure(){ if(BUD.ensuring) return BUD.ensuring; BUD.st='load'; BUD.e
   return BUD.ensuring=(async()=>{ try{ BUD.me=budUid(); await budKeys(); await budSelf(); BUD.ok=true; await budLoad(); }catch(e){ budFail(e); } finally{ BUD.ensuring=null; } if(budOpenNow()) cmRender(); })(); }
 function budLoad(){ if(BUD.loading) return BUD.loading; BUD.loadT=Date.now();
   return BUD.loading=(async()=>{ try{ const me=BUD.me;
-      const [pp,lo,li]=await Promise.all([budList('people',[]),budList('links',[CMQ.eq('a',me)]),budList('links',[CMQ.eq('b',me)])]);
+      const inb=budInb(), inS=new Set(inb);
+      const [pp,lo,li,nn]=await Promise.all([budList('people',[]),budList('links',[CMQ.eq('a',me)]),budList('links',[CMQ.eq('b',inb)]),budList('names',[],3000).catch(()=>[])]);
+      const N=new Map(); for(const r of nn){ const p=String(r.pid||''), nm=cmTidy(r.name||''); if(!cmPidOk(p)||nm.length<2) continue; const w=N.get(p); if(!w||(+r.t||0)>w.t) N.set(p,{name:nm,k:cmKey(nm),t:+r.t||0}); }
+      if(nn.length||!BUD.names.size) BUD.names=N;
       const P=new Map(); for(const r of pp){ if(!budBy(r,r.$id)) continue; P.set(r.$id,{uid:r.$id,name:cmTidy(r.name)||'Player',k:String(r.k||''),pid:String(r.pid||''),pub:/^[\w-]{20,60}\.[\w-]{20,60}$/.test(r.pub||'')?r.pub:'',seen:+r.seen||0}); }
       BUD.people=P; const O=new Map(), I=new Map(), Lf=new Map(), newer=(M,k,x)=>{ const w=M.get(k); if(!w||(+x.t||0)>=(+w.t||0)) M.set(k,x); };
       for(const x of lo) if(x.a===me&&budBy(x,me)){ if(x.kind==='left'){ if((+x.t||0)>(Lf.get(x.b)||0)) Lf.set(x.b,+x.t||0); } else newer(O,x.b,x); }
-      for(const x of li) if(x.b===me&&budBy(x,x.a)&&x.kind!=='left') newer(I,x.a,x);
-      BUD.out=O; BUD.inn=I; BUD.left=Lf; await budRooms(); await budRecent(); BUD.st='ok'; BUD.err=''; }
+      for(const x of li) if(inS.has(x.b)&&x.a!==me&&budBy(x,x.a)&&x.kind!=='left') newer(I,x.a,x);
+      // (anything this player changed while the lists were loading is newer than what came back)
+      for(const [k,x] of BUD.out) newer(O,k,x); for(const [k,t] of BUD.left) if(t>(Lf.get(k)||0)) Lf.set(k,t);
+      BUD.out=O; BUD.inn=I; BUD.left=Lf; await budAlias().catch(()=>{}); await budRooms(); await budRecent(); BUD.st='ok'; BUD.err=''; }
     catch(e){ budFail(e); } finally{ BUD.loading=null; } budBadge(); if(budOpenNow()) cmRender(); })(); }
+// someone this player asked (or messaged) before they set up chat has set it up now: the request goes to their account, the messages go out
+async function budAlias(){ for(const [b,x] of [...BUD.out]) if(budIsP(b)){ const U=budWho(b.slice(2)); if(!U) continue; const o=BUD.out.get(U);
+    if(x.kind==='friend'&&(!o||(+o.t||0)<(+x.t||0))) await budLinkSet(U,'friend');
+    await budRun(D=>D.deleteRow({databaseId:CMDB,tableId:'links',rowId:x.$id})).catch(()=>{}); BUD.out.delete(b); }
+  await budWaitGo(); }
+async function budWaitGo(){ const m=budWait(); let n=0;
+  for(const P of Object.keys(m)){ const U=budWho(P); if(!U||!(BUD.people.get(U)||{}).pub||budRel(U)==='blocked'||budBlockedMe(U)) continue; const k=await budPair(U); if(!k) continue; const id=budDm(U);
+    while(m[P]&&m[P].length){ const it=m[P][0], x=String(it.x||''), c=await budEnc(k,x,id+'|'+BUD.me+'|0');
+      const r=await budRun(D=>D.createRow({databaseId:CMDB,tableId:'msgs',rowId:'unique()',data:{room:id,by:BUD.me,v:0,c,t:+it.t||Date.now()},permissions:budMine(BUD.me)}));
+      BUD.dec.set(r.$id,x); budPut([Object.assign({$permissions:budMine(BUD.me)},r)]); m[P].shift(); budWaitSave(m); n++; }
+    if(BUD.conv==='w:'+P) BUD.conv=id; }
+  return n; }
 // the group chats this player is in (and, for groups they made, anyone who has left is taken out)
 async function budRooms(){ const me=BUD.me; let rows;
   try{ rows=await budList('rooms',[cmQs('contains','mem',[','+me+','])]); }catch(e){ if(e.cm!=='bad') throw e; rows=(await budList('rooms',[])).filter(r=>String(r.mem||'').includes(','+me+',')); }
@@ -163,17 +206,22 @@ async function budRooms(){ const me=BUD.me; let rows;
   const lr=await budList('links',[CMQ.eq('b',mine.slice(0,100).map(R=>R.id))]);
   for(const x of lr){ if(x.kind!=='left'||x.a===me||!budBy(x,x.a)) continue; const R=M.get(x.b); if(R&&R.mem.includes(x.a)&&(+x.t||0)>=R.t) await budGroupSet(R,R.mem.filter(u=>u!==x.a)).catch(()=>{}); } }
 // the latest messages in all of this player's chats (for the list, the unread numbers and the toasts)
-async function budRecent(since){ const ids=budChats().map(c=>c.id).slice(0,100); if(!ids.length) return [];
-  const Q=[CMQ.eq('room',ids),CMQ.desc('$createdAt')]; if(since) Q.push(cmQs('greaterThan','$createdAt',since));
-  const fresh=budPut(await budList('msgs',Q,since?100:200)); await budUnlock(fresh); return fresh; }
-async function budConvPoll(){ const id=BUD.conv; if(!id||BUD.convBusy) return; BUD.convBusy=true; BUD.convT=Date.now();
+// (one to one chats are found by the account id in their name, so messages from anyone turn up; groups by their ids)
+async function budRecent(since){ const me=BUD.me, gs=[...BUD.rooms.keys()].slice(0,100), tail=since?[cmQs('greaterThan','$createdAt',since)]:[], max=since?100:200, rows=[];
+  rows.push(...await budList('msgs',[cmQs('contains','room',[me]),CMQ.desc('$createdAt'),...tail],max).catch(e=>{ if(e.cm!=='bad') throw e;
+    const ids=[...BUD.people.keys()].filter(u=>u!==me).map(budDm).slice(0,100); return ids.length?budList('msgs',[CMQ.eq('room',ids),CMQ.desc('$createdAt'),...tail],max):[]; }));
+  if(gs.length) rows.push(...await budList('msgs',[CMQ.eq('room',gs),CMQ.desc('$createdAt'),...tail],max));
+  const fresh=budPut(rows); await budUnlock(fresh); return fresh; }
+async function budConvPoll(){ const id=BUD.conv; if(!id||BUD.convBusy) return;
+  if(id.slice(0,2)==='w:'){ BUD.convT=Date.now(); if(Date.now()-BUD.loadT>20000&&!BUD.loading){ await budLoad(); if(budOpenNow()&&BUD.conv) cmRender(); } return; }
+  BUD.convBusy=true; BUD.convT=Date.now();
   try{ const r=await budRun(D=>D.listRows({databaseId:CMDB,tableId:'msgs',queries:[CMQ.eq('room',id),CMQ.desc('$createdAt'),CMQ.lim(60)]}));
     const fresh=budPut((r&&r.rows)||[]); await budUnlock(fresh); if(BUD.conv===id){ if(fresh.length&&fresh.some(m=>m.by!==BUD.me)&&BUD.convN) blip(990,.05,'sine',.05); BUD.convN=true; budMsgsDraw(); } }
   catch(e){ if(BUD.conv===id) cmMsg(budWhy(e),true); } finally{ BUD.convBusy=false; } }
 // while playing: new requests and messages
 async function budBg(){ BUD.bgT=Date.now(); BUD.bgN++; const was=new Set(budAsked()), had=new Set(); for(const A of BUD.msgs.values()) for(const m of A) had.add(m.$id);
   try{ if(BUD.bgN%4===0){ await budLoad(); } else {
-      const li=await budList('links',[CMQ.eq('b',BUD.me)]), I=new Map(); for(const x of li) if(x.b===BUD.me&&budBy(x,x.a)&&x.kind!=='left'){ const w=I.get(x.a); if(!w||(+x.t||0)>=(+w.t||0)) I.set(x.a,x); }
+      const inb=budInb(), inS=new Set(inb), li=await budList('links',[CMQ.eq('b',inb)]), I=new Map(); for(const x of li) if(inS.has(x.b)&&x.a!==BUD.me&&budBy(x,x.a)&&x.kind!=='left'){ const w=I.get(x.a); if(!w||(+x.t||0)>=(+w.t||0)) I.set(x.a,x); }
       if(li.some(x=>!BUD.people.has(x.a))) await budLoad(); else { BUD.inn=I; } }
     await budRecent(BUD.since); const fresh=[]; for(const A of BUD.msgs.values()) for(const m of A) if(!had.has(m.$id)&&m.by!==BUD.me&&budRel(m.by)!=='blocked'&&m.room!==BUD.conv) fresh.push(m);
     const nw=budAsked().filter(u=>!was.has(u));
@@ -182,11 +230,14 @@ async function budBg(){ BUD.bgT=Date.now(); BUD.bgN++; const was=new Set(budAske
       if(nw.length) toast(budName(nw[0])+(nw.length>1?' and '+(nw.length-1)+' more':'')+' want'+(nw.length>1?'':'s')+' to be friends. Open Friends to answer.','gold'); }
     budBadge(); }catch(e){} }
 function budSeen(){ BUD.seenT=Date.now(); budRun(D=>D.updateRow({databaseId:CMDB,tableId:'people',rowId:BUD.me,data:{seen:Date.now()}})).catch(()=>{}); }
-// already using Friends (has a row in 'people')? Then keep an eye out for messages from the start of the visit
-async function budStart(){ const me=budUid(); if(!me||!CM.reach||!budSub()||BUD.ok||BUD.ensuring||Date.now()-BUD.startT<60000) return; BUD.startT=Date.now();
-  try{ BUD.me=me; await budRun(D=>D.getRow({databaseId:CMDB,tableId:'people',rowId:me})); }catch(e){ return; }
-  if(!cmNeedName()&&budUid()===me) budEnsure(); }
-function budReset(){ Object.assign(BUD,{me:budUid(),ok:false,st:'',err:'',people:new Map(),out:new Map(),inn:new Map(),left:new Map(),rooms:new Map(),msgs:new Map(),dec:new Map(),
+// signed in with a username: Friends sets itself up in the background (so others can find and message this player), then keeps an
+// eye out for messages and requests for the rest of the visit
+function budStart(){ const me=budUid(); if(!me||!CM.reach||!budSub()||BUD.ok||BUD.ensuring||cmNeedName()||Date.now()-BUD.startT<60000) return; BUD.startT=Date.now();
+  if(me!==BUD.me) budReset(); BUD.me=me;
+  budEnsure().then(()=>{ if(!BUD.ok||budOpenNow()||budUid()!==me) return; const u=budUnreadAll(), a=budAsked();
+    if(u) toast((u===1?'A new message':u+' new messages')+' for you. Open Friends to read '+(u===1?'it':'them')+'.','gold');
+    if(a.length) toast(budName(a[0])+(a.length>1?' and '+(a.length-1)+' more':'')+' want'+(a.length>1?'':'s')+' to be friends. Open Friends to answer.','gold'); }); }
+function budReset(){ Object.assign(BUD,{me:budUid(),ok:false,st:'',err:'',people:new Map(),names:new Map(),out:new Map(),inn:new Map(),left:new Map(),rooms:new Map(),msgs:new Map(),dec:new Map(),
   conv:null,comp:false,gopt:null,pick:null,nm:null,search:false,since:'',startT:0}); BUDK.priv=null; BUDK.pub=''; BUDK.pair.clear(); BUDK.room.clear(); budBadge(); }
 setInterval(()=>{ const u=budUid(); if(u!==BUD.me&&(BUD.ok||BUD.me)){ budReset(); if(budOpenNow()) cmRender(); } if(!BUD.ok||document.hidden) return;
   const now=Date.now(), open=budOpenNow();
@@ -229,25 +280,31 @@ function budListRender(rowsOnly){ const tab=BUD.tab; CM.tab=tab; $('cmT').textCo
   const loading=BUD.st!=='ok'&&BUD.loading;
   if(tab===0){ $('cmSub').textContent='Private chats with your friends and your groups. Only the people in a chat can read it.';
     R.push({cls:'cmadd',ic:'<b></b>',h:'New group chat',s:'Pick friends to chat with, all together. Up to '+BUDMAX+' people.',acts:[{t:'New group',f:()=>budPickOpen('new')}]});
-    for(const c of budChats()){ const m=c.lm, tx=m?BUD.dec.get(m.$id):null;
-      R.push({h:cmEsc(c.name)+(c.dm?'':' <em class="cmtag budg">Group</em>'),s:m?(m.by===me?'You: ':c.dm?'':cmEsc(budName(m.by))+': ')+(tx==null?'<i>locked</i>':cmEsc(tx.length>70?tx.slice(0,70)+'…':tx))+' · '+cmEsc(cmWhen(m.t,true)):(c.dm?'No messages yet. Say hi!':cmN(c.R.mem.length)+' people · no messages yet'),
-        n:c.un,cls:c.un?'budun':'',acts:[{t:'Open',f:()=>budConvOpen(c.id)}]}); }
-    if(R.length===1&&!budFriends().length) R.push({h:'No chats yet',s:'Add friends in Find players. Once they say yes, you can chat.',acts:[{t:'Find players',f:()=>cmTab(3)}]}); }
+    for(const c of budChats()){ const m=c.lm, tx=m?(m.wait?m.x:BUD.dec.get(m.$id)):null, rel=c.dm&&!c.wait?budRel(c.uid):'', u=c.uid, acts=[{t:'Open',f:()=>budConvOpen(c.id)}];
+      if(c.dm&&!c.wait&&rel!=='friend'){ if(rel==='asked') acts.push({t:'Accept',f:()=>budDo(()=>budLinkSet(u,'friend'),'You and '+c.name+' are friends now.')}); else if(rel!=='sent') acts.push({t:'Add friend',f:()=>budDo(()=>budLinkSet(u,'friend'),'Sent. You\'re friends once '+c.name+' says yes.')});
+        acts.push({t:'Block',arm:'Block '+c.name+'? They can\'t message you or ask to be friends. Press again to block.',f:()=>budDo(()=>budLinkSet(u,'block'),c.name+' is blocked.')}); }
+      R.push({h:cmEsc(c.name)+(c.dm?c.wait?' <em class="cmtag budx">Waiting</em>':rel!=='friend'?' <em class="cmtag budx">Not a friend</em>':'':' <em class="cmtag budg">Group</em>'),s:m?(m.by===me?'You: ':c.dm?'':cmEsc(budName(m.by))+': ')+(tx==null?'<i>locked</i>':cmEsc(tx.length>70?tx.slice(0,70)+'…':tx))+' · '+cmEsc(cmWhen(m.t,true)):(c.dm?'No messages yet. Say hi!':cmN(c.R.mem.length)+' people · no messages yet'),
+        n:c.un,cls:c.un?'budun':'',acts}); }
+    if(R.length===1) R.push({h:'No chats yet',s:'Find players to add friends or send someone a message.',acts:[{t:'Find players',f:()=>cmTab(3)}]}); }
   else if(tab===1){ $('cmSub').textContent='Your friends. Chat with them, or remove them (they aren\'t told).'; const F=budFriends();
     for(const u of F){ const p=BUD.people.get(u); R.push({ic:budDot(p.seen),h:cmEsc(p.name),s:budAgo(p.seen),acts:[{t:'Chat',f:()=>budConvOpen(budDm(u))},{t:'Remove',arm:'Remove '+p.name+' from your friends? Press again to remove.',x:1,f:()=>budDo(()=>budLinkSet(u,'no'),p.name+' is no longer your friend.')},{t:'Block',arm:'Block '+p.name+'? They can\'t message you or ask to be friends. Press again to block.',f:()=>budDo(()=>budLinkSet(u,'block'),p.name+' is blocked.')}]}); }
     if(!F.length) R.push({h:loading?'Loading…':'No friends yet',s:'Find players to add some.',acts:[{t:'Find players',f:()=>cmTab(3)}]});
     for(const u of [...BUD.people.keys()].filter(u=>u!==me&&budRel(u)==='blocked')){ const n=budName(u); R.push({cls:'budblk',h:cmEsc(n)+' <em class="cmtag budx">Blocked</em>',s:'They can\'t message you or ask to be friends.',acts:[{t:'Unblock',f:()=>budDo(()=>budLinkSet(u,'no'),n+' is unblocked.')}]}); } }
-  else if(tab===2){ $('cmSub').textContent='Players who want to be your friend, and the requests you\'ve sent.'; const A=budAsked(), S=[...BUD.people.keys()].filter(u=>u!==me&&budRel(u)==='sent');
+  else if(tab===2){ $('cmSub').textContent='Players who want to be your friend, and the requests you\'ve sent.'; const A=budAsked(), S=[...BUD.people.keys(),...[...BUD.out.keys()].filter(budIsP)].filter(u=>u!==me&&budRel(u)==='sent');
     for(const u of A){ const n=budName(u); R.push({h:'<b>'+cmEsc(n)+'</b> wants to be friends',s:'Sent '+cmWhen(+BUD.inn.get(u).t||0,true),acts:[{t:'Accept',f:()=>budDo(()=>budLinkSet(u,'friend'),'You and '+n+' are friends now.')},{t:'Decline',x:1,f:()=>budDo(()=>budLinkSet(u,'no'),'Declined. '+n+' isn\'t told.')},{t:'Block',arm:'Block '+n+'? Press again to block.',f:()=>budDo(()=>budLinkSet(u,'block'),n+' is blocked.')}]}); }
-    for(const u of S){ const n=budName(u); R.push({h:'Waiting for <b>'+cmEsc(n)+'</b>',s:'You asked '+cmWhen(+BUD.out.get(u).t||0,true),acts:[{t:'Cancel',x:1,f:()=>budDo(()=>budLinkSet(u,'no'),'Request cancelled.')}]}); }
+    for(const u of S){ const n=budName(u); R.push({h:'Waiting for <b>'+cmEsc(n)+'</b>',s:'You asked '+cmWhen(+BUD.out.get(u).t||0,true)+(budIsP(u)?' · they see it the next time they play':''),acts:[{t:'Cancel',x:1,f:()=>budDo(()=>budLinkSet(u,'no'),'Request cancelled.')}]}); }
     if(!R.length) R.push({h:loading?'Loading…':'No requests right now',s:'Find players to send one.',acts:[{t:'Find players',f:()=>cmTab(3)}]}); }
-  else { $('cmSub').textContent='Everyone who has opened Friends. Pick someone to ask them to be your friend.'; const q=cmKey(BUD.q);
-    const P=[...BUD.people.values()].filter(p=>p.uid!==me&&budRel(p.uid)!=='blocked'&&(!q||p.k.includes(q)||cmKey(p.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,150);
-    for(const p of P){ const r=budRel(p.uid), u=p.uid, n=p.name;
-      const acts=r==='friend'?[{t:'Chat',f:()=>budConvOpen(budDm(u))}]:r==='sent'?[{t:'Cancel request',x:1,f:()=>budDo(()=>budLinkSet(u,'no'),'Request cancelled.')}]
-        :r==='asked'?[{t:'Accept',f:()=>budDo(()=>budLinkSet(u,'friend'),'You and '+n+' are friends now.')}]:[{t:'Add friend',f:()=>budDo(()=>budLinkSet(u,'friend'),'Sent. You\'re friends once '+n+' says yes.')}];
-      R.push({ic:budDot(p.seen),h:cmEsc(n),s:r==='friend'?'Your friend · '+budAgo(p.seen):r==='sent'?'Request sent':r==='asked'?'Wants to be your friend':budAgo(p.seen),acts}); }
-    if(!P.length) R.push({h:loading?'Loading…':BUD.q?'Nobody called "'+cmEsc(BUD.q)+'"':'Nobody here yet',s:BUD.q?'Players show up here after they open Friends once.':'Players show up here after they open Friends once. Tell your friends!'}); }
+  else { $('cmSub').textContent='Everyone with a username. Add them as a friend, or send them a message.'; const q=cmKey(BUD.q), ok=(k,nm)=>!q||k.includes(q)||cmKey(nm).includes(q);
+    const ppl=[...BUD.people.values()], mine=new Set([CM.pid,...cmPids()]), myK=cmKey(cmName()), pk=new Set(ppl.map(p=>p.k)), pp=new Set(ppl.map(p=>p.pid));
+    const P=ppl.filter(p=>p.uid!==me&&budRel(p.uid)!=='blocked'&&ok(p.k,p.name))
+      .concat([...BUD.names].filter(([pid,x])=>!mine.has(pid)&&!pp.has(pid)&&!pk.has(x.k)&&x.k!==myK&&ok(x.k,x.name)).map(([pid,x])=>({uid:'p:'+pid,pid,name:x.name,k:x.k,seen:0,wait:true})))
+      .sort((a,b)=>a.name.localeCompare(b.name)).slice(0,150);
+    for(const p of P){ const r=budRel(p.uid), u=p.uid, n=p.name, msg={t:'Message',f:()=>budConvOpen(p.wait?'w:'+p.pid:budDm(u))};
+      const acts=r==='friend'?[{t:'Chat',f:()=>budConvOpen(budDm(u))}]:r==='sent'?[msg,{t:'Cancel request',x:1,f:()=>budDo(()=>budLinkSet(u,'no'),'Request cancelled.')}]
+        :r==='asked'?[{t:'Accept',f:()=>budDo(()=>budLinkSet(u,'friend'),'You and '+n+' are friends now.')},msg]
+        :[{t:'Add friend',f:()=>budDo(()=>budLinkSet(u,'friend'),p.wait?'Sent. '+n+' sees it the next time they play.':'Sent. You\'re friends once '+n+' says yes.')},msg];
+      R.push({ic:p.wait?'':budDot(p.seen),h:cmEsc(n),s:(r==='friend'?'Your friend · ':r==='sent'?'Request sent · ':r==='asked'?'Wants to be your friend · ':'')+(p.wait?'hasn\'t opened Friends yet':budAgo(p.seen)),acts}); }
+    if(!P.length) R.push({h:loading?'Loading…':BUD.q?'Nobody called "'+cmEsc(BUD.q)+'"':'Nobody here yet',s:BUD.q?'Check the spelling of their username.':'Players show up here once they pick a username.'}); }
   const pad=inputMode==='pad', head=tab===3?`<div class="budq"><input class="acin" id="budQ" maxlength="16" spellcheck="false" autocomplete="off" placeholder="${pad?'Press Y to search':'Type to search'}" value="${cmEsc(BUD.q)}" readonly tabindex="-1"></div>${BUD.search&&pad?'<div class="cmosk" id="budK"></div>':''}`:'';
   if(BUD.st==='err'&&BUD.err) cmMsg(BUD.err,true);
   if(rowsOnly&&$('budR')){ BUD.rows=R; $('budR').innerHTML=R.length?budRowsHtml(R):''; CM.sel=0; cmHL(false); return; }
@@ -259,10 +316,11 @@ function budSearchEnd(){ BUD.search=false; CM.sel=0; cmRender(); cmSel(); }
 
 // ---- one chat ----
 function budConvOpen(id){ BUD.conv=id; BUD.comp=false; BUD.stick=true; BUD.convN=false; BUD.convT=0; CM.arm=''; cmMsg(''); cmRender(); budConvPoll(); cmSel(); }
-function budConvRender(){ const c=budChat(BUD.conv); if(!c){ BUD.conv=null; budListRender(); return; }
+function budConvRender(){ const c=budChat(BUD.conv); if(!c){ BUD.conv=null; budListRender(); return; } if(c.id!==BUD.conv) BUD.conv=c.id;
   const pad=inputMode==='pad', L=$('cmL'), can=budCanSend(c);
   $('cmT').textContent=c.name; $('cmB').innerHTML=''; $('cmB').classList.remove('cmmany');
-  $('cmSub').textContent=c.dm?(can?'Private: only you and '+c.name+' can read this chat.':budRel(c.uid)==='friend'?c.name+' hasn\'t set up chat on this version yet.':'You and '+c.name+' aren\'t friends right now, so you can\'t send messages here.')
+  $('cmSub').textContent=c.wait?c.name+' hasn\'t opened Friends yet, so your messages wait on this computer. Your game locks them and sends them as soon as it sees '+c.name+' has played again.'
+    :c.dm?(can?'Private: only you and '+c.name+' can read this chat.'+(budRel(c.uid)==='friend'?'':' '+c.name+' isn\'t your friend yet.'):budRel(c.uid)==='blocked'?'You blocked '+c.name+'. Unblock them in the Friends tab to chat again.':budBlockedMe(c.uid)?'You can\'t message '+c.name+'.':c.name+' hasn\'t set up chat on this version yet.')
     :'Private group: '+c.R.mem.map(budName).join(', ')+'.'+(can?'':' You\'re not in this group anymore.');
   if(!$('budM')){ L.innerHTML=`<div class="budm" id="budM"></div><div class="budc" id="budC"><div class="budrow"><input class="acin budin" id="budIn" maxlength="300" spellcheck="true" autocomplete="off" placeholder="Write a message"><button class="play" id="budSend" data-a="send">Send</button></div><div class="cmosk" id="budK" hidden></div></div>`;
     $('budK').addEventListener('click',budOskClick); }
@@ -273,15 +331,17 @@ function budConvRender(){ const c=budChat(BUD.conv); if(!c){ BUD.conv=null; budL
     setTimeout(()=>{ if(budOpenNow()&&BUD.conv&&!BUD.gopt&&inputMode!=='pad'&&can&&document.activeElement!==inp) inp.focus(); },30); }
   budMsgsDraw(); }
 function budMsgsDraw(){ const box=$('budM'); if(!box||!BUD.conv) return; const c=budChat(BUD.conv); if(!c) return;
-  const A=(BUD.msgs.get(BUD.conv)||[]).filter(m=>budRel(m.by)!=='blocked'), end=BUD.stick||box.scrollHeight-box.scrollTop-box.clientHeight<60; let h='', day='';
+  const A=c.wait?(budWait()[c.pid]||[]).map((w,i)=>({$id:'w'+i,by:BUD.me,t:+w.t||0,wait:true,x:String(w.x||'')})):(BUD.msgs.get(c.id)||[]).filter(m=>budRel(m.by)!=='blocked'), end=BUD.stick||box.scrollHeight-box.scrollTop-box.clientHeight<60; let h='', day='';
   if(!A.length) h=`<p class="cmnone">${BUD.convBusy&&!BUD.convN?'Loading…':c.dm?'No messages yet. Say hi!':'No messages yet.'}</p>`;
-  for(const m of A){ const tx=BUD.dec.get(m.$id), mine=m.by===BUD.me, d=cmWhen(m.t); if(d!==day){ day=d; h+=`<div class="budday">${cmEsc(d)}</div>`; }
-    h+=`<div class="budb${mine?' me':''}">${!mine&&!c.dm?`<small>${cmEsc(budName(m.by))}</small>`:''}<span>${tx==null?'<em>Locked: this message can\'t be opened here.</em>':cmEsc(tx)}</span><time>${cmEsc(budTime(m.t))}</time></div>`; }
+  for(const m of A){ const tx=m.wait?m.x:BUD.dec.get(m.$id), mine=m.by===BUD.me, d=cmWhen(m.t); if(d!==day){ day=d; h+=`<div class="budday">${cmEsc(d)}</div>`; }
+    h+=`<div class="budb${mine?' me':''}">${!mine&&!c.dm?`<small>${cmEsc(budName(m.by))}</small>`:''}<span>${tx==null?'<em>Locked: this message can\'t be opened here.</em>':cmEsc(tx)}</span><time>${m.wait?'Waiting':cmEsc(budTime(m.t))}</time></div>`; }
   box.innerHTML=h; if(end){ box.scrollTop=box.scrollHeight; BUD.stick=false; } budMarkRead(); }
 function budScroll(d){ const b=$('budM'); if(b) b.scrollTop+=d; }
 async function budSend(){ const inp=$('budIn'); if(!inp||BUD.sending) return; const c=budChat(BUD.conv); if(!budCanSend(c)){ cmBad(); return; }
   const text=cmClean(cmTidy(inp.value)).slice(0,300); if(!text){ cmBad(); return; }
   if(Date.now()-BUD.sendT<1200){ cmMsg('Slow down a little.',true); cmBad(); return; }
+  if(c.wait){ const W=budWait(), L=W[c.pid]||(W[c.pid]=[]); if(L.length>=40){ cmMsg('Lots of messages are waiting for '+c.name+' already. Wait until they\'re back.',true); cmBad(); return; }
+    L.push({t:Date.now(),x:text,n:c.name}); budWaitSave(W); BUD.sendT=Date.now(); inp.value=''; cmMsg('Saved. It goes to '+c.name+' once they\'re back.'); BUD.stick=true; budMsgsDraw(); blip(820,.04,'sine',.05); return; }
   BUD.sending=true; BUD.sendT=Date.now(); cmMsg('Sending…');
   try{ let k=null, v=0; if(c.dm) k=await budPair(c.uid); else { v=c.R.v; k=await budRoomKey(c.R,v); } if(!k){ const e=new Error('key'); e.cm='key'; throw e; }
     const t=Date.now(), cph=await budEnc(k,text,c.id+'|'+BUD.me+'|'+v);
@@ -379,7 +439,7 @@ BUD.lk0=cmListKey; cmListKey=function(e,was){ if(CM.view==='fr'){ budKey(e,was);
 BUD.lp0=cmListPad; cmListPad=function(edge,lx,ly,ry){ if(CM.view==='fr'){ budPad(edge,lx,ly,ry); return; } return BUD.lp0(edge,lx,ly,ry); };
 { const c0=cmClose; cmClose=function(){ if(CM.view==='fr'){ BUD.conv=BUD.gopt=BUD.pick=BUD.nm=null; BUD.comp=BUD.search=false; $('cmL').classList.remove('budconv'); const a=document.activeElement; if(a&&a.blur&&/^bud/.test(a.id||'')) a.blur(); } return c0.apply(this,arguments); }; }
 // a new username: the people row follows
-{ const p0=cmAcctPush; cmAcctPush=function(){ const r=p0.apply(this,arguments); if(BUD.ok&&!cmNeedName()) budSelf().catch(()=>{}); return r; }; }
+{ const p0=cmAcctPush; cmAcctPush=function(){ const r=p0.apply(this,arguments); if(!cmNeedName()){ if(BUD.ok) budSelf().catch(()=>{}); else if(!BUD.ensuring){ BUD.startT=0; setTimeout(budStart,1500); } } return r; }; }
 
 // ---- the Friends buttons: title screen and pause menu, with a number for new messages and requests ----
 { const tb=$('cmLbB'), pb=$('cmLbP');
