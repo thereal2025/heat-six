@@ -207,24 +207,50 @@ async function cmClaim(n){ const id=cmKey(n);
   try{ await cmRun(D=>D.createRow({databaseId:CMDB,tableId:'names',rowId:id,data:{name:cmTidy(n),pid:CM.pid,t:Date.now()}})); return 'ok'; }
   catch(e){ if(e.cm==='dup'){ try{ const r=await cmRun(D=>D.getRow({databaseId:CMDB,tableId:'names',rowId:id})); return r&&cmMyPid(r.pid)?'ok':'taken'; }catch(e2){ return 'later'; } } return 'later'; } }
 async function cmClaimLater(){ const me=CM.me; if(!me||CM.claiming||me.claimed&&!me.clash||me.clash&&CM.clashChk===me.n+CM.pid) return; CM.claiming=true; if(me.clash) CM.clashChk=me.n+CM.pid;
-  try{ const r=await cmClaim(me.n); if(CM.me!==me) return; if(r==='ok'){ const was=me.clash; me.claimed=true; me.clash=false; cmMeSave(); if(was){ cmTitleWho(); cmAcctPush(); cmAllScores(true); } } else if(r==='taken'&&!me.clash){ me.clash=true; cmMeSave(); cmTitleWho(); } }
+  try{ const r=await cmClaim(me.n); if(CM.me!==me) return; if(r==='ok'){ const was=me.clash; me.claimed=true; me.clash=false; cmMeSave(); if(was){ cmTitleWho(); cmAcctPush(); cmNameBoards(''); } } else if(r==='taken'&&!me.clash){ me.clash=true; cmMeSave(); cmTitleWho(); } }
   finally{ CM.claiming=false; } }
 function cmSetName(n,claimed){ n=cmTidy(n); const old=cmName(); CM.me={n,k:cmKey(n),t:Date.now(),claimed:!!claimed}; cmMeSave(); cmTitleWho();
-  if(old!==n) cmEv('name',{note:old.slice(0,64)}); cmAcctPush(); cmAllScores(true); }
+  if(old!==n){ cmEv('name',{note:old.slice(0,64)}); cmAcctPush(); cmNameBoards(old); } else { cmAcctPush(); cmAllScores(true); } }
+// A new name, or rows of this player's under another id (a 'Player N' from old saves, the id a computer had before signing in): every board
+// this player is on gets a fresh row with the name for each of those ids, at the score already there (scores only count the best, and the
+// name shown is the newest), so no board keeps showing an old name or a 'Player N', and each player is on a board once.
+// Other ids this browser remembers are only included if their rows show this player's old or new name, so on a shared computer someone
+// else's rows are never renamed; 'also' is ids that are this account's for sure (its 'Player N').
+async function cmNameBoards(old,also){ if(cmNeedName()) return 0; const nm=cmName(), keep=new Set([cmKey(nm),old?cmKey(old):'']), ids=[...new Set([CM.pid,...cmPids(),...(also||[])])].filter(cmPidOk).slice(0,20); let rows=[];
+  if(CM.reach&&!cmSkip()) try{ rows=await cmList('scores',[CMQ.eq('pid',ids)],3000); }catch(e){ rows=[]; }
+  if(cmName()!==nm) return 0;
+  const last=new Map(); for(const x of rows){ const w=last.get(x.pid); if(!w||(+x.t||0)>(+w.t||0)) last.set(x.pid,x); }
+  const ok=new Set(ids.filter(p=>p===CM.pid||(also||[]).includes(p)||last.has(p)&&keep.has(cmKey(last.get(p).name||''))));
+  const best=new Map(); for(const x of rows){ if(!ok.has(x.pid)||!/^[a-z0-9-]{1,24}$/.test(x.board||'')) continue; const k=x.pid+'|'+x.board, w=best.get(k); if(!w||(+x.score||0)>(+w.score||0)) best.set(k,x); }
+  let V={}; try{ V=cmBoardVals(cmMine()); }catch(e){}
+  for(const b of CMLB0){ const v=V[b.id]; if(!v) continue; const k=CM.pid+'|'+b.id, sc=Math.max(0,Math.round(+v[0]||0)), w=best.get(k), m=v[1];
+    if(!w||sc>(+w.score||0)) best.set(k,{pid:CM.pid,board:b.id,score:sc,meta:typeof m==='object'&&m?JSON.stringify(m):String(m==null?'':m)}); }
+  const o=cmLbLocal(), now=Date.now(); let n=0;
+  for(const x of best.values()){ if(n>=90) break; const sc=Math.max(0,Math.round(+x.score||0)); n++;
+    cmQAdd('scores',cmId('s'),{board:x.board,name:nm,pid:x.pid,score:sc,t:now,meta:String(x.meta||'').slice(0,64)});
+    if(x.pid===CM.pid){ const sk=x.board+'|'+CM.pid; if(o.sent[sk]==null||sc>+o.sent[sk]) o.sent[sk]=sc; } if(CM.lb[x.board]) CM.lb[x.board].t=0; }
+  cmLbSave(o); CM.lbT=Date.now(); cmFlush(); return n; }
 // signed in: the username and player id live in the account too (prefs 'hsn'), so they follow the player to other computers
-function cmAcctPush(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefSet||!cmUser()||!CM.me||CM.me.clash) return; C.prefSet('hsn',JSON.stringify({n:CM.me.n,p:CM.pid,t:CM.me.t,o:cmPids().slice(-8)})).catch(()=>{}); }
-async function cmAcctLink(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefGet||!cmUser()) return ''; let a=null; try{ a=JSON.parse((await C.prefGet('hsn'))||'null'); }catch(e){ return ''; }
+// (the account's settings; the pretend backend keeps its own)
+function cmPrefGet(k){ if(CMMOCK) return CMMOCK.prefGet(k); const C=window.HSCloud; return C&&C.prefGet?C.prefGet(k):Promise.reject(new Error('offline')); }
+function cmPrefSet(k,v){ if(CMMOCK) return CMMOCK.prefSet(k,v); const C=window.HSCloud; return C&&C.prefSet?C.prefSet(k,v):Promise.reject(new Error('offline')); }
+function cmAcctPush(){ if(!cmUser()||!CM.me||CM.me.clash) return; cmPrefSet('hsn',JSON.stringify({n:CM.me.n,p:CM.pid,t:CM.me.t,o:cmPids().slice(-8)})).catch(()=>{}); }
+async function cmAcctLink(){ if(!cmUser()) return ''; let a=null; try{ a=JSON.parse((await cmPrefGet('hsn'))||'null'); }catch(e){ return ''; }
   if(!(a&&typeof a.n==='string'&&!cmNameErr(a.n)&&/^[a-z0-9]{8,24}$/.test(a.p||''))){
     // no username in the account yet. If it was put on the leaderboards from its old saves ('hsb'), take that player id on, so those rows are this player's
-    let b=null; try{ b=JSON.parse((await C.prefGet('hsb'))||'null'); }catch(e){}
+    let b=null; try{ b=JSON.parse((await cmPrefGet('hsb'))||'null'); }catch(e){}
     if(!(b&&/^[a-z0-9]{8,24}$/.test(b.p||''))){ cmAcctPush(); return ''; }
     if(typeof b.n==='string'&&!cmNameErr(b.n)) CM.sugg=b.n;
     // (a name this computer already has stays: it was claimed under the id this computer had, which is remembered as this player's too)
     const old=cmPidSet(b.p);
-    if(CM.me&&CM.me.clash){ CM.clashChk=''; cmClaimLater(); } else if(CM.me){ cmAcctPush(); cmAllScores(true); }
+    // (and its 'Player N' rows take on the name, see cmNameBoards)
+    if(CM.me&&CM.me.clash){ CM.clashChk=''; cmClaimLater(); } else if(CM.me){ cmAcctPush(); cmNameBoards(''); }
     return old; }
   const more=cmPidAdd(Array.isArray(a.o)?a.o:[]), old=cmPidSet(a.p);
   if(!CM.me||CM.me.n!==a.n||CM.me.clash){ const had=cmName(); CM.me={n:a.n,k:cmKey(a.n),t:+a.t||Date.now(),claimed:true}; cmMeSave(); cmTitleWho(); if(had!==a.n) toast('Playing as '+a.n+' (from your account)','gold'); }
+  // an account that already had a name when it was given a 'Player N' from its old saves: those rows are this player's, under their name
+  let b=null; try{ b=JSON.parse((await cmPrefGet('hsb'))||'null'); }catch(e){} const bp=b&&cmPidOk(b.p)?b.p:'';
+  if(bp&&bp!==CM.pid&&!(Array.isArray(a.o)&&a.o.includes(bp))&&!cmNeedName()){ cmPidAdd([bp]); cmAcctPush(); cmEv('link',{note:'from:'+bp}); cmNameBoards('',[bp]); return old; }
   if(old||more) cmAcctPush(); return old; }
 
 // ================= play time, with an AFK check =================

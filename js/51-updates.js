@@ -9,6 +9,9 @@
 // the date of the update being built right now: change it on the day it goes out
 const UPD_NEXT_DATE='2026-12-20';
 const UPDATES=[
+  {id:18,d:UPD_NEXT_DATE,t:'Your name on every board',s:'Picking or changing your username updates every leaderboard straight away.',
+    f:['When you pick or change your username, every leaderboard shows the new name straight away. Before, a board kept your old name until you beat your score on it.',
+      'If you were on the leaderboards as Player 1 to Player 13, picking your own name moves all of that onto your name, so you show up once.']},
   {id:17,d:UPD_NEXT_DATE,t:'Message anyone',s:'Find players lists everyone with a username, and you can message anyone, not just your friends.',
     n:['Find players shows everyone with a username, even players who haven\'t opened Friends yet. Add them as a friend, or send them a message.',
       'A message or friend request to someone who hasn\'t played since chat came out waits, and goes to them once they\'re back.',
