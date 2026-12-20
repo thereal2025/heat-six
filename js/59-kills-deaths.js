@@ -1,7 +1,8 @@
 // Heat Six · Kills and deaths.
 // ================= kills and deaths =================
 // Counted as you play, for the leaderboards and the owner's dashboard.
-// Online, a player kill or death is the host's call (netKD, kept on the online character as st.k and st.d, as before). Everything else is
+// Online, a player kill or death is the host's call (netKD). Kills are st.k on the online character, as before; deaths are st.pd (the older
+// st.d counted every death during a multiplayer game, whoever did it, so the leaderboards don't use it). Everything else is
 // counted here and kept on the online character too: NPCs you take down (st.nk), deaths that weren't another player (st.nd), arrests (st.ba).
 // Story mode keeps its own kills, deaths and arrests on this computer.
 // What you took down: p people, c cops, g gangs and mission enemies, x another player.
@@ -21,10 +22,10 @@ const kdW=()=>KD.tag==='b'||performance.now()-KD.boomT<400?'boom':String(P.weapo
 function kdKill(kind,w){ if(state==='start') return; const m=kdMode(), V=kdVisit(m); V.K[kind]=(V.K[kind]||0)+1; if(w) V.W[w]=(V.W[w]||0)+1;
   if(m==='o'){ if(kind!=='x'){ const s=kdSt(); s.nk=(+s.nk||0)+1; } } else { KD.st.k++; kdSave(); } }
 function kdDeath(c){ if(state==='start') return; const m=kdMode(), V=kdVisit(m); V.D[c]=(V.D[c]||0)+1;
-  if(m==='o'){ if(c!=='x'){ const s=kdSt(); if(c==='a') s.ba=(+s.ba||0)+1; else s.nd=(+s.nd||0)+1; } } else { if(c==='a') KD.st.a++; else KD.st.d++; kdSave(); } }
+  if(m==='o'){ const s=kdSt(); if(c==='x') s.pd=(+s.pd||0)+1; else if(c==='a') s.ba=(+s.ba||0)+1; else s.nd=(+s.nd||0)+1; } else { if(c==='a') KD.st.a++; else KD.st.d++; kdSave(); } }
 // this player's totals, for the leaderboards: online from the character (the one being played, or the one saved on this computer), story from here
 function kdTotals(){ const O=ONL.on&&ONL.op?ONL.op:opRead(OPKEY), s=O&&O.st||{}, n=v=>Math.max(0,Math.round(+v||0));
-  return {pk:n(s.k),pd:n(s.d),nk:n(s.nk),nd:n(s.nd),ba:n(s.ba),sk:KD.st.k,sd:KD.st.d,sa:KD.st.a}; }
+  return {pk:n(s.k),pd:n(s.pd),nk:n(s.nk),nd:n(s.nd),ba:n(s.ba),sk:KD.st.k,sd:KD.st.d,sa:KD.st.a}; }
 
 // ---- what's hurting you: the code doing it says so. The outermost one wins, so an explosion that wrecks your car is the explosion ----
 function kdTag(name,tag){ const f=window[name]; if(typeof f!=='function') return;

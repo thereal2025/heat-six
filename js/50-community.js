@@ -6,7 +6,7 @@
 //            kd (a visit's counts), pvp (another player took them out). Anyone can add; only the owners can read.
 //   ideas  · the public ideas & bugs board. Anyone can add and read; only the owner's account can tick things off or delete them.
 //   ideaby · who wrote each idea (the same row id as the idea). Anyone can add; only the owner's account can read.
-//   scores · leaderboards: Online (rank, money, play time, player kills and deaths, NPC kills, other deaths), Story (% done, money, play
+//   scores · leaderboards: Online (rank, money, play time, player kills, player deaths, NPCs), Story (% done, money, play
 //            time, kills, deaths), total play time, and arcade games through window.HSCOM. Anyone can add and read; only the owner can delete.
 //   gifts  · what the owner gives a player from the dashboard (money, ranks, guns, heists, businesses). Only the owners' accounts can add;
 //            each player's game reads the ones with its player id and uses them once.
@@ -84,7 +84,7 @@ const CMMOCK=(()=>{ if(!CM.local) return null; let q=null; try{ q=new URLSearchP
         prog=Math.min(of,prog+(Math.random()<.4?1:0)); if(t0+len*1e3<now-5*6e4||Math.random()<.85) ev('end',tl+20e3,{note:'m:'+earn+':'+spend}); free=tl+60*6e4; }
       if(ocash>=0){ add('scores','sseed'+i+'r',{board:'onl-rank',name,pid,score:Math.round(rp),t:now-R(0,9)*DAY,meta:String(rankOf(rp))}); add('scores','sseed'+i+'c',{board:'onl-cash',name,pid,score:Math.max(0,ocash),t:now-R(0,9)*DAY,meta:String(rankOf(rp))}); }
       add('scores','sseed'+i+'k',{board:'sty-kill',name,pid,score:kdc.s[0],t:now-R(0,9)*DAY,meta:String(kdc.s[1])});
-      if(ocash>=0){ add('scores','sseed'+i+'p',{board:'onl-pk',name,pid,score:kdc.o[0],t:now-R(0,9)*DAY,meta:String(kdc.o[1])}); add('scores','sseed'+i+'n',{board:'onl-nk',name,pid,score:kdc.o[2],t:now-R(0,9)*DAY,meta:String(rankOf(rp))}); }
+      if(ocash>=0){ add('scores','sseed'+i+'p',{board:'onl-kill',name,pid,score:kdc.o[0],t:now-R(0,9)*DAY,meta:String(kdc.o[1])}); add('scores','sseed'+i+'n',{board:'onl-npc',name,pid,score:kdc.o[2],t:now-R(0,9)*DAY,meta:String(kdc.o[3])}); }
       if(Math.random()<.35){ const id='iseed'+i, bug=Math.random()<.6; add('ideas',id,{kind:bug?'bug':'idea',text:bug?pick(['The car falls through the highway exit by the airport.','Camera zooms way out sometimes in third person.','Parachute only works once.','Lean back button does nothing on keyboard.']):pick(['Let me turn the radio off.','More missions in the north part of the map.','A garage that holds more cars.','Arcade games please!']),t:now-R(0,20)*DAY,done:false,doneT:0});
         add('ideaby',id,{ideaId:id,name,pid,t:now-R(0,20)*DAY}); } }
     save(); return n; };
@@ -197,7 +197,14 @@ function cmSetName(n,claimed){ n=cmTidy(n); const old=cmName(); CM.me={n,k:cmKey
 // signed in: the username and player id live in the account too (prefs 'hsn'), so they follow the player to other computers
 function cmAcctPush(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefSet||!cmUser()||!CM.me||CM.me.clash) return; C.prefSet('hsn',JSON.stringify({n:CM.me.n,p:CM.pid,t:CM.me.t})).catch(()=>{}); }
 async function cmAcctLink(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefGet||!cmUser()) return ''; let a=null; try{ a=JSON.parse((await C.prefGet('hsn'))||'null'); }catch(e){ return ''; }
-  if(!(a&&typeof a.n==='string'&&!cmNameErr(a.n)&&/^[a-z0-9]{8,24}$/.test(a.p||''))){ cmAcctPush(); return ''; }
+  if(!(a&&typeof a.n==='string'&&!cmNameErr(a.n)&&/^[a-z0-9]{8,24}$/.test(a.p||''))){
+    // no username in the account yet. If it was put on the leaderboards from its old saves ('hsb'), take that player id on, so those rows are this player's
+    let b=null; try{ b=JSON.parse((await C.prefGet('hsb'))||'null'); }catch(e){}
+    if(!(b&&/^[a-z0-9]{8,24}$/.test(b.p||''))){ cmAcctPush(); return ''; }
+    if(typeof b.n==='string'&&!cmNameErr(b.n)) CM.sugg=b.n;
+    let old=''; if(b.p!==CM.pid){ old=CM.pid; CM.pid=b.p; try{ localStorage.setItem('heatsix-pid',b.p); }catch(e){} }
+    if(CM.me&&!CM.me.clash){ cmAcctPush(); cmAllScores(true); }
+    return old; }
   let old=''; if(a.p!==CM.pid){ old=CM.pid; CM.pid=a.p; try{ localStorage.setItem('heatsix-pid',a.p); }catch(e){} }
   if(!CM.me||CM.me.n!==a.n||CM.me.clash){ const had=cmName(); CM.me={n:a.n,k:cmKey(a.n),t:+a.t||Date.now(),claimed:true}; cmMeSave(); cmTitleWho(); if(had!==a.n) toast('Playing as '+a.n+' (from your account)','gold'); }
   return old; }
@@ -366,8 +373,9 @@ function cmNameOpen(from,then,gate){ cmOpen('name',from,{after:null,then,gate});
 function cmNameShow(){ const me=CM.me, o=CM.opt, inp=$('cmNmIn'); CM.nmBusy=false;
   $('cmNmT').textContent=me&&!me.clash?'Your username':'Pick a username';
   $('cmNmH').textContent=me&&me.clash?`Someone else already has ${me.n}. Pick another one to keep playing.`:me?`You're ${me.n}. Change it here, or keep it.`
+    :CM.sugg?`You're on the leaderboards as ${CM.sugg} for now. Keep that name, or pick your own. 3 to 16 letters, numbers, spaces or _.`
     :'Pick a name before you play. Other players see it online, on the leaderboards and on the ideas board. 3 to 16 letters, numbers, spaces or _.';
-  inp.value=me&&!me.clash?me.n:''; $('cmNmBack').textContent=o.gate?'Not now':'Back'; cmNameMsg(''); cmNameLay(true); }
+  inp.value=me&&!me.clash?me.n:!me&&CM.sugg?CM.sugg:''; $('cmNmBack').textContent=o.gate?'Not now':'Back'; cmNameMsg(''); cmNameLay(true); }
 function cmNameLay(reset){ const pad=inputMode==='pad', inp=$('cmNmIn'); $('cmNmK').hidden=!pad; $('cmNmB').hidden=pad;
   if(pad){ cmKbd($('cmNmK'),inp,{text:false,reset,ex:[{k:'sur',t:'Surprise me',w:2},{k:'go',t:"Let's go",w:2,go:true}],on:k=>{ if(k==='sur') cmNameSurprise(); else if(k==='go') cmNameGo(); }});
     if(document.activeElement===inp) inp.blur(); $('cmNmKh').innerHTML=cmKbdHint([['RB','','surprise me']],"let's go",CM.opt.gate?'not now':'back'); }
@@ -507,14 +515,16 @@ function cmCompSend(){ const ta=$('cmTa'); if(!ta||!CM.comp) return; const text=
 // Two sections, Online and Story (rank, money, play time, kills, deaths), plus total play time; arcade boards join through window.HSCOM. Everyone with a username is on every board,
 // even before they've played: a first score (0 if that's what it is) goes out as soon as they pick a name.
 // Scores are only ever added, never changed: a player sends a new one when they beat their own best, and the list keeps each player's best.
+// The name shown is the newest one that player sent. Accounts that signed in before the leaderboards came out were put on them once, by hand,
+// from their saves (rank, money, story, player kills; never play time), under a made-up name and a player id kept in the account as 'hsb':
+// signing in takes that id on (cmAcctLink), and the name screen offers the made-up name.
 const CMLB0=[
   {id:'onl-rank',g:'Online',nm:'Rank',sub:'Online players by rank.',col:['Rank','RP']},
   {id:'onl-cash',g:'Online',nm:'Money',sub:'Online players by money: the most each one has had at once.',col:['Money','Rank']},
   {id:'onl-time',g:'Online',nm:'Play time',sub:'Online players by time played. Time away from the keyboard doesn\'t count.',col:['Played','Rank']},
-  {id:'onl-pk',g:'Online',nm:'Player kills',sub:'Online: how many times each player has taken out another player.',col:['Kills','Deaths']},
-  {id:'onl-pd',g:'Online',nm:'Player deaths',sub:'Online: how many times another player has taken each one out.',col:['Deaths','Kills']},
-  {id:'onl-nk',g:'Online',nm:'NPC kills',sub:'Online: people, cops and gang members taken out. Other players don\'t count here.',col:['Kills','Rank']},
-  {id:'onl-nd',g:'Online',nm:'Other deaths',sub:'Online: deaths that weren\'t another player: cops, gangs, crashes, falls, explosions, the lake.',col:['Deaths','Rank']},
+  {id:'onl-kill',g:'Online',nm:'Player kills',sub:'Online: how many times each player has taken out another player.',col:['Kills','Deaths']},
+  {id:'onl-death',g:'Online',nm:'Player deaths',sub:'Online: how many times another player has taken each one out.',col:['Deaths','Kills']},
+  {id:'onl-npc',g:'Online',nm:'NPCs',sub:'Online: people, cops and gang members each player has taken out, and their deaths that weren\'t another player (cops, crashes, falls, explosions, the lake).',col:['Kills','Deaths']},
   {id:'sty-prog',g:'Story',nm:'% done',sub:'Story mode: how much of the story each player has done.',col:['Done','Missions']},
   {id:'sty-cash',g:'Story',nm:'Money',sub:'Story mode: the most money each player has had at once.',col:['Money','Story done']},
   {id:'sty-time',g:'Story',nm:'Play time',sub:'Story mode: time played. Time away from the keyboard doesn\'t count.',col:['Played','Story done']},
@@ -532,11 +542,11 @@ function cmSubmit(board,score,meta){ board=String(board||''); score=Math.round(+
   if(score>best){ o.sent[k]=score; cmQAdd('scores',cmId('s'),{board,name:nm,pid:CM.pid,score,t:Date.now(),meta:m.slice(0,64)}); if(CM.lb[board]) CM.lb[board].t=0; }
   cmLbSave(o); cmFlush(); return Promise.resolve({ok:true,online:CM.net==='ok',best:Math.max(best,score)}); }
 // the best score of each player, highest first (yours is marked). Falls back to this computer's scores when the tables can't be reached
-async function cmTop(board,n){ n=clamp(n|0||10,1,100); const best=new Map(); let after=null;
+async function cmTop(board,n){ n=clamp(n|0||10,1,100); const best=new Map(), nw=new Map(); let after=null;
   for(let pg=0;pg<8&&best.size<n;pg++){ const Q=[CMQ.eq('board',board),CMQ.desc('score'),CMQ.lim(250)]; if(after) Q.push(CMQ.after(after));
     const r=await cmRun(D=>D.listRows({databaseId:CMDB,tableId:'scores',queries:Q})), L=(r&&r.rows)||[];
-    for(const x of L){ const k=x.pid||x.$id; if(!best.has(k)) best.set(k,x); } if(L.length<250) break; after=L[L.length-1].$id; }
-  let out=[...best.values()].map(x=>({name:String(x.name||'Player'),score:+x.score||0,t:+x.t||0,meta:x.meta||'',pid:x.pid||'',id:x.$id,me:x.pid===CM.pid}));
+    for(const x of L){ const k=x.pid||x.$id, w=nw.get(k); if(!best.has(k)) best.set(k,x); if(!w||(+x.t||0)>(+w.t||0)) nw.set(k,x); } if(L.length<250) break; after=L[L.length-1].$id; }
+  let out=[...best.values()].map(x=>({name:String((nw.get(x.pid||x.$id)||x).name||'Player'),score:+x.score||0,t:+x.t||0,meta:x.meta||'',pid:x.pid||'',id:x.$id,me:x.pid===CM.pid}));
   const mine=(cmLbLocal().top[board]||[]).filter(x=>x.pid===CM.pid)[0], had=out.find(x=>x.me); // your own best, even if it hasn't gone out yet
   if(mine&&(!had||mine.score>had.score)){ out=out.filter(x=>!x.me); out.push({name:mine.name,score:mine.score,t:mine.t,meta:mine.meta||'',pid:CM.pid,me:true,wait:true}); }
   return out.sort((a,b)=>b.score-a.score||a.t-b.t).slice(0,n); }
@@ -553,7 +563,7 @@ function cmMine(){ const on=!!(ONL.on&&ONL.op), O=on?ONL.op:opRead(OPKEY), live=
   return {rp,rank:O?rankOf(rp):0,ocash:O?Math.max(0,Math.round(on?+P.cash||0:+O.cash||0)):0,ot,sp,sc:Math.max(0,Math.round(sc)),st:Math.round(st),tot:Math.round(st)+ot,pk:kd.pk,pd:kd.pd,nk:kd.nk,nd:kd.nd,sk:kd.sk,sd:kd.sd}; }
 function cmBoardVals(m){ const rk=m.rank?String(m.rank):'', pc=m.sp.p+'%';
   return {'onl-rank':[m.rp,rk],'onl-cash':[m.ocash,rk],'onl-time':[m.ot,rk],'sty-prog':[m.sp.n,m.sp.n+'/'+m.sp.of],'sty-cash':[m.sc,pc],'sty-time':[m.st,pc],'all-time':[m.tot,rk],
-    'onl-pk':[m.pk,String(m.pd)],'onl-pd':[m.pd,String(m.pk)],'onl-nk':[m.nk,rk],'onl-nd':[m.nd,rk],'sty-kill':[m.sk,String(m.sd)],'sty-death':[m.sd,String(m.sk)]}; }
+    'onl-kill':[m.pk,String(m.pd)],'onl-death':[m.pd,String(m.pk)],'onl-npc':[m.nk,String(m.nd)],'sty-kill':[m.sk,String(m.sd)],'sty-death':[m.sd,String(m.sk)]}; }
 // send whatever beat this player's last score on each board: every 2 minutes at most, and on the way out. Play time only goes out after
 // 15 more minutes of it (or a minute, on the way out), so the boards don't fill up with tiny steps. Nothing goes out before there's a username.
 CM.lbT=0;
@@ -569,8 +579,7 @@ function cmLbFmt(B,x){ const id=B.id, of=4+stMain().length, rk=x.meta?String(x.m
   if(id==='sty-prog'){ const n=clamp(x.score|0,0,of); return [Math.floor(100*n/of)+'%',n+' of '+of]; }
   if(id==='sty-cash') return [money(x.score),x.meta||'0%'];
   if(id==='sty-time') return [cmDur(x.score),x.meta||'0%'];
-  if(id==='onl-pk'||id==='onl-pd'||id==='sty-kill'||id==='sty-death') return [cmN(x.score),x.meta===''||x.meta==null?'–':cmN(+x.meta)];
-  if(id==='onl-nk'||id==='onl-nd') return [cmN(x.score),rk];
+  if(id==='onl-kill'||id==='onl-death'||id==='onl-npc'||id==='sty-kill'||id==='sty-death') return [cmN(x.score),x.meta===''||x.meta==null?'–':cmN(+x.meta)];
   return [cmN(x.score),cmWhen(x.t)]; }
 async function cmLbLoad(force){ const B=cmLbList()[CM.tab]; if(!B) return; const c=CM.lb[B.id]; if(!force&&c&&Date.now()-c.t<60000) return;
   CM.lb[B.id]={t:Date.now(),rows:c?c.rows:null,busy:true,local:false};
