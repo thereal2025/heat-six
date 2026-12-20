@@ -7,8 +7,15 @@
 // Settings → Game → Holiday theme turns it on or off for good. It only lives on the menus: while you play, none of it runs.
 
 // the date of the update being built right now: change it on the day it goes out
-const UPD_NEXT_DATE='2026-12-19';
+const UPD_NEXT_DATE='2026-12-20';
 const UPDATES=[
+  {id:16,d:UPD_NEXT_DATE,t:'Friends and private chat',s:'Add friends, and chat with them one to one or in group chats. Chats are private.',
+    n:['Friends, on the title screen and the pause menu. Find players by their username, send a friend request, and chat once they say yes.',
+      'Group chats: pick friends, name the group and chat all together. Whoever makes a group chooses who is in it.',
+      'Chats are locked so only the people in them can read them. Friends needs you to be signed in, and a number on the Friends button shows new messages and requests.',
+      'Works with a controller too: A to write a message on the on-screen keyboard, Y to send it.'],
+    f:['A username you picked before signing in stays yours after you sign in. Before, signing in could make your own name look taken.',
+      'The leaderboards show each player once, even if they played as a guest on a computer before signing in.']},
   {id:15,d:'2026-12-19',t:'Everyone on the leaderboards',s:'Everyone who has signed in is on the leaderboards now, and NPC kills and deaths share one board.',
     n:['Players who signed in before the leaderboards came out are on them too, with the rank, money, story progress and player kills from their saves. They show up as Player 1, Player 2 and so on until they come back and pick their own name.'],
     b:['NPC kills and other deaths are one leaderboard now, called NPCs.',
@@ -26,7 +33,7 @@ const UPDATES=[
       'See how much of the story you\u2019ve done as a percentage, on the pause screen and on your save slots.'],
     b:['Time away from the keyboard no longer counts as time played, in your saves or on the leaderboards.',
       'The leaderboards are split into Online and Story, with a tab for each board.']},
-  {id:12,d:UPD_NEXT_DATE,t:'The Holiday Update',s:'The biggest update yet: a home internet, a social app, chat and voice chat, arcades, jumping and climbing, a busier Pearson and a bigger city with more to do in it.',
+  {id:12,d:'2026-12-19',t:'The Holiday Update',s:'The biggest update yet: a home internet, a social app, chat and voice chat, arcades, jumping and climbing, a busier Pearson and a bigger city with more to do in it.',
     n:['Firesox, a web browser on the computer at Dev’s place on Ossington Ave: 20 parody websites to buy stocks, cars, planes, helicopters and boats, read your email, the news and blogs, and more.',
       'Rakoon, a social media app on your phone and in Firesox: short videos, friends who like and comment on your posts, and photos you can post from the phone camera.',
       'Four arcades: Pixel Palace on Yonge, Level 6ix on Queen West, Toonie Town at Yonge & Eglinton and Galaxy Games in East York.',

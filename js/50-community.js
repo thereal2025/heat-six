@@ -28,13 +28,19 @@ CM.anOk=CM.host||/[?&]cmlive\b/.test(location.search);
 
 // ---- test-only pretend backend: ?cmmock on localhost. Same calls as Appwrite's TablesDB, the same permissions, kept in localStorage ----
 const CMMOCK=(()=>{ if(!CM.local) return null; let q=null; try{ q=new URLSearchParams(location.search).get('cmmock'); }catch(e){} if(q===null) return null;
-  const K='heatsix-cmmock', T=['names','events','ideas','ideaby','scores','gifts'], OWN={events:{read:1,upd:1,del:1},ideaby:{read:1,upd:1,del:1},ideas:{upd:1,del:1},scores:{upd:1,del:1},names:{upd:1,del:1},gifts:{add:1,upd:1,del:1}};
+  // (people, links, rooms and msgs, for friends and chat, have row security: signed-in players only, and only a row's writer can change it)
+  const K='heatsix-cmmock', T=['names','events','ideas','ideaby','scores','gifts','people','links','rooms','msgs'], RS={people:1,links:1,rooms:1,msgs:1}, OWN={events:{read:1,upd:1,del:1},ideaby:{read:1,upd:1,del:1},ideas:{upd:1,del:1},scores:{upd:1,del:1},names:{upd:1,del:1},gifts:{add:1,upd:1,del:1}};
   let S=null; try{ S=JSON.parse(localStorage.getItem(K)||'null'); }catch(e){} if(!S||!S.t) S={t:{},seq:0}; for(const n of T) S.t[n]=S.t[n]||{};
   const save=()=>{ try{ localStorage.setItem(K,JSON.stringify(S)); }catch(e){} };
-  const M={mode:q||'guest',who:q==='owner'?'owner':null};
+  const M={mode:q||'guest',who:q==='owner'?'owner':/^user:[a-z0-9]{1,20}$/.test(q||'')?q.slice(5):null};
   const err=(code,type,msg)=>{ const e=new Error(msg||type); e.code=code; e.type=type; return e; };
   const gate=(tb,op)=>{ if(M.mode==='down') throw new TypeError('Failed to fetch'); if(M.mode==='nodb') throw err(404,'database_not_found','Database with the requested ID could not be found.');
-    if(!S.t[tb]) throw err(404,'table_not_found'); if(OWN[tb]&&OWN[tb][op]&&M.who!=='owner') throw err(401,'user_unauthorized','The current user is not authorized to perform the requested action.'); };
+    if(!S.t[tb]) throw err(404,'table_not_found'); if(OWN[tb]&&OWN[tb][op]&&M.who!=='owner') throw err(401,'user_unauthorized','The current user is not authorized to perform the requested action.');
+    if(RS[tb]&&!M.who) throw err(401,'user_unauthorized','The current user is not authorized to perform the requested action.'); };
+  // row security: what a row's own permissions allow (the owner's console can do anything)
+  const rowOk=(tb,r,op)=>!RS[tb]||M.who==='owner'||(r.$permissions||[]).includes(op+'("user:'+M.who+'")');
+  const perms=(tb,P)=>{ if(!RS[tb]) return []; if(!Array.isArray(P)) return ['read','update','delete'].map(o=>o+'("user:'+M.who+'")');
+    for(const p of P){ const m=/^\w+\("(.+)"\)$/.exec(p), role=m&&m[1]; if(!(role==='any'||role==='users'||role==='user:'+M.who)) throw err(401,'user_unauthorized','Permissions must be one of: (any, users, user:'+M.who+')'); } return P.slice(); };
   const later=(f)=>new Promise((res,rej)=>setTimeout(()=>{ try{ res(f()); }catch(e){ rej(e); } },60+Math.random()*120));
   const iso=()=>new Date().toISOString();
   function put(tb,id,d){ if(id==='unique()') id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -42,13 +48,14 @@ const CMMOCK=(()=>{ if(!CM.local) return null; let q=null; try{ q=new URLSearchP
     if(S.t[tb][id]) throw err(409,'row_already_exists','Row with the requested ID already exists.'); const at=iso();
     const r=Object.assign({},d,{$id:id,$sequence:++S.seq,$createdAt:at,$updatedAt:at,$tableId:tb,$databaseId:CMDB}); S.t[tb][id]=r; return Object.assign({},r); }
   M.db={
-    createRow:({tableId,rowId,data})=>later(()=>{ gate(tableId,'add'); const r=put(tableId,rowId,data||{}); save(); return r; }),
+    createRow:({tableId,rowId,data,permissions})=>later(()=>{ gate(tableId,'add'); const pm=perms(tableId,permissions), r=put(tableId,rowId,data||{}); S.t[tableId][r.$id].$permissions=pm; r.$permissions=pm.slice(); save(); return r; }),
     getRow:({tableId,rowId})=>later(()=>{ gate(tableId,'read'); const r=S.t[tableId][rowId]; if(!r) throw err(404,'row_not_found','Row with the requested ID could not be found.'); return Object.assign({},r); }),
-    updateRow:({tableId,rowId,data})=>later(()=>{ gate(tableId,'upd'); const r=S.t[tableId][rowId]; if(!r) throw err(404,'row_not_found'); Object.assign(r,data||{},{$updatedAt:iso()}); save(); return Object.assign({},r); }),
-    deleteRow:({tableId,rowId})=>later(()=>{ gate(tableId,'del'); if(!S.t[tableId][rowId]) throw err(404,'row_not_found'); delete S.t[tableId][rowId]; save(); return {}; }),
+    updateRow:({tableId,rowId,data})=>later(()=>{ gate(tableId,'upd'); const r=S.t[tableId][rowId]; if(!r) throw err(404,'row_not_found'); if(!rowOk(tableId,r,'update')) throw err(401,'user_unauthorized'); Object.assign(r,data||{},{$updatedAt:iso()}); save(); return Object.assign({},r); }),
+    deleteRow:({tableId,rowId})=>later(()=>{ gate(tableId,'del'); const r=S.t[tableId][rowId]; if(!r) throw err(404,'row_not_found'); if(!rowOk(tableId,r,'delete')) throw err(401,'user_unauthorized'); delete S.t[tableId][rowId]; save(); return {}; }),
     listRows:({tableId,queries})=>later(()=>{ gate(tableId,'read'); let L=Object.values(S.t[tableId]), lim=25, after=null, ord=null;
       for(const s of queries||[]){ const q=JSON.parse(s), a=q.attribute, V=q.values||[], v=V[0];
         if(q.method==='equal') L=L.filter(r=>V.includes(r[a])); else if(q.method==='notEqual') L=L.filter(r=>!V.includes(r[a]));
+        else if(q.method==='contains') L=L.filter(r=>V.some(x=>Array.isArray(r[a])?r[a].includes(x):String(r[a]==null?'':r[a]).includes(x)));
         else if(q.method==='greaterThan') L=L.filter(r=>r[a]>v); else if(q.method==='greaterThanEqual') L=L.filter(r=>r[a]>=v);
         else if(q.method==='lessThan') L=L.filter(r=>r[a]<v); else if(q.method==='lessThanEqual') L=L.filter(r=>r[a]<=v);
         else if(q.method==='orderDesc') ord=[a,-1]; else if(q.method==='orderAsc') ord=[a,1]; else if(q.method==='limit') lim=v; else if(q.method==='cursorAfter') after=v; }
@@ -57,7 +64,11 @@ const CMMOCK=(()=>{ if(!CM.local) return null; let q=null; try{ q=new URLSearchP
       return {total:L.length,rows:L.slice(0,lim).map(r=>Object.assign({},r))}; })
   };
   M.put=(tb,id,d)=>{ try{ gate(tb,'add'); put(tb,id,d); save(); }catch(e){} };
-  M.dump=()=>S; M.reset=()=>{ S={t:{},seq:0}; for(const n of T) S.t[n]={}; save(); };
+  M.dump=()=>S; M.reset=()=>{ S={t:{},seq:0,p:{}}; for(const n of T) S.t[n]={}; save(); };
+  // signed-in players: switch who's signed in (null: nobody), and each one's account settings
+  M.as=id=>{ M.who=id||null; }; S.p=S.p||{};
+  M.prefGet=k=>Promise.resolve(M.who&&S.p[M.who]?S.p[M.who][k]:undefined);
+  M.prefSet=(k,v)=>{ if(!M.who) return Promise.reject(new Error('signed out')); (S.p[M.who]=S.p[M.who]||{})[k]=v; save(); return Promise.resolve(true); };
   // fill the pretend tables with a month of made-up players, for looking at the dashboard
   M.seed=(n)=>{ n=n||36; const now=Date.now(), DAY=864e5, add=(tb,id,d)=>{ try{ put(tb,id,d); }catch(e){} }, R=(a,b)=>a+Math.random()*(b-a), pick=L=>L[Math.random()*L.length|0];
     const devs=['desktop · Windows · Chrome','desktop · ChromeOS · Chrome','desktop · Mac · Safari','desktop · Windows · Edge','mobile · Android · Chrome','desktop · Windows · Firefox'];
@@ -127,6 +138,12 @@ function cmSurprise(){ for(let i=0;i<40;i++){ const a=CMSA[Math.random()*CMSA.le
 // this player: a random id (no account needed) and their username, kept in this browser
 CM.pid=(()=>{ let p=''; try{ p=localStorage.getItem('heatsix-pid')||''; }catch(e){} if(!/^[a-z0-9]{8,24}$/.test(p)){ p='p'+Date.now().toString(36)+Math.random().toString(36).slice(2,8); try{ localStorage.setItem('heatsix-pid',p); }catch(e){} } return p; })();
 CM.me=(()=>{ try{ const o=JSON.parse(localStorage.getItem('heatsix-name')||'null'); if(o&&typeof o.n==='string'&&!cmNameErr(o.n)) return o; }catch(e){} return null; })();
+// every player id this player had before (the id changes when signing in takes on the account's own), so a name claimed under any of them stays theirs
+const CMPK='heatsix-pids', cmPidOk=p=>/^[a-z0-9]{8,24}$/.test(p||'');
+function cmPids(){ let a=[]; try{ a=JSON.parse(localStorage.getItem(CMPK)||'[]'); }catch(e){} return Array.isArray(a)?a.filter(p=>cmPidOk(p)&&p!==CM.pid):[]; }
+function cmPidAdd(L){ const a=cmPids(); let ch=false; for(const p of L||[]) if(cmPidOk(p)&&p!==CM.pid&&!a.includes(p)){ a.push(p); ch=true; } if(ch) try{ localStorage.setItem(CMPK,JSON.stringify(a.slice(-12))); }catch(e){} return ch; }
+const cmMyPid=p=>!!p&&(p===CM.pid||cmPids().includes(p));
+function cmPidSet(p){ if(!cmPidOk(p)||p===CM.pid) return ''; const old=CM.pid; CM.pid=p; try{ localStorage.setItem('heatsix-pid',p); }catch(e){} cmPidAdd([old]); return old; }
 const cmName=()=>CM.me?CM.me.n:'';
 const cmNeedName=()=>!CM.me||!!CM.me.clash;
 function cmMeSave(){ try{ if(CM.me) localStorage.setItem('heatsix-name',JSON.stringify(CM.me)); else localStorage.removeItem('heatsix-name'); }catch(e){} }
@@ -188,26 +205,27 @@ const cmNetLine=()=>CM.net==='soon'?'The online board opens soon.':CM.net==='off
 // 'ok' (it's yours), 'taken' (someone else's), 'later' (couldn't check: kept on this computer and claimed when the tables answer)
 async function cmClaim(n){ const id=cmKey(n);
   try{ await cmRun(D=>D.createRow({databaseId:CMDB,tableId:'names',rowId:id,data:{name:cmTidy(n),pid:CM.pid,t:Date.now()}})); return 'ok'; }
-  catch(e){ if(e.cm==='dup'){ try{ const r=await cmRun(D=>D.getRow({databaseId:CMDB,tableId:'names',rowId:id})); return r&&r.pid===CM.pid?'ok':'taken'; }catch(e2){ return 'later'; } } return 'later'; } }
-async function cmClaimLater(){ const me=CM.me; if(!me||me.claimed||me.clash||CM.claiming) return; CM.claiming=true;
-  try{ const r=await cmClaim(me.n); if(CM.me!==me) return; if(r==='ok'){ me.claimed=true; cmMeSave(); } else if(r==='taken'){ me.clash=true; cmMeSave(); cmTitleWho(); } }
+  catch(e){ if(e.cm==='dup'){ try{ const r=await cmRun(D=>D.getRow({databaseId:CMDB,tableId:'names',rowId:id})); return r&&cmMyPid(r.pid)?'ok':'taken'; }catch(e2){ return 'later'; } } return 'later'; } }
+async function cmClaimLater(){ const me=CM.me; if(!me||CM.claiming||me.claimed&&!me.clash||me.clash&&CM.clashChk===me.n+CM.pid) return; CM.claiming=true; if(me.clash) CM.clashChk=me.n+CM.pid;
+  try{ const r=await cmClaim(me.n); if(CM.me!==me) return; if(r==='ok'){ const was=me.clash; me.claimed=true; me.clash=false; cmMeSave(); if(was){ cmTitleWho(); cmAcctPush(); cmAllScores(true); } } else if(r==='taken'&&!me.clash){ me.clash=true; cmMeSave(); cmTitleWho(); } }
   finally{ CM.claiming=false; } }
 function cmSetName(n,claimed){ n=cmTidy(n); const old=cmName(); CM.me={n,k:cmKey(n),t:Date.now(),claimed:!!claimed}; cmMeSave(); cmTitleWho();
   if(old!==n) cmEv('name',{note:old.slice(0,64)}); cmAcctPush(); cmAllScores(true); }
 // signed in: the username and player id live in the account too (prefs 'hsn'), so they follow the player to other computers
-function cmAcctPush(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefSet||!cmUser()||!CM.me||CM.me.clash) return; C.prefSet('hsn',JSON.stringify({n:CM.me.n,p:CM.pid,t:CM.me.t})).catch(()=>{}); }
+function cmAcctPush(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefSet||!cmUser()||!CM.me||CM.me.clash) return; C.prefSet('hsn',JSON.stringify({n:CM.me.n,p:CM.pid,t:CM.me.t,o:cmPids().slice(-8)})).catch(()=>{}); }
 async function cmAcctLink(){ const C=window.HSCloud; if(CMMOCK||!C||!C.prefGet||!cmUser()) return ''; let a=null; try{ a=JSON.parse((await C.prefGet('hsn'))||'null'); }catch(e){ return ''; }
   if(!(a&&typeof a.n==='string'&&!cmNameErr(a.n)&&/^[a-z0-9]{8,24}$/.test(a.p||''))){
     // no username in the account yet. If it was put on the leaderboards from its old saves ('hsb'), take that player id on, so those rows are this player's
     let b=null; try{ b=JSON.parse((await C.prefGet('hsb'))||'null'); }catch(e){}
     if(!(b&&/^[a-z0-9]{8,24}$/.test(b.p||''))){ cmAcctPush(); return ''; }
     if(typeof b.n==='string'&&!cmNameErr(b.n)) CM.sugg=b.n;
-    let old=''; if(b.p!==CM.pid){ old=CM.pid; CM.pid=b.p; try{ localStorage.setItem('heatsix-pid',b.p); }catch(e){} }
-    if(CM.me&&!CM.me.clash){ cmAcctPush(); cmAllScores(true); }
+    // (a name this computer already has stays: it was claimed under the id this computer had, which is remembered as this player's too)
+    const old=cmPidSet(b.p);
+    if(CM.me&&CM.me.clash){ CM.clashChk=''; cmClaimLater(); } else if(CM.me){ cmAcctPush(); cmAllScores(true); }
     return old; }
-  let old=''; if(a.p!==CM.pid){ old=CM.pid; CM.pid=a.p; try{ localStorage.setItem('heatsix-pid',a.p); }catch(e){} }
+  const more=cmPidAdd(Array.isArray(a.o)?a.o:[]), old=cmPidSet(a.p);
   if(!CM.me||CM.me.n!==a.n||CM.me.clash){ const had=cmName(); CM.me={n:a.n,k:cmKey(a.n),t:+a.t||Date.now(),claimed:true}; cmMeSave(); cmTitleWho(); if(had!==a.n) toast('Playing as '+a.n+' (from your account)','gold'); }
-  return old; }
+  if(old||more) cmAcctPush(); return old; }
 
 // ================= play time, with an AFK check =================
 // Time counts as active while the page is on screen and the player has touched a key, the mouse, a controller or the screen in the last
@@ -546,10 +564,13 @@ async function cmTop(board,n){ n=clamp(n|0||10,1,100); const best=new Map(), nw=
   for(let pg=0;pg<8&&best.size<n;pg++){ const Q=[CMQ.eq('board',board),CMQ.desc('score'),CMQ.lim(250)]; if(after) Q.push(CMQ.after(after));
     const r=await cmRun(D=>D.listRows({databaseId:CMDB,tableId:'scores',queries:Q})), L=(r&&r.rows)||[];
     for(const x of L){ const k=x.pid||x.$id, w=nw.get(k); if(!best.has(k)) best.set(k,x); if(!w||(+x.t||0)>(+w.t||0)) nw.set(k,x); } if(L.length<250) break; after=L[L.length-1].$id; }
-  let out=[...best.values()].map(x=>({name:String((nw.get(x.pid||x.$id)||x).name||'Player'),score:+x.score||0,t:+x.t||0,meta:x.meta||'',pid:x.pid||'',id:x.$id,me:x.pid===CM.pid}));
+  const mp=new Set([CM.pid,...cmPids()]);
+  let out=[...best.values()].map(x=>({name:String((nw.get(x.pid||x.$id)||x).name||'Player'),score:+x.score||0,t:+x.t||0,meta:x.meta||'',pid:x.pid||'',id:x.$id,me:mp.has(x.pid)}));
   const mine=(cmLbLocal().top[board]||[]).filter(x=>x.pid===CM.pid)[0], had=out.find(x=>x.me); // your own best, even if it hasn't gone out yet
   if(mine&&(!had||mine.score>had.score)){ out=out.filter(x=>!x.me); out.push({name:mine.name,score:mine.score,t:mine.t,meta:mine.meta||'',pid:CM.pid,me:true,wait:true}); }
-  return out.sort((a,b)=>b.score-a.score||a.t-b.t).slice(0,n); }
+  // a name belongs to one player, so two player ids under the same name are one player (after a sign-in changed their id): keep their best
+  const seen=new Set(); out=out.sort((a,b)=>b.score-a.score||a.t-b.t).filter(x=>{ const k=cmKey(x.name); if(k==='player') return true; if(seen.has(k)) return false; seen.add(k); return true; });
+  return out.slice(0,n); }
 function cmTopLocal(board,n){ return (cmLbLocal().top[board]||[]).slice(0,n).map(x=>({name:x.name,score:x.score,t:x.t,meta:x.meta||'',pid:x.pid,me:x.pid===CM.pid,local:true})); }
 async function cmTopSafe(board,n){ try{ return await cmTop(board,n); }catch(e){ return cmTopLocal(board,n|0||10); } }
 // this player's numbers: the game being played, or else the saves and the online character on this computer

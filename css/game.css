@@ -886,3 +886,24 @@ body.padmode .mn .play.cmlink.sel::after{min-width:18px;margin-left:7px;font-siz
 @media (prefers-reduced-motion:reduce){#arcv,#arcv .abox{transition:none}}
 body:not(.hsown) .ownk{display:none}
 .cmhb{display:inline-block;height:10px;border-radius:3px;background:#ffc23d;vertical-align:middle}
+/* friends and private chat (js/60-friends.js) */
+.budn{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:10px;background:var(--red);color:#fff;font:800 12px/1 Archivo,sans-serif;vertical-align:middle}
+.budr>.budn{flex:none;margin:2px 0 0}
+.budr.budun .cmtx>span{color:var(--gold)}
+.cmr.sel .cmacts button.ai{background:var(--gold);color:#17181d}.cmr.sel .cmacts button.ai.arm,.cmacts button.arm{background:var(--red);color:#fff}
+.buddot{flex:none;width:9px;height:9px;margin-top:6px;border-radius:50%;background:#3ddc84;box-shadow:0 0 6px rgba(61,220,132,.7)}
+.cmtag.budg{margin-left:6px;background:#7c4dff;color:#fff;vertical-align:middle}.cmtag.budx{margin-left:6px;background:rgba(255,255,255,.2);color:var(--paper);vertical-align:middle}
+.budblk .cmtx>span{opacity:.75}
+.budbox{flex:none;display:grid;place-items:center;width:22px;height:22px;border:2px solid rgba(246,239,226,.5);border-radius:5px}.budbox.on{background:var(--cash);border-color:var(--cash)}.budbox svg{width:16px;height:16px}
+.budq{margin:2px 0 6px;max-width:560px}.budq .acin{width:100%;margin:0;font-size:17px;padding:9px 12px}
+#cmL.budconv{display:flex;flex-direction:column;overflow:hidden;padding-right:0}
+.budm{flex:1 1 auto;min-height:110px;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:6px 8px 10px 2px;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+.budb{align-self:flex-start;max-width:min(80%,520px);padding:7px 11px 5px;border-radius:13px 13px 13px 4px;background:rgba(255,255,255,.11);font-weight:650;font-size:15.5px;line-height:1.38;overflow-wrap:anywhere}
+.budb.me{align-self:flex-end;border-radius:13px 13px 4px 13px;background:rgba(255,194,61,.24)}
+.budb small{display:block;margin-bottom:2px;font:800 11.5px/1.3 Archivo,sans-serif;color:var(--gold)}
+.budb time{display:block;margin-top:2px;font:600 11px/1.2 Archivo,sans-serif;opacity:.55;text-align:right}
+.budb em{opacity:.65}
+.budday{align-self:center;margin:8px 0 2px;font:800 11px/1.2 Archivo,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.5}
+.budc{flex:none;padding:6px 0 2px}.budc[hidden],.budrow .play[hidden],#budK[hidden]{display:none}
+.budrow{display:flex;gap:8px;align-items:center;max-width:640px}.budin{flex:1;min-width:0;width:auto;margin:0;font-size:17px;padding:10px 12px}
+.budrow .play{margin:0;flex:none}

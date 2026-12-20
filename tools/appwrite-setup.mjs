@@ -18,7 +18,9 @@ if(!KEY||!OWNERS.length){ console.log('Missing settings. Set APPWRITE_KEY (an AP
 for(const id of OWNERS) if(!/^[A-Za-z0-9._-]{1,36}$/.test(id)){ console.log('HS_OWNER_ID: "'+id+'" does not look like an Appwrite user id.'); process.exit(1); }
 
 const ANY_ADD='create("any")', ANY_READ='read("any")', O=a=>OWNERS.map(id=>`${a}("user:${id}")`);
-// who can do what with each table (rows don't get their own permissions: rowSecurity is off, so these are the only rules)
+const USERS_ADD='create("users")', USERS_READ='read("users")';
+// who can do what with each table. The first six have rowSecurity off, so these are the only rules. The four for friends and chat
+// (js/60-friends.js) have rowSecurity on (rs): signed-in players can read and add rows, and each row lets only its writer change or delete it.
 const TABLES=[
   {id:'names',name:'Usernames',perm:[ANY_ADD,ANY_READ,...O('update'),...O('delete')],
     cols:[['name','str',32,true],['pid','str',36,true],['t','int',true]],
@@ -38,7 +40,19 @@ const TABLES=[
     idx:[['by_board_score','key',['board','score'],['ASC','DESC']],['by_board_pid','key',['board','pid']]]},
   {id:'gifts',name:'Gifts from the owner',perm:[ANY_READ,...O('create'),...O('delete')],
     cols:[['pid','str',36,true],['kind','str',12,true],['n','int'],['t','int',true],['name','str',32]],
-    idx:[['by_pid','key',['pid']],['by_t','key',['t'],['DESC']]]}
+    idx:[['by_pid','key',['pid']],['by_t','key',['t'],['DESC']]]},
+  {id:'people',name:'Friends: players',rs:true,perm:[USERS_ADD,USERS_READ,...O('delete')],
+    cols:[['name','str',32,true],['k','str',32,true],['pid','str',36],['pub','str',200,true],['seen','int'],['t','int',true]],
+    idx:[['by_k','key',['k']]]},
+  {id:'links',name:'Friends: requests and friendships',rs:true,perm:[USERS_ADD,USERS_READ,...O('delete')],
+    cols:[['a','str',36,true],['b','str',48,true],['kind','str',8,true],['t','int',true]],
+    idx:[['by_a','key',['a']],['by_b','key',['b']]]},
+  {id:'rooms',name:'Friends: group chats',rs:true,perm:[USERS_ADD,USERS_READ,...O('delete')],
+    cols:[['by','str',36,true],['mem','str',1000,true],['keys','text',65000,true],['nm','str',400],['t','int',true]],
+    idx:[]},
+  {id:'msgs',name:'Friends: messages (locked)',rs:true,perm:[USERS_ADD,USERS_READ,...O('delete')],
+    cols:[['room','str',48,true],['by','str',36,true],['v','int'],['c','str',2000,true],['t','int',true]],
+    idx:[['by_room','key',['room']]]}
 ];
 
 async function call(method,path,body){
@@ -52,6 +66,7 @@ async function column(T,c){ const [key,type,a,b]=c, base=`/tablesdb/${DB}/tables
   if(await has(`${base}/${key}`)) return false;
   if(type==='int') await call('POST',`${base}/integer`,{key,required:!!a});
   else if(type==='bool') await call('POST',`${base}/boolean`,{key,required:!!a});
+  else if(type==='text'){ try{ await call('POST',`${base}/mediumtext`,{key,required:!!b}); }catch(e){ if(e.code!==404) throw e; await call('POST',`${base}/string`,{key,size:a,required:!!b}); } }
   else { const body={key,size:a,required:!!b}; try{ await call('POST',`${base}/varchar`,body); }catch(e){ if(e.code!==404) throw e; await call('POST',`${base}/string`,body); } } // (older servers call it "string")
   return true; }
 // new columns take a moment to be ready; indexes need them ready
@@ -65,8 +80,8 @@ async function main(){
   if(!await has(`/tablesdb/${DB}`)){ await call('POST','/tablesdb',{databaseId:DB,name:'Heat Six',enabled:true}); console.log('+ database hs'); } else console.log('= database hs');
   for(const T of TABLES){
     const ex=await has(`/tablesdb/${DB}/tables/${T.id}`);
-    if(!ex){ await call('POST',`/tablesdb/${DB}/tables`,{tableId:T.id,name:T.name,permissions:T.perm,rowSecurity:false,enabled:true}); console.log('+ table',T.id); }
-    else { await call('PUT',`/tablesdb/${DB}/tables/${T.id}`,{name:T.name,permissions:T.perm,rowSecurity:false,enabled:true}); console.log('= table',T.id,'(permissions updated)'); }
+    if(!ex){ await call('POST',`/tablesdb/${DB}/tables`,{tableId:T.id,name:T.name,permissions:T.perm,rowSecurity:!!T.rs,enabled:true}); console.log('+ table',T.id); }
+    else { await call('PUT',`/tablesdb/${DB}/tables/${T.id}`,{name:T.name,permissions:T.perm,rowSecurity:!!T.rs,enabled:true}); console.log('= table',T.id,'(permissions updated)'); }
     let added=0; for(const c of T.cols) if(await column(T.id,c)) added++;
     if(added) console.log(`  + ${added} column${added>1?'s':''}`);
     await settle(T.id);
