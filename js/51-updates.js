@@ -10,7 +10,7 @@
 const UPD_NEXT_DATE='2026-12-19';
 const UPDATES=[
   {id:15,d:'2026-12-19',t:'Everyone on the leaderboards',s:'Everyone who has signed in is on the leaderboards now, and NPC kills and deaths share one board.',
-    n:['Players who signed in before the leaderboards came out are on them too, with the rank, money, story progress and player kills from their saves. They show up under a made-up name until they come back and pick their own.'],
+    n:['Players who signed in before the leaderboards came out are on them too, with the rank, money, story progress and player kills from their saves. They show up as Player 1, Player 2 and so on until they come back and pick their own name.'],
     b:['NPC kills and other deaths are one leaderboard now, called NPCs.',
       'Player deaths only count the times another player took you out. Before, every death during a multiplayer game counted, so player deaths start again from zero.']},
   {id:14,d:'2026-12-19',t:'Kills and deaths',s:'Kills and deaths on the leaderboards, online and in story mode. Passive mode is gone.',

@@ -516,8 +516,8 @@ function cmCompSend(){ const ta=$('cmTa'); if(!ta||!CM.comp) return; const text=
 // even before they've played: a first score (0 if that's what it is) goes out as soon as they pick a name.
 // Scores are only ever added, never changed: a player sends a new one when they beat their own best, and the list keeps each player's best.
 // The name shown is the newest one that player sent. Accounts that signed in before the leaderboards came out were put on them once, by hand,
-// from their saves (rank, money, story, player kills; never play time), under a made-up name and a player id kept in the account as 'hsb':
-// signing in takes that id on (cmAcctLink), and the name screen offers the made-up name.
+// from their saves (rank, money, story, player kills; never play time), as Player 1 to Player 13, with a player id kept in the account as
+// 'hsb': signing in takes that id on (cmAcctLink), and the name screen offers that name.
 const CMLB0=[
   {id:'onl-rank',g:'Online',nm:'Rank',sub:'Online players by rank.',col:['Rank','RP']},
   {id:'onl-cash',g:'Online',nm:'Money',sub:'Online players by money: the most each one has had at once.',col:['Money','Rank']},
