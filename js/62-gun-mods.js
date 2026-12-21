@@ -58,14 +58,14 @@ function gmdDesc(k,m){ const B=GMD.base[k];
 // Spots in the gun's own space (the barrel runs down -y, the top is +z). c: the Classic blocks, h: the detailed models.
 // m: [muzzle y, barrel z, suppressor radius] · s: [scope y, scope z] · g: [grip y, grip z]
 const GMDP={
-  pistol:{c:{m:[-.29,.02,.042]},h:{m:[-.232,.040,.016]}},
-  revolver:{c:{m:[-.39,.03,.035]},h:{m:[-.30,.044,.017]}},
-  smg:{c:{m:[-.46,.02,.045],s:[-.19,.135],g:[-.38,-.09]},h:{m:[-.42,.020,.019],s:[-.10,.094],g:[-.215,-.06]}},
-  shotgun:{c:{m:[-.83,.03,.045],g:[-.6,-.06]},h:{m:[-.82,.034,.019],g:[-.56,-.038]}},
-  rifle:{c:{m:[-.9,.03,.045],s:[-.25,.13],g:[-.5,-.06]},h:{m:[-.80,.022,.019],s:[-.22,.092],g:[-.42,-.04]}},
-  lmg:{c:{m:[-1.05,.05,.035],s:[-.02,.16],g:[-.5,-.09]},h:{m:[-.92,.022,.02],s:[-.22,.094],g:[-.42,-.045]}},
-  dmr:{c:{m:[-1.075,.03,.038],g:[-.55,-.04]},h:{m:[-1.02,.022,.019],g:[-.46,-.04]}},
-  sniper:{c:{m:[-1.21,.03,.038]},h:{m:[-1.14,.028,.02]}},
+  pistol:{c:{m:[-.29,.02,.042]},h:{m:[-.232,.036,.0155]}},
+  revolver:{c:{m:[-.39,.03,.035]},h:{m:[-.300,.040,.017]}},
+  smg:{c:{m:[-.46,.02,.045],s:[-.19,.135],g:[-.38,-.09]},h:{m:[-.410,.016,.017],s:[-.09,.077],g:[-.285,-.040]}},
+  shotgun:{c:{m:[-.83,.03,.045],g:[-.6,-.06]},h:{m:[-.820,.032,.019],g:[-.56,-.033]}},
+  rifle:{c:{m:[-.9,.03,.045],s:[-.25,.13],g:[-.5,-.06]},h:{m:[-.800,.026,.019],s:[-.07,.091],g:[-.43,-.021]}},
+  lmg:{c:{m:[-1.05,.05,.035],s:[-.02,.16],g:[-.5,-.09]},h:{m:[-.920,.028,.021],s:[-.06,.111],g:[-.39,-.054]}},
+  dmr:{c:{m:[-1.075,.03,.038],g:[-.55,-.04]},h:{m:[-1.020,.026,.019],g:[-.47,-.021]}},
+  sniper:{c:{m:[-1.21,.03,.038]},h:{m:[-1.140,.034,.021]}},
   launcher:{c:{},h:{}},rpg:{c:{},h:{}}};
 const GMSZ={c:{sl:.24,sr:.035,sc:.24,mt:.03,gr:[.045,.05,.09]},h:{sl:.15,sr:.017,sc:.17,mt:.016,gr:[.022,.028,.055]}}; // suppressor length, scope radius and length, mount, grip size
 const GMDG={cyl:new THREE.CylinderGeometry(1,1,1,10),box:new THREE.BoxGeometry(1,1,1),mat:lam('#121316')};
@@ -75,7 +75,7 @@ function gmdParts(g,k){ let A=g.userData.gmd; if(A) return A; const a=new THREE.
 function gmdHDGeo(k,t){ const key=k+'|'+t; if(GMD.geo[key]) return GMD.geo[key]; // the detailed model with its metal painted
   GUNB=GUNB||{}; const src=GUNB[k]||(GUNB[k]=gunBuild(k)), g=new THREE.BufferGeometry(); for(const n in src.attributes) g.setAttribute(n,src.attributes[n]); g.setIndex(src.index);
   const C=src.attributes.color.array, K=src.attributes.hK.array, out=new Uint8Array(C.length), T=new THREE.Color(GTINT[t][1]), paint={[MK.black]:1,[MK.metal]:1,[MK.chrome]:1,[MK.gloss]:1};
-  for(let v=0;v<K.length;v++){ const i=v*3; if(!paint[K[v]]){ out[i]=C[i]; out[i+1]=C[i+1]; out[i+2]=C[i+2]; continue; }
+  for(let v=0;v<K.length;v++){ const i=v*3; if(!paint[K[v]]||C[i]+C[i+1]+C[i+2]<45){ out[i]=C[i]; out[i+1]=C[i+1]; out[i+2]=C[i+2]; continue; }
     const l=(.3*C[i]+.59*C[i+1]+.11*C[i+2])/255, f=clamp(.55+l*1.8,.5,1.3); out[i]=Math.min(255,T.r*f*255); out[i+1]=Math.min(255,T.g*f*255); out[i+2]=Math.min(255,T.b*f*255); }
   g.setAttribute('color',new THREE.BufferAttribute(out,3,true)); return GMD.geo[key]=g; }
 function gmdGun(g,k){ if(!g) return; const q=P.owned[k]&&P.gmods[k]||{}, t=q.tint||null; let A=g.userData.gmd;
