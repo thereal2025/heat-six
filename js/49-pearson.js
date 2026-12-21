@@ -47,7 +47,7 @@ const pxIn=(x,z)=>(x>PXT.x0&&x<PXT.x1&&z>PXT.z0&&z<PXT.z1)||(x>PXQ.x0&&x<PXQ.x1&
   for(const H of PXHG){ W(H.x0,H.x0+.6,H.z0,H.z1,24); W(H.x0,H.x1,H.z0,H.z0+.6,16); W(H.x0,H.x1,H.z1-.6,H.z1,16); W(H.x1-.6,H.x1,H.z0,H.z0+31,16); }
   W(PXCG.x0,PXCG.x1,PXCG.z0,PXCG.z1,12); W(PXFIRE.x0,PXFIRE.x1,PXFIRE.z0,PXFIRE.z1,9); for(const [x,z] of PXFUEL) W(x-9.5,x+9.5,z-9.5,z+9.5,12);
   W(PXGAR.x0,PXGAR.x1,PXGAR.z0,PXGAR.z1,14.2); { const M=PXMH; W(M.x1-.6,M.x1,M.z0,M.z1,16); W(M.x0,M.x1,M.z0,M.z0+.6,16); W(M.x0,M.x1,M.z1-.6,M.z1,16); W(M.x0,M.x0+.6,M.z0,M.z0+50,16); }
-  for(const [x0,z0,x1,z1] of PXFN) W(x0-(x0===x1?.1:0),x1+(x0===x1?.1:0),z0-(z0===z1?.1:0),z1+(z0===z1?.1:0),2.5,true); }
+  PX.fnc=PXFN.map(([x0,z0,x1,z1])=>W(x0-(x0===x1?.1:0),x1+(x0===x1?.1:0),z0-(z0===z1?.1:0),z1+(z0===z1?.1:0),2.5,true)); } // the fence's walls, kept: a blast can knock a piece out (62-pearson-fence.js)
 
 // ================= on the map (the shapes go into the map's own drawing; labels, icons and places) =================
 for(const R of PXR) BMROADS.push({pts:[[R.x0,R.z],[R.x1,R.z]],w:46,col:'#454b56'});
@@ -352,8 +352,9 @@ const PXSTG=[
     { const M=PXMH, cx=(M.x0+M.x1)/2, cz=(M.z0+M.z1)/2; bq(e,M.x1-.3,8,cz,.6,16,M.z1-M.z0,'#7d8578',pkM); for(const z of [M.z0+.3,M.z1-.3]) bq(e,cx,8,z,M.x1-M.x0,16,.6,'#7d8578',pkM);
       bq(e,cx,16.2,cz,M.x1-M.x0+1,.5,M.z1-M.z0+1,'#5d6559',pkM); bq(e,M.x0+.4,8,M.z0+25,.5,16,50,'#6f7869',pkM); bq(e,cx,.025,cz,M.x1-M.x0-1,.05,M.z1-M.z0-1,'#7d7b76',pkB); pxSign('af',M.x0-.2,13,M.z0+25,20,3.75,-Math.PI/2);
       for(let i=0;i<3;i++) bq(e,cx,15.6,lerp(M.z0+10,M.z1-10,i/2),M.x1-M.x0-6,.1,1,'#fff6e2',pkI); }
-    // the fence: chain link panels, posts every 3 m, a rail on top
-    for(const [x0,z0,x1,z1] of PXFN){ const L=Math.hypot(x1-x0,z1-z0), n=Math.ceil(L/48), ax=Math.abs(x1-x0)>.5;
+    // the fence: chain link panels, posts every 3 m, a rail on top (62-pearson-fence.js builds it a bay at a time, so explosions can knock bays down)
+    if(typeof pxfBuild==='function') pxfBuild();
+    else for(const [x0,z0,x1,z1] of PXFN){ const L=Math.hypot(x1-x0,z1-z0), n=Math.ceil(L/48), ax=Math.abs(x1-x0)>.5;
       for(let i=0;i<n;i++){ const a=i/n, b2=(i+1)/n, A=[lerp(x0,x1,a),0,lerp(z0,z1,a)], B=[lerp(x0,x1,b2),0,lerp(z0,z1,b2)]; pxQ('fn',A,B,[B[0],2.4,B[2]],[A[0],2.4,A[2]],[[a*L/2,0],[b2*L/2,0],[b2*L/2,1],[a*L/2,1]],null,ax?[0,0,1]:[1,0,0]); }
       const np=Math.ceil(L/3); for(let i=0;i<=np;i++) bq(e,lerp(x0,x1,i/np),1.25,lerp(z0,z1,i/np),.07,2.5,.07,'#9aa0a6',pkM); bq(e,(x0+x1)/2,2.45,(z0+z1)/2,ax?L:.06,.06,ax?.06:L,'#9aa0a6',pkM); }
     // the windsocks, the localizer, the masts that light the apron
