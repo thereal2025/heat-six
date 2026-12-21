@@ -5,13 +5,17 @@
 //  · the same but deep, or with room on top (a stoop, a ledge, a car): he hops or pulls himself up onto it;
 //  · a wall, a shipping container, a low roof (up to about 2.6 m): he grabs the edge and climbs up, or over if it's thin;
 //  · anything taller: just a jump. A jump at a ledge grabs it in the air.
+// Also: chain-link fences (over), the roofs of the stop shelters (up), the street furniture of the newer looks (benches, planters, bins,
+// newspaper boxes, mailboxes, cabinets, hedges), buses (up onto the roof, and they carry you; a streetcar only from somewhere higher),
+// the highway's concrete barriers and the airport garage's low walls. Never: the airport fence, a fence taller than 2.75 m (not even
+// from a roof beside it), the subway kiosks, anything indoors.
 // On top it's a floor until you step off the edge (a car carries you along). Indoors (shops, homes, the terminal) he only jumps. It's all laid over the game's own
 // pieces: P.yo (Dev's height off the ground) carries him, the hooks take the controls only while a move runs, smooth bodies get their pose
 // after their own animation (36-gfx-anim.js) and Classic ones in the pose hook, and other players see it through a small 'jc' field.
 
 const JCG=20, JCV=5.5, JCR=.42, JCD0=.05, JCN0=84; // gravity, take-off speed (about .75 m up), body radius in the air, probe step, probe samples (4.2 m)
 const JC={st:'',t:0,T:1,own:false,yo:null,y:0,vx:0,vy:0,vz:0,peak:0,at:0,run:0,seq:0,hopH:-99,dt:.016,udt:.016,lt:-9,
-  mv:{k:0,x0:0,z0:0,y0:0,h:0,h0:0,fx:0,fz:1,mat:'',snd:0,air:0},
+  mv:{k:0,x0:0,z0:0,y0:0,h:0,h0:0,fx:0,fz:1,mat:'',snd:0,air:0,car:null,cx:0,cz:0},
   car:null,clx:0,clz:0,ch:0,ox:0,oz:0,mvx:0,mvz:0,freeT:-9,buf:-9,nat:0,fb:false,fc:null,
   hT:0,hint:'',cy:null,cv:0,camT:-9,lx:0,lz:0,gf:0,tip:false,hs:null,kb:null,seen:new Set(),
   pl:{k:0,H:0,d0:0,dep:0,lf:0,h:0,nh:0,car:null,mat:'',hop:0},pl2:{},A:null};
@@ -108,9 +112,9 @@ function jcPose(A,J){ const k=A.k, P_=JCPS;
 
 // ---- the root's path through a scripted move: how far along (a) and how high (y), from where it started ----
 function jcBuild(A,loc){ const K=A.K, r=A.rel, d=A.d0, dp=A.dep, lf=A.lfr; let n=0; const key=(u,a,y)=>{ K[n*3]=u; K[n*3+1]=a; K[n*3+2]=y; n++; };
-  if(A.k===4){ const ap=Math.max(.12,d-.5), deep=lf<r-1.6;
+  if(A.k===4){ const ap=Math.max(.12,d-.5), deep=lf<r-1.6, e=d+dp+Math.max(.25,(A.free>0?A.free:9)-.35); // (e: as far as the landing goes, short of whatever stands behind)
     key(0,0,0); key(.18,ap*.55,.08); key(.32,ap,Math.max(.1,r-.55)); key(.5,d+dp*.5,r-.42);
-    if(deep) key(.66,d+dp+.3,r-.62); else { key(.66,d+dp+.32,Math.max(lf+.1,r-.62)); key(.82,d+dp+.55,lf); key(1,d+dp+.8+A.run*.35,lf); } }
+    if(deep) key(.66,d+dp+.3,r-.62); else { key(.66,Math.min(e,d+dp+.32),Math.max(lf+.1,r-.62)); key(.82,Math.min(e,d+dp+.55),lf); key(1,Math.min(e,d+dp+.8+A.run*.35),lf); } }
   else if(A.k===7){ key(0,0,0); key(.2,Math.max(0,d-.45)*.7,.06); key(.38,Math.max(0,d-.3),Math.max(.08,r-.85)); key(.6,d-.02,r-.35); key(.8,d+.3,r-.05); key(1,d+Math.min(.6,Math.max(.3,dp*.5)),r); }
   else { const aw=Math.max(0,d-.32), yh=Math.max(0,r-2.05);
     key(0,0,0); key(.12,aw*.4,0); key(.28,aw,yh+.12); key(.36,aw,yh); key(.5,aw+.02,yh+(r-1.05-yh)*.45); key(.62,aw+.06,r-1.0);
@@ -166,17 +170,60 @@ function jcClassic(p,J,A){ const w=A.w; if(w<=.002) return;
 const jcHDOn=p=>!!(GFX.anim&&MODELS.on&&p.hdOn);
 
 // ================= the world: what's underfoot, what's in front =================
-const jcSee=b=>b.see&&!(b.h<=3&&b.maxx-b.minx>=.45&&b.maxz-b.minz>=.45); // see-through stuff (trees, posts, glass panels) is skipped; low solid see-through things (benches) count
+// a fence: see-through, thin and long (chain link, a shelter's glass). He goes over it but can't stand on it; posts, trees and lamps stay out of it
+const jcFence=b=>b.see&&b.h<=3.3&&(b.maxx-b.minx<.45||b.maxz-b.minz<.45)&&Math.max(b.maxx-b.minx,b.maxz-b.minz)>=1.2;
+const jcSee=b=>b.see&&!(b.h<=3&&b.maxx-b.minx>=.45&&b.maxz-b.minz>=.45)&&!jcFence(b); // see-through stuff (trees, posts) is skipped; low solid see-through things (benches) and fences count
 function jcSkip(b){ if(b.h<=.3) return true; if(!JC.hs){ JC.hs=new Set(); try{ for(const s of TTC.stations) if(s.ent&&s.ent.hole) JC.hs.add(s.ent.hole); }catch(e){} } return JC.hs.has(b)||jcSee(b); } // (and the subway stairwells: walking in is the way down)
-function jcCarTop(v,x,z,e){ const s=v.s; if(!s.parts||s.custom||s.bike||v.removed||!v.mesh.visible) return -99; const rx=x-v.pos.x, rz=z-v.pos.z; if(rx>6||rx<-6||rz>6||rz<-6) return -99;
+// what's never climbed, even from up on something: the airport fence (and anything standing in its line: js/49-pearson.js), a fence taller than
+// 2.75 m (the Vaultline depot's, its cash cage), a stop shelter's glass (its roof is the way up), and any collider another file marks nojc
+function jcLock(b){ if(b.nojc) return true; if(b._jcl) return b._jcl===1; jcShel(); let k=b.see&&b.h>2.75||!!(JC.shp&&JC.shp.has(b))?1:2;
+  if(k===2&&typeof PXFN!=='undefined'){ const cx=(b.minx+b.maxx)/2, cz=(b.minz+b.maxz)/2; for(const F of PXFN) if(cx>Math.min(F[0],F[2])-.6&&cx<Math.max(F[0],F[2])+.6&&cz>Math.min(F[1],F[3])-.6&&cz<Math.max(F[1],F[3])+.6){ k=1; break; } }
+  b._jcl=k; return k===1; }
+// ---- buses and streetcars (js/11-transit.js): stand-ins shaped like the game's cars, so the same code climbs onto them and rides along ----
+const JCTT=[]; let JCTTt=-1;
+function jcTT1(o){ const t=o.ttc, sp=t.turn>=0?2.9:t.dw>0?0:t.v||0; o.pos.x=t.x; o.pos.z=t.z; o.h=t.h; o.vx=t.fx*sp; o.vz=t.fz*sp; o.mesh.visible=!t.g||t.g.visible!==false; }
+function jcTT(){ if(typeof TTC!=='object'||!TTC.veh) return JCTT;
+  if(JCTT.length!==TTC.veh.length){ JCTT.length=0; for(const t of TTC.veh){ const bus=t.L<15, hw=t.w/2, hl=t.L/2; // (the bus's roof unit and the streetcar's gear on top count too)
+      JCTT.push({ttc:t,pos:{x:t.x,y:0,z:t.z},h:t.h,vx:0,vz:0,removed:false,mesh:{visible:true},
+        s:{br:Math.hypot(hl,hw),parts:bus?[{k:'body',mn:[-hw,.45,-hl],mx:[hw,2.9,hl]},{k:'body',mn:[-1.1,2.9,-4.75],mx:[1.1,3.3,-.25]}]:[{k:'body',mn:[-hw,.6,-hl],mx:[hw,3.3,hl]},{k:'body',mn:[-1.2,3.3,-9.5],mx:[1.2,3.6,9.5]}]}}); }
+    JCTTt=-1; }
+  if(JCTTt!==time){ JCTTt=time; for(const o of JCTT) jcTT1(o); } return JCTT; }
+const JCVL=[null,null], jcVs=()=>{ JCVL[0]=vehicles; JCVL[1]=jcTT(); return JCVL; }; // every car, then every bus and streetcar
+// ---- things with no collider of their own: the stop shelters' roofs, and the street furniture the newer looks put on the sidewalks ----
+// a piece: a box in its own frame (turned by c, s the way the cars are), its top, and flags: 2 turned, 4 only seen from outside (you can stand under a roof, or in a bench)
+const JCXP=[]; let JCXn=0;
+function jcXA(x,z,c,s,x0,x1,z0,z1,h,fl){ let o=JCXP[JCXn]; if(!o) o=JCXP[JCXn]={x:0,z:0,c:1,s:0,x0:0,x1:0,z0:0,z1:0,h:0,fl:0}; o.x=x; o.z=z; o.c=c; o.s=s; o.x0=x0; o.x1=x1; o.z0=z0; o.z1=z1; o.h=h; o.fl=fl; JCXn++; }
+// the street furniture (js/34-gfx-city.js), by kind: [x0, x1, z0, z1, top] in its own frame
+const JCDK={bench:[-.86,.86,-.35,.24,.9],planter:[-.52,.52,-.52,.52,.6],bin:[-.61,.61,-.31,.31,1.24],news:[-.22,.22,-.2,.2,1.05],mail:[-.29,.29,-.27,.27,1.3],cab:[-.5,.5,-.27,.27,1.3],hedge:[-1,1,-.3,.3,.78],shelter:[-1.95,1.95,-.83,.83,2.45]};
+const JCCK=new Map(), jcCK=(i,j)=>{ const k=(i+100)*1000+j+100; let s=JCCK.get(k); if(!s){ s='S'+i+','+j; JCCK.set(k,s); } return s; };
+// the stop shelters' roofs, found once from their glass (js/11-transit.js builds the glass as colliders and the roof as a picture)
+let JCSH=null;
+function jcShel(){ if(JCSH) return JCSH; JCSH=new Map(); JC.shp=new Set(); const near=(x,z,r,f)=>{ for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++) for(let j=Math.floor((z-r)/CELL);j<=Math.floor((z+r)/CELL);j++) for(const b of COL.get((i+100)*1000+j+100)||[]) if(b.see&&b.h===2.5) f(b); };
+  try{ for(const st of TTC.stops){ if(!st.shelter) continue; const ew=st.r.axis==='x';
+      near(st.x,st.z,11,b=>{ const w=b.maxx-b.minx, d=b.maxz-b.minz, bx=(b.minx+b.maxx)/2, bz=(b.minz+b.maxz)/2; if(JC.shp.has(b)||(ew?w:d)<3.3||(ew?d:w)>.15||hyp(bx-st.x,bz-st.z)>11) return; // the back panel
+        const sx=ew?bx:bx+Math.sign(st.x-bx)*.72, sz=ew?bz+Math.sign(st.z-bz)*.72:bz, ax=ew?1.76:.81, az=ew?.81:1.76, r={x0:sx-ax,x1:sx+ax,z0:sz-az,z1:sz+az}; // (its middle is .72 in from the back, toward the street)
+        near(sx,sz,2,q=>{ if(q.minx>r.x0-.15&&q.maxx<r.x1+.15&&q.minz>r.z0-.15&&q.maxz<r.z1+.15) JC.shp.add(q); });
+        const k=(Math.floor(sx/CELL)+100)*1000+Math.floor(sz/CELL)+100; if(!JCSH.has(k)) JCSH.set(k,[]); JCSH.get(k).push(r); }); } }catch(e){}
+  return JCSH; }
+// everything of that sort near a box: into JCXP[0..n)
+function jcXtra(xa,xb,za,zb){ JCXn=0; const SH=jcShel(), cd=typeof CDS==='object'&&CDS.on;
+  for(let i=Math.floor((xa-2)/CELL);i<=Math.floor((xb+2)/CELL);i++) for(let j=Math.floor((za-2)/CELL);j<=Math.floor((zb+2)/CELL);j++){
+    const L=SH.get((i+100)*1000+j+100); if(L) for(const r of L) if(r.x1>xa&&r.x0<xb&&r.z1>za&&r.z0<zb) jcXA((r.x0+r.x1)/2,(r.z0+r.z1)/2,1,0,(r.x0-r.x1)/2,(r.x1-r.x0)/2,(r.z0-r.z1)/2,(r.z1-r.z0)/2,2.51,4); // (2.51: the roof, not the glass under its edge)
+    const c=cd?CDS.cells.get(jcCK(i,j)):null; if(!c||!c.L||!c.m) continue;
+    for(const o of c.L){ const d=JCDK[o.k]; if(!d||o.gone||o.x<xa-2||o.x>xb+2||o.z<za-2||o.z>zb+2) continue; const sx=o.sx===undefined?1:o.sx, sy=o.sy===undefined?1:o.sy, sz=o.sz===undefined?1:o.sz; jcXA(o.x,o.z,Math.cos(o.r||0),Math.sin(o.r||0),d[0]*sx,d[1]*sx,d[2]*sz,d[3]*sz,(o.y||0)+d[4]*sy,6); } } // (sized the way it was drawn: hedges come taller and shorter)
+  return JCXn; }
+function jcCarTop(v,x,z,e){ const s=v.s; if(!s.parts||s.custom||s.bike||v.removed||!v.mesh.visible) return -99; const rx=x-v.pos.x, rz=z-v.pos.z, R=(s.br||5)+1; if(rx>R||rx<-R||rz>R||rz<-R) return -99;
   const c=Math.cos(v.h), sn=Math.sin(v.h), lx=rx*c-rz*sn, lz=rx*sn+rz*c; let t=-99;
   for(const q of s.parts){ if(q.k!=='body'&&q.k!=='cab') continue; if(lx>q.mn[0]-e&&lx<q.mx[0]+e&&lz>q.mn[2]-e&&lz<q.mx[2]+e&&q.mx[1]>t) t=q.mx[1]; }
   return t>-99?(v.pos.y||0)+t:-99; }
-// the floor under a point for feet at y: the ground or a highway deck, the lake, the top of a box, a car's hood or roof (whatever is highest, up to a small step above y)
+// the floor under a point for feet at y: the ground or a highway deck, the lake, the top of a box, a car's, bus's or shelter's roof, a bench
+// (whatever is highest, up to a small step above y)
 function jcFloor(x,z,y){ let f=rampH(x,z,y-.45); if(!isLand(x,z)&&f<.05) f=WATER_Y; JC.nat=f; JC.fb=false; JC.fc=null; const top=y+.35, e=.18;
   const arr=COL.get((Math.floor(x/CELL)+100)*1000+Math.floor(z/CELL)+100);
-  if(arr) for(const b of arr){ if(b.h>top||b.h<=f||jcSkip(b)) continue; if(x>b.minx-e&&x<b.maxx+e&&z>b.minz-e&&z<b.maxz+e){ f=b.h; JC.fb=true; } }
-  for(const v of vehicles){ const t=jcCarTop(v,x,z,e*.6); if(t>f&&t<=top){ f=t; JC.fc=v; JC.fb=false; } }
+  if(arr) for(const b of arr){ if(b.h>top||b.h<=f||jcSkip(b)||jcFence(b)) continue; if(x>b.minx-e&&x<b.maxx+e&&z>b.minz-e&&z<b.maxz+e){ f=b.h; JC.fb=true; } }
+  for(const L of jcVs()) for(const v of L){ const t=jcCarTop(v,x,z,e*.6); if(t>f&&t<=top){ f=t; JC.fc=v; JC.fb=false; } }
+  const n=jcXtra(x-.3,x+.3,z-.3,z+.3); for(let k=0;k<n;k++){ const o=JCXP[k]; if(o.h>top||o.h<=f) continue; const rx=x-o.x, rz=z-o.z, lx=rx*o.c-rz*o.s, lz=rx*o.s+rz*o.c, m=o.fl&2?.08:e;
+    if(lx>o.x0-m&&lx<o.x1+m&&lz>o.z0-m&&lz<o.z1+m){ f=o.h; JC.fb=true; JC.fc=null; } }
   return f; }
 const jcIndoor=x=>!!shopIn||x>1200||!!(ONL.on&&ONL.inside)||(typeof pxIn==='function'&&pxIn(P.x,P.z));
 // the height of everything along three lines (the middle and either shoulder), every 5 cm out to 4.2 m
@@ -184,36 +231,50 @@ const JCS=new Float32Array(JCN0), JCO=new Int16Array(JCN0), JCI=[]; let JCIn=0;
 function jcIv(t0,t1,h,nx,nz,car,nc){ let o=JCI[JCIn]; if(!o) o=JCI[JCIn]={t0:0,t1:0,h:0,nx:0,nz:0,car:null,nc:false}; o.t0=t0; o.t1=t1; o.h=h; o.nx=nx; o.nz=nz; o.car=car; o.nc=nc; JCIn++; }
 function jcNC(b){ if(!JC.kb){ JC.kb=new Set(); try{ for(const s of TTC.stations){ const e=s.ent; if(!e) continue; /* the subway kiosks: glass sides under a roof, not for climbing */
   for(let i=Math.floor((e.x-4)/CELL);i<=Math.floor((e.x+4)/CELL);i++) for(let j=Math.floor((e.z-4)/CELL);j<=Math.floor((e.z+4)/CELL);j++) for(const q of COL.get((i+100)*1000+j+100)||[]) if(q.h>.3&&Math.abs((q.minx+q.maxx)/2-e.x)<3.2&&Math.abs((q.minz+q.maxz)/2-e.z)<3.2) JC.kb.add(q); } }catch(e){} } return JC.kb.has(b); }
-function jcSlab(ox,oz,fx,fz,x0,x1,z0,z1,D,h,car,c,sn,nc){ let t0=-1e9, t1=1e9, nx=0, nz=0; // a line through a box (in the box's own frame): where it's inside, and the face it enters by
+function jcSlab(ox,oz,fx,fz,x0,x1,z0,z1,D,h,car,c,sn,fl){ let t0=-1e9, t1=1e9, nx=0, nz=0; // a line through a box (in the box's own frame): where it's inside, and the face it enters by
   if(Math.abs(fx)<1e-6){ if(ox<=x0||ox>=x1) return; } else { let a=(x0-ox)/fx, b=(x1-ox)/fx, g=-1; if(a>b){ const q=a; a=b; b=q; g=1; } if(a>t0){ t0=a; nx=g; nz=0; } if(b<t1) t1=b; }
   if(Math.abs(fz)<1e-6){ if(oz<=z0||oz>=z1) return; } else { let a=(z0-oz)/fz, b=(z1-oz)/fz, g=-1; if(a>b){ const q=a; a=b; b=q; g=1; } if(a>t0){ t0=a; nx=0; nz=g; } if(b<t1) t1=b; }
-  if(t1<=t0||t1<=0||t0>=D) return;
-  if(car){ const wx=nx*c+nz*sn, wz=-nx*sn+nz*c; nx=wx; nz=wz; } jcIv(Math.max(0,t0),Math.min(D,t1),h,nx,nz,car,!!nc); }
+  if(t1<=t0||t1<=0||t0>=D||((fl&4)&&t0<=0)) return; // (fl: 1 not for climbing, 2 turned, 4 skipped from inside)
+  if(fl&2){ const wx=nx*c+nz*sn, wz=-nx*sn+nz*c; nx=wx; nz=wz; } jcIv(Math.max(0,t0),Math.min(D,t1),h,nx,nz,car,!!(fl&1)); }
+// the highway's concrete barriers (js/48-highways.js keeps them as lines along the road, not boxes): where this line crosses one at Dev's level
+const JCHQ={}, JCHA={};
+function jcHwy(x,z,fx,fz,y,D){ if(typeof hwNearHw!=='function'||!hwNearHw(x,z)) return; const n=hwNear(x,z,JCHQ); if(n.d>1) return;
+  const a=hwAt(n.s,0,JCHA), ux=-a.dz, uz=a.dx, rate=fx*ux+fz*uz, so=n.o; if(Math.abs(rate)<.2) return; // (running along one: nothing to go over)
+  const nw=hwWallsL(n.s), sg=rate>0?-1:1; for(let i=0;i<nw;i++){ const W=HWWL[i]; if(!(Math.abs(y-W.y)<.6||(W.fill&&y<W.y))) continue; // (a ramp's low wall reaches the ground: up onto the ramp from beside it)
+    let t0=(W.o-.28-so)/rate, t1=(W.o+.28-so)/rate; if(t0>t1){ const q=t0; t0=t1; t1=q; } if(t0<=0||t0>=D) continue; jcIv(t0,Math.min(D,t1),W.y+.85,ux*sg,uz*sg,null,false); } }
 function jcProbe(x,z,h,y){ const fx=Math.sin(h), fz=Math.cos(h), px=fz, pz=-fx, D=JCN0*JCD0, S=JC.seen; JCIn=0; S.clear();
   const xa=Math.min(x,x+fx*D)-.3, xb=Math.max(x,x+fx*D)+.3, za=Math.min(z,z+fz*D)-.3, zb=Math.max(z,z+fz*D)+.3;
   for(let i=Math.floor(xa/CELL);i<=Math.floor(xb/CELL);i++) for(let j=Math.floor(za/CELL);j<=Math.floor(zb/CELL);j++){ const arr=COL.get((i+100)*1000+j+100); if(!arr) continue;
     for(const b of arr){ if(b.maxx<xa||b.minx>xb||b.maxz<za||b.minz>zb||b.h<y-6||S.has(b)||jcSkip(b)) continue; S.add(b);
-      const nc=b.h>1.3&&jcNC(b); for(let r=-1;r<=1;r++) jcSlab(x+px*.2*r,z+pz*.2*r,fx,fz,b.minx,b.maxx,b.minz,b.maxz,D,b.h,null,0,0,nc); } }
-  for(const v of vehicles){ const s=v.s; if(!s.parts||s.custom||v.removed||!v.mesh.visible) continue; const rx=x-v.pos.x, rz=z-v.pos.z; if(Math.abs(rx)>D+6||Math.abs(rz)>D+6) continue;
+      const nc=jcLock(b)||b.h>1.3&&jcNC(b); for(let r=-1;r<=1;r++) jcSlab(x+px*.2*r,z+pz*.2*r,fx,fz,b.minx,b.maxx,b.minz,b.maxz,D,b.h,null,1,0,nc?1:0); } }
+  for(const L of jcVs()) for(const v of L){ const s=v.s; if(!s.parts||s.custom||v.removed||!v.mesh.visible) continue; const rx=x-v.pos.x, rz=z-v.pos.z, R=D+(s.br||5)+1; if(Math.abs(rx)>R||Math.abs(rz)>R) continue;
     const vy=v.pos.y||0; if(vy>y+3||vy<y-6) continue; const c=Math.cos(v.h), sn=Math.sin(v.h), lfx=fx*c-fz*sn, lfz=fx*sn+fz*c;
     for(const q of s.parts){ if(q.k!=='body'&&q.k!=='cab') continue;
-      for(let r=-1;r<=1;r++){ const ox=rx+px*.2*r, oz=rz+pz*.2*r; jcSlab(ox*c-oz*sn,ox*sn+oz*c,lfx,lfz,q.mn[0],q.mx[0],q.mn[2],q.mx[2],D,vy+q.mx[1],v,c,sn); } } }
+      for(let r=-1;r<=1;r++){ const ox=rx+px*.2*r, oz=rz+pz*.2*r; jcSlab(ox*c-oz*sn,ox*sn+oz*c,lfx,lfz,q.mn[0],q.mx[0],q.mn[2],q.mx[2],D,vy+q.mx[1],v,c,sn,2); } } }
+  const nx=jcXtra(xa,xb,za,zb); for(let k=0;k<nx;k++){ const o=JCXP[k]; if(o.h<y+.3) continue; const rx=x-o.x, rz=z-o.z, c=o.c, sn=o.s, lfx=fx*c-fz*sn, lfz=fx*sn+fz*c;
+    for(let r=-1;r<=1;r++){ const ox=rx+px*.2*r, oz=rz+pz*.2*r; jcSlab(ox*c-oz*sn,ox*sn+oz*c,lfx,lfz,o.x0,o.x1,o.z0,o.z1,D,o.h,null,c,sn,o.fl); } }
+  jcHwy(x,z,fx,fz,y,D);
+  if(typeof PXLG==='object'&&x>PXLG.x0-6&&x<PXLG.x1+6&&z>PXLG.z0-6&&z<PXLG.z1+6) for(const w of PXLG.wall){ if(y+.3>=w.y1||y+1.5<=w.y0) continue; // the airport garage's low walls round its upper decks (js/55-pearson-life.js)
+    for(let r=-1;r<=1;r++) jcSlab(x+px*.2*r,z+pz*.2*r,fx,fz,w.minx,w.maxx,w.minz,w.maxz,D,w.y1,null,1,0,0); }
   for(let i=0;i<JCN0;i++){ const d=(i+.5)*JCD0; let m=-99, o=-1; for(let k=0;k<JCIn;k++){ const I=JCI[k]; if(d>=I.t0&&d<I.t1&&I.h>m){ m=I.h; o=k; } } JCS[i]=m; JCO[i]=o; } }
 // read the profile: what's there, and what Dev can do with it
-function jcRead(x,z,h,y,fwd,air){ const pl=JC.pl, S=JCS, N=JCN0, st=JCD0, fx=Math.sin(h), fz=Math.cos(h); pl.k=0; pl.hop=0; pl.h=h;
+const jcLim=i=>{ const I=JCI[JCO[i]]; return I&&I.car?2.95:2.75; }; // how high above his feet he'll climb: a bus's roof is a stretch higher than a wall
+function jcRead(x,z,h,y,fwd,air){ const pl=JC.pl, S=JCS, N=JCN0, st=JCD0, fx=Math.sin(h), fz=Math.cos(h); pl.k=0; pl.hop=0; pl.h=h; pl.fr=9;
   const reach=air?.95:fwd>5.5?1.75:fwd>2.5?1.35:1.05;
   let s=-1; for(let i=0;i<N;i++) if(S[i]>y+.3){ s=i; break; }
   if(s<0||(s+.5)*st>reach) return pl;
-  let H=S[s], i1=s, end=0;
+  let H=S[s], i1=s, end=0, ex=0;
   for(let g=0;g<4;g++){ i1=s; while(i1+1<N&&Math.abs(S[i1+1]-H)<.3) i1++; end=i1+1>=N?0:S[i1+1]>H?1:2; // 0 runs on, 1 something taller behind, 2 drops away
-    if(end===1&&(i1-s+1)*st<.45&&S[i1+1]-y<=2.75){ s=i1+1; H=S[s]; continue; } break; } // a lip in front of something higher (a car's side under its roof) is part of it
+    const L0=JCI[JCO[s]], L1=JCI[JCO[i1+1]], on=L0&&L0.car&&L1&&L1.car===L0.car&&S[i1+1]-H<=.45&&H-y<=jcLim(s)?.45:0; // (on: one more step up the same vehicle, a bus's roof unit behind its edge)
+    if(end===1&&(i1-s+1)*st<.45&&S[i1+1]-y<=jcLim(i1+1)+on){ s=i1+1; H=S[s]; ex=Math.max(ex,on); continue; } break; } // a lip in front of something higher (a car's side under its roof) is part of it
   const rel=H-y, I=JCI[JCO[s]], car=I?I.car:null, bike=!!(car&&car.s.bike), d0=I?Math.max(.05,I.t0):s*st, dep=(i1-s+1)*st;
-  if(rel<.3||rel>2.75||(I&&I.nc)) return pl;
+  if(rel<.3||rel>jcLim(s)+ex||(I&&I.nc)) return pl;
   const sd=d0+(end===0?.55:Math.min(.55,dep*.5)), sx=x+fx*sd, sz=z+fz*sd, hu=typeof hwUnder==='function'?hwUnder(sx,sz,H):1e9;
   const room=!bike&&(end===0||dep>=.5)&&!lkWall(sx,sz,H,.3)&&hu-H>1.95;
   let lf=-99, land=false;
   if(end===2){ const j1=Math.min(N-1,i1+11); for(let q=i1+1;q<=j1;q++) if(S[q]>lf) lf=S[q]; const ld=(i1+1)*st+.5, lx=x+fx*ld, lz=z+fz*ld; let nf=rampH(lx,lz,y-.45); if(!isLand(lx,lz)&&nf<.05) nf=WATER_Y;
-    lf=Math.max(lf,nf); land=lf<H-.3&&!lkWall(lx,lz,Math.max(lf,y-.3),.3); }
+    lf=Math.max(lf,nf); land=lf<H-.3&&!lkWall(lx,lz,Math.max(lf,y-.3),.3);
+    let q=i1+1; const cl=Math.max(lf,y)+.3; while(q<N&&S[q]<=cl) q++; if(q<N) pl.fr=(q-i1-1)*st; } // how far past it he can go before the next thing in the way (a vault stops short of it)
   const indoor=jcIndoor(x); let k=0;
   if(rel<=1.3){ if(end===2&&land&&dep<=(car?2.6:1.8)&&!indoor) k=4; else if(rel<=.72&&!air&&!bike) pl.hop=1; else if(room&&!indoor) k=7; } // (indoors: counters, sofas, the airport's lines stay what they are)
   else if(!indoor&&!bike&&(!air||rel<=2.25)){ if(room) k=5; else if(end===2&&dep<=.8&&land&&!car) k=6; }
@@ -241,7 +302,8 @@ function jcJump(hop){ const A=JC.A, sp=hyp(JC.mvx,JC.mvz), k=sp>10?10/sp:1; JC.v
 function jcMove(pl,y0,air){ const m=JC.mv, A=JC.A, h=pl.h, fx=Math.sin(h), fz=Math.cos(h), v0=clamp(air?hyp(JC.vx,JC.vz):JC.mvx*fx+JC.mvz*fz,0,8), r=pl.H-y0, d=pl.d0, dp=pl.dep, run=v0>5.5?1:0;
   m.k=pl.k; m.x0=P.x; m.z0=P.z; m.y0=y0; m.h=h; m.h0=P.h; m.fx=fx; m.fz=fz; m.mat=pl.mat; m.snd=0; m.air=air?1:0;
   let T=pl.k===4?(.5+.1*r+.07*dp)*(run?.86:1)+Math.max(0,d-.7)/7:pl.k===7?.5+.22*r+Math.max(0,d-.5)/5:clamp(.82+.25*(r-1.3),.82,1.2)+Math.max(0,d-.5)/5+(pl.k===6?.25:0);
-  A.k=pl.k; A.rel=r; A.d0=d; A.dep=dp; A.lfr=(pl.lf>-50?pl.lf:y0)-y0; A.run=run; A.v0=v0; A.air=air?1:0; A.us=air&&pl.k!==4?(pl.k===7?.2:.28):0; A.T=T*(1-A.us*.8); jcBuild(A,true);
+  A.k=pl.k; A.rel=r; A.d0=d; A.dep=dp; A.lfr=(pl.lf>-50?pl.lf:y0)-y0; A.run=run; A.v0=v0; A.air=air?1:0; A.us=air&&pl.k!==4?(pl.k===7?.2:.28):0; A.T=T*(1-A.us*.8); A.free=pl.fr||9; jcBuild(A,true); A.free=9;
+  m.car=pl.car||null; if(m.car){ if(m.car.ttc) jcTT1(m.car); m.cx=m.car.pos.x; m.cz=m.car.pos.z; } // (a car or a bus that pulls away mid-climb takes him with it)
   A.keepR=A.keepL=false; if(HAND.it) handAway(true); P.aiming=false; P.aimHit=null; JC.car=null;
   JC.st='move'; JC.t=0; JC.T=A.T; JC.y=y0; jcSetY(y0); A.q=++JC.seq; const k=A.k; jcKind(A,k); }
 
@@ -250,18 +312,19 @@ function jcStep(dt){ const A=JC.A; P.aimT=0; if(P.punchT>0) P.punchT=0; animLimb
   if(JC.st==='pre'){ JC.t+=dt; A.u=Math.min(1,JC.t/JC.T); P.x+=JC.vx*dt*.7; P.z+=JC.vz*dt*.7; resolve(P,.5); P.moving=false;
     if(JC.t>=JC.T){ JC.st='air'; JC.vy=JCV+JC.run*.3; JC.at=0; jcKind(A,2); A.vy=JC.vy; jcSnd('step'); } return; }
   if(JC.st==='air'){ jcAir(dt); return; }
-  if(JC.st==='land'){ JC.t+=dt; A.u=Math.min(1,JC.t/JC.T); P.moving=false; if(JC.t>=JC.T){ JC.st=''; } return; }
+  if(JC.st==='land'){ JC.t+=dt; A.u=Math.min(1,JC.t/JC.T); P.moving=false; if(JC.own&&JC.car) jcCarry(); if(JC.t>=JC.T){ JC.st=''; } return; } // (a hard landing on a moving car rides with it too)
   if(JC.st==='move') jcScript(dt); }
 function jcAir(dt){ const A=JC.A, pad=PAD.on&&inputMode==='pad'; JC.at+=dt;
   // a little steering in the air: never faster than the jump began (or a walk), never a second push
   let ix=0, iz=0, m=0; if(pad&&(PAD.lx||PAD.ly)){ const fx=Math.sin(camA), fz=Math.cos(camA); ix=-fx*PAD.ly-fz*PAD.lx; iz=-fz*PAD.ly+fx*PAD.lx; m=Math.min(1,hyp(ix,iz)); if(m>0){ ix/=hyp(ix,iz); iz/=hyp(ix,iz); P.h+=angDiff(P.h,Math.atan2(ix,iz))*Math.min(1,dt*5); } }
   else { const up=keys.KeyW||keys.ArrowUp, dn=keys.KeyS||keys.ArrowDown, lf=keys.KeyA||keys.ArrowLeft, rt=keys.KeyD||keys.ArrowRight; P.h+=((lf?1:0)-(rt?1:0))*2.2*dt; const f=(up?1:0)-(dn?.6:0); if(f){ ix=Math.sin(P.h)*Math.sign(f); iz=Math.cos(P.h)*Math.sign(f); m=Math.abs(f); } }
   if(m>0){ const tv=Math.max(hyp(JC.vx,JC.vz),2.4)*m; let dx=ix*tv-JC.vx, dz=iz*tv-JC.vz; const l=hyp(dx,dz), mx=4.5*dt; if(l>mx){ dx*=mx/l; dz*=mx/l; } JC.vx+=dx; JC.vz+=dz; }
-  JC.vy=Math.max(-45,JC.vy-JCG*dt); const y0=JC.y; let y=y0+JC.vy*dt; P.x+=JC.vx*dt; P.z+=JC.vz*dt;
+  JC.vy=Math.max(-45,JC.vy-JCG*dt); const y0=JC.y; let y=y0+JC.vy*dt; const qx=P.x, qz=P.z; P.x+=JC.vx*dt; P.z+=JC.vz*dt;
   let ry=Math.max(y,y0); if(JC.vy>0&&JC.hopH>ry) ry=Math.max(ry,JC.hopH-.29); else if(jcIndoor(P.x)) ry=JC.nat; // (rising onto a step: it's not a wall; indoors counters and shelves are)
   const f0=JC.vx*Math.sin(P.h)+JC.vz*Math.cos(P.h), wet=P.wet; if(!isLand(P.x,P.z)) P.wet=true; const n=resolve(P,JCR,ry); P.wet=wet; // (over the lake the quay's edge doesn't hold you back)
   if(n){ const vn=JC.vx*n[0]+JC.vz*n[1]; if(vn<0){ JC.vx-=vn*n[0]; JC.vz-=vn*n[1]; } }
   if(jcCarsPush(JCR,Math.max(y,y0))) { JC.vx*=.6; JC.vz*=.6; }
+  jcHold(qx,qz,JCR,true);
   if(typeof hwUnder==='function'){ const u=hwUnder(P.x,P.z,y0); if(y+1.85>u){ y=Math.min(y,u-1.85); if(JC.vy>0) JC.vy=0; } } // a deck overhead
   const f=jcFloor(P.x,P.z,Math.max(y,y0));
   if(y<=f&&JC.vy<=0){ JC.y=f; jcLand(f); return; }
@@ -270,6 +333,14 @@ function jcAir(dt){ const A=JC.A, pad=PAD.on&&inputMode==='pad'; JC.at+=dt;
   if(JC.at>.06&&(n||++JC.gf%2===0)) jcAirGrab(false,n?f0:0); } // (running into a wall: reach for its top as you hit it)
 function jcAirGrab(pressed,f0){ if(JC.st!=='air') return; const h=P.h, fwd=Math.max(f0||0,JC.vx*Math.sin(h)+JC.vz*Math.cos(h)); if(fwd<.6&&!pressed) return;
   const pl=jcPlan(P.x,P.z,h,JC.y,Math.max(0,fwd),true); if(pl.k&&(pl.k!==4||pressed||fwd>2)) jcMove(pl,JC.y,true); }
+// a fence that stays shut (the airport's, the depot's and its cash cage, anything a helper marks nojc) holds even when he jumps at it from up high, off a truck's roof beside it:
+// only a hole in it lets him through. Its own box stops him below its top; this stops him above it too
+function jcHold(qx,qz,r,air){ const arr=COL.get((Math.floor(P.x/CELL)+100)*1000+Math.floor(P.z/CELL)+100); if(!arr) return;
+  for(const b of arr){ if(b.h<=.3||P.x<b.minx-r||P.x>b.maxx+r||P.z<b.minz-r||P.z>b.maxz+r||!jcLock(b)||(JC.shp&&JC.shp.has(b))) continue; // (not the shelters' glass: he stands on the roof above it)
+    if(b.maxx-b.minx<b.maxz-b.minz?P.z>b.minz&&P.z<b.maxz:P.x>b.minx&&P.x<b.maxx){ // along its length: keep him on the side he was on (a car shoving him can't push him through)
+      if(b.maxx-b.minx<b.maxz-b.minz){ const m=(b.minx+b.maxx)/2, x=qx<m?Math.min(P.x,b.minx-r):Math.max(P.x,b.maxx+r); if(x!==P.x){ P.x=x; if(air) JC.vx=0; } }
+      else { const m=(b.minz+b.maxz)/2, z=qz<m?Math.min(P.z,b.minz-r):Math.max(P.z,b.maxz+r); if(z!==P.z){ P.z=z; if(air) JC.vz=0; } } continue; }
+    const n=pushOut(P,r,b); if(n&&air){ const d=JC.vx*n[0]+JC.vz*n[1]; if(d<0){ JC.vx-=d*n[0]; JC.vz-=d*n[1]; } } } } // (round its end)
 function jcToSky(){ const A=JC.A; JC.st=''; JC.own=false; JC.yo=null; JC.car=null; A.on=false; chuStart(P.x,JC.y,P.z,JC.vx,Math.max(-12,JC.vy*.6),JC.vz,P.h); }
 function jcLand(f){ const A=JC.A, H=JC.peak-f, water=f<=WATER_Y+.01&&!isLand(P.x,P.z); JC.st=''; JC.vy=0; P.moving=false;
   if(water){ jcRelease(); A.on=false; P.yo=null; lkSplash(P.x,P.z,true); lkStartSwim(false); if(H>30) hurt(2000); return; }
@@ -280,7 +351,8 @@ function jcLand(f){ const A=JC.A, H=JC.peak-f, water=f<=WATER_Y+.01&&!isLand(P.x
   if(H>2.3){ JC.st='land'; JC.t=0; JC.T=.38+(H-2.3)*.07; jcKind(A,3); if(H>3.6) hurt((H-3.6)*5); thud(.35); jcSnd(car?'metal':'thud',.6); shakeAmt=Math.max(shakeAmt,.3); rumble(.5,.4,160); return; }
   A.amt=clamp(.35+(H-.4)*.22,.3,.85); A.T=.26+A.amt*.08; jcKind(A,8); jcSnd(car?'metal':'step',.4); }
 function jcScript(dt){ const m=JC.mv, A=JC.A; JC.t+=dt; const u=Math.min(1,JC.t/JC.T); A.u=u; const R=jcRoot(A,u);
-  P.x=m.x0+m.fx*R.a; P.z=m.z0+m.fz*R.a; JC.y=m.y0+R.y; jcSetY(JC.y); P.h=m.h0+angDiff(m.h0,m.h)*sst(JC.t,0,.16); P.moving=true; P.spd=4;
+  let ox=0, oz=0; const v=m.car; if(v&&!v.removed){ if(v.ttc) jcTT1(v); ox=v.pos.x-m.cx; oz=v.pos.z-m.cz; if(ox*ox+oz*oz>225){ ox=oz=0; m.car=null; } } // (15 m: it's been put somewhere else entirely)
+  P.x=m.x0+ox+m.fx*R.a; P.z=m.z0+oz+m.fz*R.a; JC.y=m.y0+R.y; jcSetY(JC.y); P.h=m.h0+angDiff(m.h0,m.h)*sst(JC.t,0,.16); P.moving=true; P.spd=4;
   const plant=A.k===4?.3:A.k===7?.36:.3; if(!m.snd&&A.us+(1-A.us)*u>=plant){ m.snd=1; jcSnd(m.mat==='metal'?'metal':'step',.45); rumble(.25,.2,70); } // hands hit the top
   if(u<1) return;
   if(A.k===6||(A.k===4&&A.cu<1)){ // over the top and down the far side: falling from here
@@ -290,18 +362,18 @@ function jcScript(dt){ const m=JC.mv, A=JC.A; JC.t+=dt; const u=Math.min(1,JC.t/
 
 // ================= standing on top of things =================
 function jcCarLocal(){ const v=JC.car; if(!v) return; const c=Math.cos(v.h), s=Math.sin(v.h), rx=P.x-v.pos.x, rz=P.z-v.pos.z; JC.clx=rx*c-rz*s; JC.clz=rx*s+rz*c; JC.ch=v.h; }
-function jcCarry(){ const v=JC.car; if(!v) return; if(v.removed||!vehicles.includes(v)||!v.mesh.visible){ JC.car=null; return; } // a car you're standing on carries you along
+function jcCarry(){ const v=JC.car; if(!v) return; if(v.ttc) jcTT1(v); if(v.removed||!(v.ttc?TTC.veh.includes(v.ttc):vehicles.includes(v))||!v.mesh.visible){ JC.car=null; return; } // a car (or a bus) you're standing on carries you along
   if(hyp(v.vx||0,v.vz||0)>22){ JC.car=null; jcFall(); JC.vx+=(v.vx||0)*.6; JC.vz+=(v.vz||0)*.6; return; } // too fast: you're thrown off
   const c=Math.cos(v.h), s=Math.sin(v.h); P.x=v.pos.x+JC.clx*c+JC.clz*s; P.z=v.pos.z-JC.clx*s+JC.clz*c; P.h+=angDiff(JC.ch,v.h); camA+=angDiff(JC.ch,v.h); JC.ch=v.h; }
 function jcFall(){ const A=JC.A; JC.st='air'; JC.hopH=-99; JC.vx=JC.mvx; JC.vz=JC.mvz; JC.vy=0; JC.y=JC.yo; JC.peak=JC.y; JC.at=.25; JC.run=0; JC.car=null; A.run=0; A.vy=0; A.at=.25; A.q=++JC.seq; jcKind(A,2); }
-function jcStand(){ const y=JC.yo, f=jcFloor(P.x,P.z,y), car=JC.fc; // (the constrain hook: Dev has just moved, on top of something)
+function jcStand(){ jcHold(JC.ox,JC.oz,.35,false); const y=JC.yo, f=jcFloor(P.x,P.z,y), car=JC.fc; // (the constrain hook: Dev has just moved, on top of something)
   if(f<y-.12){ jcFall(); return true; } // walked off the edge
   if(!JC.fb&&!car){ jcRelease(f); return null; } // back on the ground (or a ramp, or a deck): the game's own floor again
   if(f!==y) jcSetY(f); JC.car=car; if(car) jcCarLocal();
   resolve(P,.55); return true; }
 // cars only stop someone who isn't above them (a part at a time, so you can walk on a hood up to the windshield)
 function jcCarsPush(r,y){ let hit=false;
-  for(const v of vehicles){ const s=v.s; if(!s.parts||s.custom||v.removed||!v.mesh.visible) continue; const rx=P.x-v.pos.x, rz=P.z-v.pos.z; if(rx>7||rx<-7||rz>7||rz<-7) continue;
+  for(const L of jcVs()) for(const v of L){ const s=v.s; if(!s.parts||s.custom||v.removed||!v.mesh.visible) continue; const rx=P.x-v.pos.x, rz=P.z-v.pos.z, R=(s.br||5.5)+1.5; if(rx>R||rx<-R||rz>R||rz<-R) continue;
     const c=Math.cos(v.h), sn=Math.sin(v.h), vy=v.pos.y||0; let lx=rx*c-rz*sn, lz=rx*sn+rz*c, any=false;
     for(const q of s.parts){ if(q.k!=='body'&&q.k!=='cab') continue; if(vy+q.mx[1]<=y+.3||vy+q.mn[1]>y+1.8) continue;
       const x0=q.mn[0], x1=q.mx[0], z0=q.mn[2], z1=q.mx[2], cx=clamp(lx,x0,x1), cz=clamp(lz,z0,z1), dx=lx-cx, dz=lz-cz, d2=dx*dx+dz*dz; if(d2>=r*r) continue; any=true;
@@ -345,6 +417,7 @@ mod({
   reset(){ JC.st=''; JC.own=false; JC.yo=null; JC.car=null; JC.cy=null; JC.A.on=false; dev.jcA=null; JC.hint=''; } });
 function jcHintScan(){ JC.hint=''; if(!jcCan()) return; // the tip on the screen: what X would do right now
   for(const v of vehicles){ if(!v.wrecked&&hyp(v.pos.x-P.x,v.pos.z-P.z)<5) return; } // (by a car the game's own "get in" tip comes first)
+  if(typeof ttcNearVeh==='function'&&ttcNearVeh()) return; // (and by a bus at its stop, "get on")
   const h=P.h, fwd=JC.mvx*Math.sin(h)+JC.mvz*Math.cos(h); if(fwd<-.5) return; const pl=jcPlan(P.x,P.z,h,pY(),Math.max(0,fwd),false);
   if(!pl.k||(fwd<.5&&pl.d0>.95)) return; const what=pl.k===4?'vault':pl.k===5?'climb up':pl.k===6?'climb over':'climb onto it';
   JC.hint=btnK('jump')+' '+what;
@@ -358,6 +431,12 @@ function jcHintScan(){ JC.hint=''; if(!jcCan()) return; // the tip on the screen
   const y0=f.y-.15; f.vy-=22*dt; P.x+=f.vx*dt; P.z+=f.vz*dt; f.y+=f.vy*dt; f.rx-=dt*6; const k=Math.exp(-.5*dt); f.vx*=k; f.vz*=k; resolve(P,.55,Math.max(0,y0));
   const fl=jcFloor(P.x,P.z,y0); if(f.y<=fl+.15){ f.y=fl+.15; f.down=f.dn||1.2; f.rx=-Math.PI/2; thud(.6); if(fl<=WATER_Y+.01&&!isLand(P.x,P.z)){ P.fly=null; jcRelease(); lkSplash(P.x,P.z,true); lkStartSwim(false); return; } jcSetY(fl); return; }
   jcSetY(Math.max(fl,y0)); }; }
+// up on a bus: its own box (the core pushes everyone out of buses and streetcars below 3 m) mustn't push him off the roof he's standing on
+{ const RS=resolve, TB=[], TX=[]; resolve=function(p,r,y){ if(p!==P||!(JC.own||JC.st)||typeof TTC!=='object'||!TTC.veh) return RS(p,r,y);
+    const yy=y===undefined?(typeof HWY==='object'?HWY.py:0):y||0; let n=0;
+    for(const t of TTC.veh){ const b=t.box; if((t.L<15?2.9:3.3)>yy+.3||b.minx>p.x+r+.5||b.maxx<p.x-r-.5||b.minz>p.z+r+.5||b.maxz<p.z-r-.5) continue; TB[n]=b; TX[n*2]=b.minx; TX[n*2+1]=b.maxx; b.minx=b.maxx=-1e5; n++; }
+    if(!n) return RS(p,r,y);
+    try{ return RS(p,r,y); } finally { for(let i=0;i<n;i++){ TB[i].minx=TX[i*2]; TB[i].maxx=TX[i*2+1]; } } }; }
 { const CC=copContact; copContact=function(o,d,dx,dz,dt){ if(P.mode==='foot'&&!P.car&&(jcHigh()>1.3||JC.st==='move')) return; return CC(o,d,dx,dz,dt); }; } // out of reach up there
 { const WD=wanted; wanted=function(dt){ const c0=WA.cuff; WD(dt); if(jcHigh()>1.3&&WA.cuff>c0) WA.cuff=c0+(WA.cuff-c0)*.35; }; } // they can still wait you out
 // up on something, Dev is seen and shot at up there (not behind the box he's standing on)
