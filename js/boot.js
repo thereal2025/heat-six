@@ -2,7 +2,7 @@
 // The game files are plain scripts that share one set of names, so the order matters: later ones use and extend earlier ones.
 // Change VERSION whenever you publish, so nobody's browser mixes old and new files.
 (function () {
-  const VERSION = '2026-12-20d';
+  const VERSION = '2026-12-20e';
   const FILES = [
     'audio', 'phone', 'cloud', 'net', '00-gfx-settings',
     '01-core', '02-world', '03-people-vehicles', '04-cops-effects', '05-weapons', '06-wanted-mission-gps', '07-dev-menu',

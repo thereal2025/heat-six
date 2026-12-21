@@ -221,14 +221,16 @@ const refund=f=>{ if(performance.now()-PAYL.t<50&&PAYL.n===f.p){ P.cash+=f.p; PA
   const n=P.inv.food[id]|0; if(n>=FOODMAX){ refund(f); $('menuS').textContent=`Your hands are full. ${FOODMAX} is plenty.`; return; }
   P.inv.food[id]=n+1; HAND.bought=id; $('menuS').textContent=`${f.name} · it's in your hand when you leave. More in Items (hold ${KEYL[inputMode].wheel}).`; uiSnd('buy'); }; }
 const GSEC=[]; // more gun store sections (fishing joins later)
-gunMenu=function(S){
-  openMenu({title:S.nm,sub:'Licensed dealer. The background check is a guy named Gord.',cam:shopCam(S),build:()=>{ const L=[{head:true,label:'Weapons'}];
-    for(const [k,price,ap] of GUNSHOP){ const w=WEAPONS[k], mel=melee(k);
-      if(!P.owned[k]) L.push({label:w.name,sub:mel?'Melee · long reach, drops people in one hit':`Comes with ${w.give} ${w.unit||'rounds'}`,right:money(price),fn:()=>{ if(!pay(price)) return; P.owned[k]=true; if(!mel) P.ammo[k]=(P.ammo[k]||0)+w.give; setWeapon(k); $('menuS').textContent='Bought: '+w.name+'. Hold '+KEYL[inputMode].wheel+' for the weapon wheel.'; }});
+gunMenu=function(S){ const onl=()=>ONL.on&&typeof onlRank==='function'; // online, new guns and armour unlock with your rank
+  openMenu({title:S.nm,sub:onl()?'New guns unlock as your rank goes up. You are rank '+onlRank()+'.':'Licensed dealer. The background check is a guy named Gord.',cam:shopCam(S),build:()=>{ const L=[{head:true,label:'Weapons'}], rk=onl()?onlRank():99;
+    for(const [k,price,ap] of GUNSHOP){ const w=WEAPONS[k], mel=melee(k), need=onl()?WRANK[k]||1:1;
+      if(rk<need){ L.push({label:w.name,sub:'Unlocks at rank '+need,right:'Rank '+need,dis:true,why:'Reach rank '+need+' to buy the '+w.name+'.'}); continue; }
+      if(!P.owned[k]) L.push({label:w.name,sub:mel?'Melee · long reach, drops people in one hit':`Comes with ${w.give} ${w.unit||'rounds'}`,right:money(price),fn:()=>{ if(!pay(price)) return; P.owned[k]=true; if(onl()&&typeof opSave==='function') opSave(); if(!mel) P.ammo[k]=(P.ammo[k]||0)+w.give; setWeapon(k); $('menuS').textContent='Bought: '+w.name+'. Hold '+KEYL[inputMode].wheel+' for the weapon wheel.'; }});
       else if(mel) L.push({label:w.name,sub:'Already yours',right:'✓',dis:true,why:'You already have one.'});
       else L.push({label:w.name+' ammo',sub:`+${w.give} · you have ${P.ammo[k]}`,right:money(ap),fn:()=>{ if(pay(ap)){ P.ammo[k]+=w.give; $('menuS').textContent=`+${w.give} ${w.name} ammo`; } }}); }
     L.push({head:true,label:'Protection'});
-    L.push({label:'Body armour',sub:P.armor>=100?'Your vest is full':`Soaks up most hits · you have ${Math.round(P.armor)}%`,right:money(1000),dis:P.armor>=100,why:'Your vest is already full.',fn:()=>{ if(pay(1000)){ P.armor=100; $('menuS').textContent='Vest on. Armour: 100%'; } }});
+    if(rk<(onl()?ARMR:1)) L.push({label:'Body armour',sub:'Unlocks at rank '+ARMR,right:'Rank '+ARMR,dis:true,why:'Reach rank '+ARMR+' to buy armour.'});
+    else L.push({label:'Body armour',sub:P.armor>=100?'Your vest is full':`Soaks up most hits · you have ${Math.round(P.armor)}%`,right:money(1000),dis:P.armor>=100,why:'Your vest is already full.',fn:()=>{ if(pay(1000)){ P.armor=100; $('menuS').textContent='Vest on. Armour: 100%'; } }});
     L.push({label:'First aid kit',sub:`+75 health, any time · you have ${P.inv.kit}`,right:money(45),dis:P.inv.kit>=5,why:'You can carry 5.',fn:()=>{ if(pay(45)){ P.inv.kit++; $('menuS').textContent=`First aid kit · ${P.inv.kit} in your bag. Hold ${KEYL[inputMode].wheel}, Items.`; } }});
     L.push({head:true,label:'Gear'});
     L.push({label:'Parachute',sub:P.inv.chute?'On your back. It packs itself again after every jump.':'Yours to keep: rides on your back, opens by itself when you fall from high up and packs itself again after every jump',right:money(350),dis:P.inv.chute>=1,why:'You already have one, and it never runs out.',fn:()=>{ if(pay(350)){ P.inv.chute=1; $('menuS').textContent='Parachute on. Go jump off something tall.'; } }});

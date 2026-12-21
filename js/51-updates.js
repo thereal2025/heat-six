@@ -9,6 +9,21 @@
 // the date of the update being built right now: change it on the day it goes out
 const UPD_NEXT_DATE='2026-12-20';
 const UPDATES=[
+  {id:20,d:UPD_NEXT_DATE,t:'Your ideas, built',s:'Ideas from the Ideas & bugs board: gun mods, a GPS that uses the highways, more to climb, and HUD designs to choose from.',
+    n:['HUD design and crosshair, in Settings under Game: show your health, armour, stamina and car damage as Rings, Bars, Bold or Panel, and pick the crosshair\'s shape, colour and size. You see each one live before you keep it.',
+      'Gun mods at every gun store: scopes, suppressors, extended mags, grips and colours, in story mode and online. Suppressed shots are quiet, so far fewer people and cops notice.',
+      'The GPS uses the highways: in a car, when the Gardiner, the DVP, the 401 or the 427 is quicker, the gold line takes the on-ramp and tells you which exit to take.',
+      'Climb more of the city: vault benches, bins, hedges and highway barriers, hop chain-link fences, and climb onto bus shelters and bus roofs (the bus carries you along).',
+      'Blow a hole in the fence around Pearson with a grenade, a rocket or an exploding car and drive right through. It\'s put back up a few minutes later.'],
+    b:['Every gun has a new, more detailed look, and guns lying on the ground show the real gun with a gold glow. Classic graphics keeps the old blocky guns.',
+      'Fighter jets have a real afterburner: the flame grows with the throttle, with bright rings in it at full power.',
+      'Busier city streets, with more cars around you, so the highways are the quick way across town.',
+      'At Six Speed Customs, your car shows each colour as you highlight it, before you pay.',
+      'Sixty in a Forty is harder: drop under 60 and you have about 4 seconds before it blows, not 8.',
+      'The map\'s Things to do list only shows places where there\'s something to do.'],
+    f:['The Volume setting now turns down every sound, including the beeps and blips.',
+      'Vaulting no longer drops you inside a wall right behind what you vaulted, and a car or bus that moves while you climb takes you with it.',
+      'Online gun stores keep guns and armour locked until your rank unlocks them, as they were meant to.']},
   {id:19,d:UPD_NEXT_DATE,t:'Your bug reports, fixed',s:'Fixes for the bugs on the Ideas & bugs board, and you can move the map, money and speedometer around the screen.',
     n:['Move the on-screen info, in Settings under Game: move the map, the money and stars, the goal or the speedometer anywhere on the screen, make them bigger or smaller, or hide them. Works with a controller, the keyboard or the mouse.'],
     b:['The autosave after a mission no longer waits until you have no stars and no job going, so heading straight into the next mission can\'t leave it behind. Closing the game saves it too.',
