@@ -9,6 +9,20 @@
 // the date of the update being built right now: change it on the day it goes out
 const UPD_NEXT_DATE='2026-12-20';
 const UPDATES=[
+  {id:19,d:UPD_NEXT_DATE,t:'Your bug reports, fixed',s:'Fixes for the bugs on the Ideas & bugs board, and you can move the map, money and speedometer around the screen.',
+    n:['Move the on-screen info, in Settings under Game: move the map, the money and stars, the goal or the speedometer anywhere on the screen, make them bigger or smaller, or hide them. Works with a controller, the keyboard or the mouse.'],
+    b:['The autosave after a mission no longer waits until you have no stars and no job going, so heading straight into the next mission can\'t leave it behind. Closing the game saves it too.',
+      'Police jets fly their own passes now: they close in, shoot past and swing round, instead of sitting on your tail. A Lynx at full throttle can outrun them below five stars, and the police helicopter can\'t keep up with a plane.',
+      'Street lamp glows fade in from further away, instead of popping on as you get close.'],
+    f:['The map closes with the key or button you picked for it in Controls, not only M. The same goes for the phone.',
+      'In a helicopter or a plane, your Jump control goes up too (in a fighter jet the controller\'s Jump button still fires missiles).',
+      'Cars no longer bob their nose up and down coming off a highway exit.',
+      'Cars stop and wait when you walk in front of them, and honk if you stay there, instead of pushing into you.',
+      'Home front doors swing open instead of stretching.',
+      'Pearson: the security tables stand on the floor, the stairs up to the gates are solid, and the Maple Brew staff stand behind the counter instead of in it. The airport\'s glass and planes no longer reflect a city skyline that isn\'t there.',
+      'Failing a job on top of the CN Tower no longer drops you back in from the sky.',
+      'Dev no longer floats in a swimming pose through a cutscene that starts while he\'s in the water.',
+      'Dev\'s head no longer jerks back and forth during cutscenes.']},
   {id:18,d:UPD_NEXT_DATE,t:'Your name on every board',s:'Picking or changing your username updates every leaderboard straight away.',
     f:['When you pick or change your username, every leaderboard shows the new name straight away. Before, a board kept your old name until you beat your score on it.',
       'If you were on the leaderboards as Player 1 to Player 13, picking your own name moves all of that onto your name, so you show up once.']},

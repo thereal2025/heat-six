@@ -302,10 +302,10 @@ const HM={gcars:[],near:null,spot:null};
 // doors: a panel in the doorway (and a roller door on the garage) with a collider that only opens for the owner
 for(const S of SHOPS){ if(S.k!=='home'&&S.k!=='hgar') continue; const g=S.k==='hgar', dw=g?4:1.15, dh=g?4.6:2.6;
   const A=toW(S,-dw,-.05), B=toW(S,dw,.35); S.lock=addCollider(Math.min(A[0],B[0]),Math.max(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[1],B[1]),S.H);
-  const door=new THREE.Mesh(new THREE.BoxGeometry(dw*2,dh,.12),lam(g?'#6b7078':S.hi===2?'#3b2a1e':S.hi===1?'#7a2e22':'#4b5a3a')), c=toW(S,0,.15);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(dw*2,dh,.12),lam(g?'#6b7078':S.hi===2?'#3b2a1e':S.hi===1?'#7a2e22':'#4b5a3a')), c=toW(S,g?0:dw,.15); if(!g) door.geometry.translate(dw,0,0); // a home's front door hangs on a hinge at one side
   door.position.set(c[0],dh/2,c[1]); door.rotation.y=S.h; door.castShadow=true; scene.add(door); S.door=door; S.doorH=dh; S.open=0;
   if(g){ for(let k=1;k<6;k++){ const r=new THREE.Mesh(new THREE.BoxGeometry(dw*2+.02,.05,.14),lam('#555a62')); r.position.y=-dh/2+k*dh/6; door.add(r); } }
-  else { const kn=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.18),lam('#c9a227')); kn.position.set(dw*.7,-.1,0); door.add(kn); }
+  else { const kn=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.18),lam('#c9a227')); kn.position.set(dw*1.7,-.1,0); door.add(kn); }
   S.hide=()=>true; }
 // inside each home: furniture by tier (it's all part of the city's batched geometry; the new look draws its own on top, these keep the colliders)
 for(const S of SHOPS){ if(S.k!=='home') continue; const t=S.hi, B=(u0,u1,v0,v1,y0,y1,col,coll,mat)=>lbox(S,u0,u1,v0,v1,y0,y1,mat||'innerF',col,coll);
@@ -397,7 +397,7 @@ function homeDoorTick(dt){ const pp=playerPos();
   for(const S of SHOPS){ if(!S.lock) continue; const d=hyp(S.fx-pp.x,S.fz-pp.z), inside=inShop(S,pp.x,pp.z,.6);
     const want=S.mine&&(inside||(d<(S.k==='hgar'?10:4)&&WA.stars===0)); S.open=clamp(S.open+(want?dt*2.2:-dt*1.6),0,1);
     S.lock.h=S.open>.7?0:S.H; const g=S.k==='hgar';
-    if(g) S.door.position.y=S.doorH/2+S.open*(S.doorH-.3); else { S.door.position.y=S.doorH/2; S.door.visible=S.open<.95; S.door.scale.x=1-S.open*.92; } } }
+    if(g) S.door.position.y=S.doorH/2+S.open*(S.doorH-.3); else { S.door.position.y=S.doorH/2; S.door.rotation.y=S.h+S.open*1.5; } } }
 function homeIn(){ for(const S of SHOPS) if(S.lock&&S.mine&&inShop(S,P.x,P.z)) return S; return null; }
 
 // ---- the laptop: your businesses, heists, the car website, your numbers ----

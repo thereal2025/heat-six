@@ -384,8 +384,8 @@ function lkEnter(v){
   const pad=inputMode==='pad', k=v.s.boat?'boat':v.s.air;
   if(!LAK.tip[k]){ LAK.tip[k]=true;
     if(k==='boat') banner('Speedboat',pad?'RT throttle · LT reverse · left stick steers · A: hard turn · Y: get out':'W throttle · S reverse · A/D steer · Space: hard turn · E: get out','gold');
-    else if(k==='heli') banner('Helicopter',pad?'RT up · LT down · left stick: fly and turn · LB/RB: yaw · Y: get out (landed)':'Space up · Shift down · W/S fly · A/D turn · Q/E yaw · E: get out (landed)','gold');
-    else banner(v.s.jet?'Jet':'Prop plane',(pad?'RT throttle · LT brake · stick back climbs, forward dives · stick left/right banks · LB/RB rudder':'W/S throttle (it stays put) · Space climbs · Shift dives · A/D bank · Q/E rudder')+` · lifts off at ${Math.round(v.s.vto*3.6)} km/h`,'gold'); }
+    else if(k==='heli') banner('Helicopter',pad?lkUp(true)+' up · LT down · left stick: fly and turn · LB/RB: yaw · Y: get out (landed)':lkUp(false)+' up · Shift down · W/S fly · A/D turn · Q/E yaw · E: get out (landed)','gold');
+    else banner(v.s.jet?'Jet':'Prop plane',(pad?'RT throttle · LT brake · '+(v.s.jet?'stick back':lkUp(true,true))+' climbs, stick forward dives · stick left/right banks · LB/RB rudder':'W/S throttle (it stays put) · '+lkUp(false)+' climbs · Shift dives · A/D bank · Q/E rudder')+` · lifts off at ${Math.round(v.s.vto*3.6)} km/h`,'gold'); }
 }
 function lkLeave(v,x,z,wet){
   v.isPlayer=false; v.driver=false; v.ai='none'; if(v.role!=='cop'&&v.role!=='crew'&&!v.dev) v.role=v.s.custom?'parked':'abandoned';
@@ -657,12 +657,16 @@ function lkSnipeEnd(){
 }
 
 // ================= input for aircraft =================
+// what to press to go up: Punch (Space) or Jump on the keyboard; RT or Jump in a helicopter, the stick or Jump in a plane, whatever you set them to in Controls
+function lkUp(pad,plane){ const K=KEYL[pad?'pad':'kb']; if(pad) return (plane?'Stick back':'RT')+(K.jump&&K.jump!=='—'?' or '+K.jump:'');
+  return K.jump&&K.jump!==K.punch&&K.jump!=='—'?K.punch+' or '+K.jump:K.punch; }
 function lkAirInput(dt){
   const v=P.car, C=LAK.ctl, pad=PAD.on, k=keys, sh=k.ShiftLeft||k.ShiftRight;
   P.aiming=false; P.dbAim=false; P.aimHit=null;
+  const up=!!(k.KeyX||(pad&&!v.s.jet&&typeof vxPadDown==='function'&&vxPadDown(2))); // the Jump control lifts you too (in a fighter jet the Jump button fires missiles)
   C.yaw=clamp((k.KeyE?1:0)-(k.KeyQ?1:0)+(pad?(PAD.rb?1:0)-(PAD.lb?1:0):0),-1,1); // rudder / yaw: LB RB on the controller, Q E on the keyboard (+ = nose right)
   if(v.s.air==='heli'){
-    C.up=clamp((k.Space?1:0)-(sh?1:0)+(pad?PAD.rt-PAD.lt:0),-1,1);
+    C.up=clamp((k.Space||up?1:0)-(sh?1:0)+(pad?PAD.rt-PAD.lt:0),-1,1);
     C.fwd=clamp((k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0)-(pad?PAD.ly:0),-1,1);
     C.turn=clamp((k.KeyA||k.ArrowLeft?1:0)-(k.KeyD||k.ArrowRight?1:0)-(pad?PAD.lx:0),-1,1);
     C.yaw=-C.yaw; // the heli's turn axis is + = left
@@ -670,7 +674,7 @@ function lkAirInput(dt){
   } else {
     const kt=(k.KeyW?1:0)-(k.KeyS?1:0); v.lever=clamp((v.lever||0)+kt*(kt>0?.7:1.1)*dt,0,1); // keyboard: W/S move a throttle lever that stays where you leave it
     C.thr=clamp(Math.max(v.lever,pad?PAD.rt:0),0,1); C.brake=clamp((k.KeyS&&v.lever<=.001?1:0)+(pad?PAD.lt:0),0,1); // S at idle (or LT) brakes
-    C.pitch=clamp((k.Space||k.ArrowDown?1:0)-(sh||k.ArrowUp?1:0)+(pad?PAD.ly:0),-1,1);   // stick pulled back (down) = climb
+    C.pitch=clamp((k.Space||k.ArrowDown||up?1:0)-(sh||k.ArrowUp?1:0)+(pad?PAD.ly:0),-1,1);   // stick pulled back (down) = climb
     C.roll=clamp((k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0)+(pad?PAD.lx:0),-1,1);
     P.in.thr=v.thrS!=null?v.thrS:C.thr;
   }
@@ -774,13 +778,13 @@ mod({
       if(c.s.boat){ if(fresh) return pad?'RT throttle · LT reverse · stick steers · A hard turn':'W throttle · S reverse · A/D steer · Space hard turn';
         return hyp(c.vx,c.vz)<8&&[[2.3,0],[-2.3,0],[0,4.4]].some(([lx,lz])=>{ const q=carToWorld(c,lx,lz); return isLand(q.x,q.z); })?btnK('use')+' step onto the dock':''; }
       if(c.s.air==='heli'){ if(c.rpm<.85) return 'Rotors spinning up...';
-        if(fresh) return pad?'RT up · LT down · left stick flies and turns · LB/RB yaw':'Space up · Shift down · W/S fly · A/D turn · Q/E yaw';
+        if(fresh) return pad?lkUp(true)+' up · LT down · left stick flies and turns · LB/RB yaw':lkUp(false)+' up · Shift down · W/S fly · A/D turn · Q/E yaw';
         return !c.air&&hyp(c.vx,c.vz)<1?btnK('use')+' get out':''; }
       if(!c.air){ const kmh=Math.abs(c.spd)*3.6, vto=c.s.vto*3.6;
         if(kmh<1.5&&!fresh) return btnK('use')+' get out · '+(pad?'RT':'W')+' throttle up';
         if(kmh<vto*.78) return fresh?(pad?'RT throttle · LT brake · left stick steers · LB/RB rudder':'W/S throttle · A/D steer · Q/E rudder'):(c.thrS<.3&&kmh>8?(pad?'Hold LT to brake':'Hold S to brake'):'Full throttle down the runway');
-        return pad?'Pull the left stick back gently to lift off':'Hold Space to lift the nose'; }
-      if(fresh) return pad?'Stick back climbs · stick left/right banks · LB/RB rudder':'Space climbs · Shift dives · A/D bank · Q/E rudder';
+        return pad?'Pull the left stick back gently to lift off':'Hold '+lkUp(false)+' to lift the nose'; }
+      if(fresh) return pad?(c.s.jet?'Stick back':lkUp(true,true))+' climbs · stick left/right banks · LB/RB rudder':lkUp(false)+' climbs · Shift dives · A/D bank · Q/E rudder';
       return '';
     }
     if(P.mode!=='foot'||P.fly) return '';

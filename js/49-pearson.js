@@ -451,12 +451,12 @@ function pxInside(){ const P=[], b=shp(), gl=shp(), T=PXT, put=(g,x,z,a,y,s)=>P.
   put(pxPiece('info',o=>{ turn(o,0,0,0,[[0,1.6],[1.05,1.6],[1.1,1.7]],'#e9e6df',pkG,24); turn(o,0,1.1,0,[[0,1.72],[.05,1.72]],'#2a2d33',pkM,24); }),-1545,-1205); pxSign('info',-1545,5.2,-1205,5,.94,0,true);
   // security: three lanes, an arch and an x-ray machine each, glass between
   for(const x of PXSL){ bx(b,x-1.5,.7,-1241,1.3,1.4,4.6,'#d8d6d0',pkG,.05); bq(b,x-1.5,.75,-1238.65,.8,.6,.04,'#16181b',pkB); bq(b,x-1.5,.75,-1243.35,.8,.6,.04,'#16181b',pkB);
-    bq(b,x-1.5,.75,-1234.5,.8,.08,6,'#5d6166',pkM); bq(b,x-1.5,.75,-1247.5,.8,.08,2.6,'#5d6166',pkM); for(let k=0;k<4;k++) bq(b,x-1.5,.82+k*.08,-1233,.6,.07,.45,'#7d8086',pkG);
+    bq(b,x-1.5,.75,-1235.1,.8,.08,7.2,'#5d6166',pkM); bq(b,x-1.5,.355,-1235.1,.7,.71,7.0,'#3a3d42',pkM); bq(b,x-1.5,.75,-1246.05,.8,.08,5.5,'#5d6166',pkM); bq(b,x-1.5,.355,-1246.05,.7,.71,5.3,'#3a3d42',pkM); for(let k=0;k<4;k++) bq(b,x-1.5,.82+k*.08,-1233,.6,.07,.45,'#7d8086',pkG);
     for(const s of [-1,1]) bq(b,x+s*.62,1.1,-1240,.18,2.2,.5,'#c9ced3',pkM); bq(b,x,2.25,-1240,1.4,.18,.5,'#c9ced3',pkM); bq(b,x,2.12,-1239.74,1.0,.06,.02,'#7fe08a',pkI); }
   for(const [a,c] of [...PXSG,[PXQ.x0,PXQ.x0,-1250,-1240],[PXQ.x1,PXQ.x1,-1250,-1240]]){ if(a===c){ const q=BXL; BXL=.5; boxR(gl,a,1.15,-1245,.04,2.3,10,.001,'#fff',9); BXL=q; continue; } const q=BXL; BXL=.5; boxR(gl,(a+c)/2,1.15,-1240,c-a,2.3,.04,.001,'#fff',9); BXL=q; bq(b,(a+c)/2,2.32,-1240,c-a,.05,.08,'#c9ced3',pkM); }
   pxSign('sec',-1500,4.4,-1236,7,1.31,0,true);
   // the café: a round counter, espresso machines, tables
-  { const C=PX.cafe; put(pxPiece('cafe',o=>{ turn(o,0,0,0,[[0,2.9],[1.05,2.9],[1.1,3.05]],'#3b2416',pkW,28); turn(o,0,1.1,0,[[0,3.1],[.05,3.1]],'#e9e6df',pkG,28); turn(o,0,0,0,[[0,1.2],[3.2,1.0],[3.3,3.2],[3.5,3.2],[3.55,.01]],'#3b2416',pkW,24); }),C.x,C.z);
+  { const C=PX.cafe; put(pxPiece('cafe',o=>{ const ring=(R,c,k)=>loft(o,R.map(q=>({x:0,y:q[0],z:0,a:q[1],b:q[1],cut:1})),28,{col:c,kind:k,cap0:false,cap1:false}); ring([[0,2.9],[1.05,2.9],[1.1,3.05],[1.1,2.3],[0,2.3]],'#3b2416',pkW); ring([[1.1,3.1],[1.15,3.1],[1.15,2.26],[1.1,2.26]],'#e9e6df',pkG); for(const s of [-1,1]) bq(o,s*1.2,.575,0,.95,1.15,.6,'#3b2416',pkW); turn(o,0,0,0,[[0,1.2],[3.2,1.0],[3.3,3.2],[3.5,3.2],[3.55,.01]],'#3b2416',pkW,24); }),C.x,C.z);
     put(RP.espresso(),C.x-1.2,C.z,Math.PI,1.15); put(RP.espresso(),C.x+1.2,C.z,Math.PI,1.15); put(RP.till(),C.x,C.z+2.5,0,1.15);
     for(let i=0;i<4;i++) pxSign('cafe',C.x+Math.sin(i*Math.PI/2)*3.25,2.9,C.z+Math.cos(i*Math.PI/2)*3.25,4.2,.79,i*Math.PI/2);
     for(const [dx,dz] of [[6.5,3],[-6.5,3],[-6.5,-3.5],[0,6.5],[0,-6.5]]){ put(RP.tableR('#e9e6df'),C.x+dx,C.z+dz); for(const a of [0,Math.PI]) put(RP.metalchair('#c8102e'),C.x+dx+Math.sin(a)*.8,C.z+dz+Math.cos(a)*.8,a+Math.PI); } }
@@ -495,13 +495,13 @@ function pxPier(){ const P=[], b=shp(), gl=shp(), Q=PXQ, put=(g,x,z,a,y,s)=>P.pu
     for(let i=0;i<6;i++){ const x=-1.5+i*.6; bx(o,x,.46,.02,.54,.08,.5,'#2b3e5c',pkL,.03); boxR(o,x,.74,-.24,.54,.52,.06,.025,'#2b3e5c',pkL,(px,py,pz)=>[px,py,pz-(py-.48)*.18]); if(i<5) bq(o,x+.3,.62,.02,.05,.05,.42,'#9aa0a6',pkM); } });
   for(const s of PXST){ if(s.z<PXQ.z0-5&&s.g!=='D26'||(s.h===0&&s.g!=='D26')) continue; const D=s.door, A=s.A, y=s.y;
     if(s.g==='D26'){ for(let r=0;r<3;r++) for(const x of [-1514,-1506,-1494,-1486]) put(seats,x,-1405+r*2.2,Math.PI); pxSign('g'+s.g,-1500,4.4,-1410,3.2,1.2,0,true);
-      const sx=A.x; for(let i=0;i<7;i++) bq(b,sx,i*y/7+y/14,Q.z0+.9+(6-i)*.34,1.6,y/7,.34,'#c9ced3',RK.steel); bq(b,sx,y+1.1,Q.z0+.06,1.7,2.2,.05,'#1b1d20',pkB); continue; }
+      const sx=A.x; for(let i=0;i<7;i++) bq(b,sx,(i+1)*y/14,Q.z0+.9+(6-i)*.34,1.6,(i+1)*y/7,.34,'#c9ced3',RK.steel); bq(b,sx,y/2,Q.z0+.395,1.6,y,.67,'#c9ced3',RK.steel); bq(b,sx,y+1.1,Q.z0+.06,1.7,2.2,.05,'#1b1d20',pkB); continue; }
     const side=s.h>0?-1:1, wx=side<0?Q.x0:Q.x1, gz=A.z;
     for(let r=0;r<3;r++) for(const dz of [-7,-3,3,7]) put(seats,wx-side*(5.2+r*2.2),gz+dz,side<0?-Math.PI/2:Math.PI/2);
     put(pxPiece('podium',o=>{ bx(o,0,.55,0,1.8,1.1,.7,'#2a2d33',pkM,.03); bq(o,0,1.12,0,1.9,.04,.8,'#c9ced3',RK.steel); bq(o,0,1.35,-.1,.5,.35,.04,'#16181b',pkG); }),wx-side*3,gz-side*10*0+6,side<0?-Math.PI/2:Math.PI/2);
     pxSign('g'+s.g,wx-side*4,4.6,gz,3.2,1.2,side<0?Math.PI/2:-Math.PI/2,true);
-    for(let i=0;i<7;i++) bq(b,wx-side*(.95+(6-i)*.34),i*y/7+y/14,gz,.34,y/7,1.6,'#c9ced3',RK.steel); bq(b,wx-side*.06,y+1.1,gz,.05,2.2,1.7,'#1b1d20',pkB); // stairs up to the bridge door
-    for(const dz of [-.85,.85]) rod(b,[wx-side*3.3,1.0,gz+dz],[wx-side*.9,y+1.0,gz+dz],.025,'#9aa0a6',pkC,5); }
+    for(let i=0;i<7;i++) bq(b,wx-side*(.95+(6-i)*.34),(i+1)*y/14,gz,.34,(i+1)*y/7,1.6,'#c9ced3',RK.steel); bq(b,wx-side*.42,y/2,gz,.72,y,1.6,'#c9ced3',RK.steel); bq(b,wx-side*.06,y+1.1,gz,.05,2.2,1.7,'#1b1d20',pkB); // stairs up to the bridge door
+    for(const dz of [-.85,.85]){ rod(b,[wx-side*3.3,1.0,gz+dz],[wx-side*.9,y+1.0,gz+dz],.025,'#9aa0a6',pkC,5); for(const [k,t] of [[3.3,1.0],[.9,y+1.0]]) rod(b,[wx-side*k,0,gz+dz],[wx-side*k,t,gz+dz],.025,'#9aa0a6',pkC,5); } }
   for(const z of [-1300,-1346,-1396]) for(const x of [-1510,-1490]) put(RP.ficus(),x,z,0,0,1.3);
   for(const z of [-1290,-1360]) put(RP.bin('#3a3d43'),-1508,z);
   P.push([{o:cI(b)},0,0,0,0,1]); const g=MIXM(P,'o'), m=new THREE.Mesh(g,ROOMM); m.receiveShadow=true; m.castShadow=false; m.matrixAutoUpdate=false; m.updateMatrix(); g.computeBoundingSphere(); PX.inn.add(m);

@@ -2,7 +2,7 @@
 // The game files are plain scripts that share one set of names, so the order matters: later ones use and extend earlier ones.
 // Change VERSION whenever you publish, so nobody's browser mixes old and new files.
 (function () {
-  const VERSION = '2026-12-20c';
+  const VERSION = '2026-12-20d';
   const FILES = [
     'audio', 'phone', 'cloud', 'net', '00-gfx-settings',
     '01-core', '02-world', '03-people-vehicles', '04-cops-effects', '05-weapons', '06-wanted-mission-gps', '07-dev-menu',
@@ -10,7 +10,7 @@
     '15-police-more', '16-story', '17-input-saves', '18-online', '19-online-life', '20-heists',
     '21-story-engine', '22-story-phone', '23-story-crew', '24-story-line', '25-side-jobs', '26-heists-big', '27-fire-falls', '28-laptop-os',
     '29-gfx-build', '29-gfx-batch', '29-gfx-cull', '30-gfx-materials', '31-gfx-post', '32-gfx-models', '33-gfx-cars', '34-gfx-city', '36-gfx-anim', '35-gfx-effects', '37-settings-menus', '38-gfx-craft', '39-gfx-inside', '48-highways', '40-camera-hud-loop', '41-items', '42-fishing', '43-style', '44-fitness', '45-cn-tower', '46-homes', '47-places', '49-pearson',
-    '50-community', '51-updates', '52-online-social', '53-vehicle-fixes', '54-jump-climb', '55-pearson-life', '56-outer-city', '58-arcade-games', '57-arcade', '59-kills-deaths', '60-friends',
+    '50-community', '51-updates', '52-online-social', '53-vehicle-fixes', '54-jump-climb', '55-pearson-life', '56-outer-city', '58-arcade-games', '57-arcade', '59-kills-deaths', '60-friends', '61-hud-layout',
     'fz-browser', 'fz-market', 'fz-mail', 'fz-news', 'fz-home', 'fz-social'
   ];
   const btn = document.getElementById('play');

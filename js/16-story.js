@@ -394,7 +394,7 @@ function airTick(dt){
   if(leave){ tx=U.x+Math.sin(U.h)*400; tz=U.z+Math.cos(U.h)*400; ty=U.y+20; if(d>420){ airRemove(); return; } }
   else { U.orb+=dt*(fly?.6:.32); const near=U.sees||U.lost<1.5, cx=near?pp.x:U.lx, cz=near?pp.z:U.lz, r=fly?26:40; // lost you: it circles where it saw you last
     tx=cx+Math.cos(U.orb)*r; tz=cz+Math.sin(U.orb)*r; ty=Math.max(fly?py+8:py+30,fly?20:42); }
-  const ps=P.mode==='car'&&P.car?hyp(P.car.vx,P.car.vz):0, maxS=leave?45:Math.max(42,ps*1.2+8); // it can always keep up with you
+  const ps=P.mode==='car'&&P.car?hyp(P.car.vx,P.car.vz):0, maxS=leave?45:Math.max(42,ps*1.2+8)>75&&P.car&&P.car.s.air&&P.car.s.air!=='heli'?75:Math.max(42,ps*1.2+8); // it keeps up with a car, a boat or a helicopter; after a plane it tops out at 270 km/h, so you can fly away from it
   const dx=tx-U.x, dz=tz-U.z, dd=hyp(dx,dz), s=Math.min(maxS,dd*1.1), k=Math.min(1,dt*1.5);
   U.vx+=((dd>.1?dx/dd*s:0)-U.vx)*k; U.vz+=((dd>.1?dz/dd*s:0)-U.vz)*k; U.x+=U.vx*dt; U.z+=U.vz*dt; U.y+=(ty-U.y)*Math.min(1,dt*(fly?1.5:.7));
   const fh=leave?Math.atan2(U.vx,U.vz):Math.atan2((U.sees?pp.x:U.lx)-U.x,(U.sees?pp.z:U.lz)-U.z); U.h+=angDiff(U.h,fh)*Math.min(1,dt*2);

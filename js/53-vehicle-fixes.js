@@ -88,7 +88,7 @@ function vxHeliBurn(){ const U=AIRU.u; if(!U||!U.dead||!FXQ) return; const x=U.x
 
 // ================= police interceptor jets =================
 // Fly off in a plane with 3 or more stars and the police send interceptors after you: one at 3 stars, two at 4, three from 5. They
-// come in from behind, sit on your tail and fire cannon bursts; from 4 stars each carries two missiles, and locks on before it fires
+// come in from behind faster than you, fire cannon bursts as they close, shoot past and swing round for another pass (a Lynx flat out outruns them below 5 stars); from 4 stars each carries two missiles, and locks on before it fires
 // (a warning tone, MISSILE LOCK on the flight display, INCOMING MISSILE once one is on its way: turn hard). They turn slower than the
 // Lynx, so a hard turn shakes them, and one missile brings one down (it counts like a downed police helicopter). They go home when
 // you land, lose the stars, bail out or die. Kinematic, like the helicopter: they fly a chase path, not the flight model.
@@ -125,15 +125,15 @@ function vxJetShot(J,v,d,c,qx,qy,qz){ const mx=J.x+qx*8.8, my=J.y+qy*8.8-.1, mz=
 function vxJetTick(J,dt,leave){ if(J.dead) return vxJetFall(J,dt);
   const v=P.car, ok=!leave&&!!v, qx=Math.sin(J.h)*Math.cos(J.p), qy=Math.sin(J.p), qz=Math.cos(J.h)*Math.cos(J.p); let tx, ty, tz, d=1e9, ex=0, ey=0, ez=0;
   if(ok){ const cy=v.pos.y+(v.s.wy||1.5), sp=Math.hypot(v.vx,v.vz), hx=sp>1?v.vx/sp:Math.sin(v.h), hz=sp>1?v.vz/sp:Math.cos(v.h); ex=v.pos.x-J.x; ey=cy-J.y; ez=v.pos.z-J.z; d=Math.hypot(ex,ey,ez);
-    const tr=d>650?0:130+J.k*55, off=(J.k-(VXJ.L.length-1)/2)*70*clamp((d-120)/300,0,1), ld=clamp(d/320,0,1.6); // on your tail, side by side when there are a few
-    tx=v.pos.x+v.vx*ld-hx*tr+hz*off; tz=v.pos.z+v.vz*ld-hz*tr-hx*off; ty=cy+(v.vy||0)*ld+(d<400?8:25); J.lv=0; }
+    const off=(J.k-(VXJ.L.length-1)/2)*70*clamp((d-120)/300,0,1), ld=clamp(d/320,0,1.6); // at you (where you'll be), side by side when there are a few: it shoots past and has to swing round
+    tx=v.pos.x+v.vx*ld+hz*off; tz=v.pos.z+v.vz*ld-hx*off; ty=cy+(v.vy||0)*ld+(d<400?8:25); J.lv=0; }
   else { const pp=playerPos(), ah=Math.atan2(J.x-pp.x,J.z-pp.z); tx=J.x+Math.sin(ah)*600; tz=J.z+Math.cos(ah)*600; ty=J.y+60; J.lv+=dt; } // going home: away from you, and up
   // keep clear of the ground and the towers
   const gy=groundAt(J.x,J.z); ty=Math.max(ty,gy+45); { const L=Math.max(60,J.spd*1.1), w=lkWall(J.x+qx*L,J.z+qz*L,J.y-4,8); if(w) ty=Math.max(ty,(w===true?J.y:w.h)+45,J.y+30); } ty=Math.min(ty,440);
   const dx=tx-J.x, dz=tz-J.z, dh=hyp(dx,dz), turn=WA.stars>=4?1.25:1.08;
   J.yr+=(clamp(angDiff(J.h,Math.atan2(dx,dz))*1.8,-turn,turn)-J.yr)*Math.min(1,dt*2.5); J.h+=J.yr*dt;
   J.p+=clamp(clamp(Math.atan2(ty-J.y,Math.max(dh,60)),-.5,.55)-J.p,-.8*dt,.8*dt); J.r+=(clamp(-J.yr*.95,-1.2,1.2)-J.r)*Math.min(1,dt*2.5);
-  const ps=ok?Math.hypot(v.vx,v.vz,v.vy||0):0, want=!ok?190:d>700?205:clamp(ps+(dh-60)*.22,70,200); J.spd+=clamp(want-J.spd,-22*dt,30*dt);
+  const ps=ok?Math.hypot(v.vx,v.vz,v.vy||0):0, fast=WA.stars>=5?185:160, want=!ok?190:clamp(d>700?fast:ps+50,95,fast); J.spd+=clamp(want-J.spd,-8*dt,12*dt); // its own pace, 50 m/s faster than you up to its top speed (a Lynx flat out outruns it below 5 stars); it can't brake to sit on your tail
   const cp=Math.cos(J.p); J.vx=Math.sin(J.h)*cp*J.spd; J.vz=Math.cos(J.h)*cp*J.spd; J.vy=Math.sin(J.p)*J.spd; J.x+=J.vx*dt; J.y+=J.vy*dt; J.z+=J.vz*dt; if(J.y<gy+12) J.y=gy+12;
   vxJetPose(J);
   // can it see you? (looked at four times a second: it's a long line to check)

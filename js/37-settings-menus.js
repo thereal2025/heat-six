@@ -41,6 +41,7 @@ const SETTABS=[
     {t:'Vibration',c:stOO,get:()=>SETT.rumble!==false,set(v){ sv2('rumble',v); if(v) rumble(.6,.6,220); },d:'The controller shakes with crashes, shots and blasts.'}]},
   {n:'Game',rows:()=>[{g:'On screen'},
     {t:'On-screen info',c:[['all','All'],['less','Less'],['off','Hidden']],get:()=>SETT.hud||'all',set(v){ sv2('hud',v); applyHud(); },d:'Less keeps the map, the goal and your health. Hidden is for screenshots.'},
+    {t:'Move the on-screen info',a(){ hlOpen(); return ''; },v:()=>hlSum(),d:'Move the map, the money, the goal or the speedometer anywhere on the screen, make them bigger or smaller, or hide them.'},
     {t:'Subtitles',c:stOO,get:()=>SETT.subs!==false,set(v){ sv2('subs',v); applyHud(); },d:'What people say, written at the bottom of the screen.'},
     {t:'Camera',c:[[false,'Close'],[true,'Far']],get:()=>farCam,set(v){ farCam=v; },d:'How far back the camera sits. The Far camera button (C, or View on a controller) switches it while you play.'},
     {g:'Time'},{t:'Length of a day',c:[[300,'5 min'],[600,'10 min'],[1200,'20 min'],[1800,'30 min'],[2880,'48 min']],get:()=>CLOCK.len,set(v){ CLOCK.len=v; },d:'How long a whole day and night takes.'},

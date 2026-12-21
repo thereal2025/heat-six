@@ -39,7 +39,7 @@ function phoneKey(e){ // keyboard while playing: T opens the phone; while it's o
   if(a){ e.preventDefault(); HSPhone.input(a,v); return true; }
   if(e.key&&e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&HSPhone.input('char',e.key)){ e.preventDefault(); return true; }
   if(c==='KeyX'||c==='KeyY'){ HSPhone.input(c==='KeyX'?'x':'y'); return true; }
-  if(c==='KeyT'&&!e.repeat){ closePhone(); return true; }
+  if((c==='KeyT'||c===BIND.kb.phone)&&!e.repeat){ closePhone(); return true; } // T, or the key you picked for the phone in Controls
   return !MOVEKEYS.includes(c); // everything else is swallowed so you don't punch someone while texting
 }
 function phonePad(edge){ // controller: d-pad and face buttons drive the phone; the left stick still walks or steers
@@ -48,6 +48,7 @@ function phonePad(edge){ // controller: d-pad and face buttons drive the phone; 
   if(edge(12)) I('up'); if(edge(13)) I('down'); if(edge(14)) I('left'); if(edge(15)) I('right');
   if(edge(0)) I('ok'); if(edge(1)) I('back'); if(edge(2)) I('x'); if(edge(3)) I('y');
   if(edge(9)){ closePhone(); actPause(); }
+  { const b=BIND.pad.phone; if(b>=0&&![0,1,2,3,9,12,13,14,15].includes(b)&&edge(b)) closePhone(); } // the button you picked for the phone in Controls closes it too
   PAD.a=false; PAD.lb=false; PAD.rb=false; if(P.mode==='foot'){ PAD.lt=0; PAD.rt=0; }
   return true;
 }
@@ -347,6 +348,7 @@ function bmSetWp(x,z,keep){ if(!keep&&WPT.p&&hyp(WPT.p.x-x,WPT.p.z-z)<14/BM.k*2)
 const BMMIN=()=>Math.min(innerWidth,innerHeight)/1150, BMMAX=7;
 function bmZoom(f,sx,sy){ const k0=BM.k, k1=clamp(k0*f,BMMIN(),BMMAX); if(sx!=null){ const W=innerWidth/2, H=innerHeight/2; BM.x+=(sx-W)/k0-(sx-W)/k1; BM.z+=(sy-H)/k0-(sy-H)/k1; } BM.k=k1; BM.fk=0; }
 function mapKey(e){ const c=e.code; if(e.repeat&&!/^Arrow|^Key[WASDQE]$|Minus|Equal|Numpad(Add|Subtract)/.test(c)) return;
+  if(c===BIND.kb.map&&!/^(Enter|NumpadEnter|Space|Arrow\w+|Key[WASD]|Backspace|Delete)$/.test(c)){ closeMap(); return; } // the key you picked for the map in Controls closes it too
   if(c==='Equal'||c==='NumpadAdd'){ bmZoom(1.25); return; } if(c==='Minus'||c==='NumpadSubtract'){ bmZoom(.8); return; }
   if(c==='KeyQ'||c==='KeyE'){ bmCycle(c==='KeyQ'?-1:1); return; }
   if(BM.focus!=='map'){
@@ -361,6 +363,7 @@ function mapKey(e){ const c=e.code; if(e.repeat&&!/^Arrow|^Key[WASDQE]$|Minus|Eq
   else if(c==='KeyC'){ const pp=playerPos(); BM.fly={x:pp.x,z:pp.z}; }
 }
 function mapPad(edge){
+  { const b=BIND.pad.map; if(b>=0&&b!==0&&b!==2&&b!==3&&edge(b)){ closeMap(); return; } } // the button you picked for the map in Controls closes it too (A, X and Y belong to the map)
   if(edge(4)||edge(5)){ bmCycle(edge(4)?-1:1); return; }
   if(BM.focus!=='map'){
     if(edge(12)) bmMove(-1); if(edge(13)) bmMove(1);

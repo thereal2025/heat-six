@@ -327,6 +327,9 @@ function blocked(v,fx,fz){
   for(const t of trams) for(const k of [4,8]){ const px=v.pos.x+fx*k, pz=v.pos.z+fz*k; if(px>t.box.minx-1&&px<t.box.maxx+1&&pz>t.box.minz-1&&pz<t.box.maxz+1) return true; }
   return false;
 }
+// you on foot in a car's lane, a few metres past its bumper (further the faster it's going): it stops and waits for you
+function footAhead(v,fx,fz,vf){ if(P.mode!=='foot'||P.zone||P.wet||Math.abs(pY()-(v.pos.y||0))>=3) return false;
+  const rx=P.x-v.pos.x, rz=P.z-v.pos.z, f=rx*fx+rz*fz; return f>0&&f<v.s.L/2+6+Math.abs(vf)*.4&&Math.abs(rx*fz-rz*fx)<v.s.w/2+1.1; }
 function aiRoad(v,dt){
   const p=v.pos; let tx=v.ti*CELL-v.dz*4, tz=v.tj*CELL+v.dx*4;
   if(hyp(tx-p.x,tz-p.z)<7){
@@ -336,7 +339,8 @@ function aiRoad(v,dt){
   }
   const diff=angDiff(v.h,Math.atan2(tx-p.x,tz-p.z)), fx=Math.sin(v.h), fz=Math.cos(v.h), vf=v.vx*fx+v.vz*fz;
   let target=(v.role==='cop'?13:v.cruise)*(Math.abs(diff)>.3?.5:1);
-  if(v.ignore>0) v.ignore-=dt;
+  if(footAhead(v,fx,fz,vf)){ target=0; v.honk=(v.honk||0)+dt; if(v.honk>3){ v.honk=-rnd(1,4); if(HSA()) try{ HSAudio.horn(v.s.bike?'bike':'car',{x:v.pos.x,z:v.pos.z}); }catch(e){} } } // it never gives up and pushes through you, even while it's ignoring a jam; it honks if you stay put
+  else if(v.ignore>0) v.ignore-=dt;
   else if(blocked(v,fx,fz)){ target=0; v.wait+=dt; if(v.wait>4.5){v.ignore=1.6;v.wait=0;} }
   else v.wait=Math.max(0,v.wait-dt);
   const thr = target===0 ? (vf>.3?-1:0) : vf<target-.5 ? .7 : vf>target+1.5 ? -.5 : 0;
@@ -442,7 +446,8 @@ function carVertical(v,dt,ox,oz){
     hf=rampH(x+fx*hl,z+fz*hl,y); hr=rampH(x-fx*hl,z-fz*hl,y); gy=(hf+hr)/2; }
   if(v.air){
     v.airT+=dt; v.vy-=GRAV*dt; const ny=y+v.vy*dt; v.pitch=Math.max(-.45,v.pitch-.3*dt); // the nose slowly drops
-    if(ny<=gy){ const imp=-v.vy; v.air=false; v.vy=0; v.pos.y=gy; landed(v,imp); } else { v.pos.y=ny; if(v.air0&&ny>v.air0.pk) v.air0.pk=ny; }
+    // touch down moving with the road (its slope times your speed): landing with no up-down speed on a downhill left the road again the next frame, so cars hopped all the way down exit ramps
+    if(ny<=gy){ const rv=clamp((hf-hr)/(2*hl),-.4,.4)*(v.vx*fx+v.vz*fz), imp=rv-v.vy; v.air=false; v.vy=rv; v.pos.y=gy; landed(v,imp); } else { v.pos.y=ny; if(v.air0&&ny>v.air0.pk) v.air0.pk=ny; }
   } else if(gy>0||y>0){
     const yb=y+v.vy*dt-GRAV*dt*dt/2; // where it would be if nothing held it up
     if(gy>=yb){ v.vy=(gy-y)/dt; v.pos.y=gy; }

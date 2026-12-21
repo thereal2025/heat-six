@@ -33,7 +33,7 @@ const DEVI=[
   {t:'Add a wanted star',f(){ if(DEV.ghost){ devMsg('Turn off "Cops ignore you" first'); return null; } addStars(1,'Dev: wanted'); return 'Wanted level: '+WA.stars+' star'+(WA.stars>1?'s':''); }},
   {t:'Max wanted level (6 stars)',f(){ if(DEV.ghost){ devMsg('Turn off "Cops ignore you" first'); return null; } addStars(MAXSTARS,'Dev: wanted'); return 'Wanted level: '+WA.stars+' stars'; }},
   {t:'Clear wanted level',f(){ clearStars(); return 'Heat cleared'; }},
-  {t:'Skip mission step',v:()=>STEPS[M.phase],close:true,f(){ return skipStep(); }},
+  {t:'Skip mission step',v:()=>ST.m?ST.m.name+' '+(ST.i+1)+'/'+ST.steps.length:SM.act>=0?SJ[SM.act].name:STEPS[M.phase],close:true,f(){ return skipStep(); }},
   {t:'Teleport to GPS target',close:true,f(){ return devTeleport(); }},
   {t:'Spawn a sports car',close:true,f(){ return devSpawnCar('sports'); }},
   {t:'Spawn a motorcycle',close:true,f(){ return devSpawnCar('bike'); }},
@@ -60,6 +60,8 @@ devEl.addEventListener('click',e=>{ const b=e.target.closest('.dv'); if(!b) retu
 devEl.addEventListener('mousemove',e=>{ const b=e.target.closest('.dv'); if(b&&+b.dataset.i!==devSel){ devSel=+b.dataset.i; devHL(); } });
 $('devbtn').addEventListener('click',()=>openDev());
 function skipStep(){
+  if(ST.m){ const m=ST.m, i=ST.i; if(CUT.on) endCut(true); if(ST.m===m&&ST.i===i&&!ST.failing&&!ST.ko) stGo(i+1); return 'Skipped: '+m.name+', step '+(i+1); } // story missions: on to the next step
+  if(SM.act>=0){ const k=SM.act; if(CUT.on) endCut(true); if(SM.act===k){ smClean(); smDone(k); } return 'Skipped: '+SJ[k].name; } // Southbound, Low Water, Seventh Inning have no steps: pass the whole job
   const p=M.phase;
   if(p===0){ M.phase=1; BAG.where='held'; jobIntro(); } // you grab the bag on your way
   else if(p===1) startAmbush();

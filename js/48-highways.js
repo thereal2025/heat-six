@@ -467,10 +467,11 @@ function hwTraffic(dt){ HWY.tk-=dt; if(HWY.tk>0) return; HWY.tk=.7; const pp=pla
 mod({ update(dt){
     if(!HWY.chu&&typeof chuFloor==='function'){ HWY.chu=1; const c0=chuFloor; chuFloor=function(x,z,y){ const f=c0(x,z,y), d=hwTop(x,z,y+.3); return d>f?d:f; }; 
       const l0=chuLand; chuLand=function(f,imp){ if(f>1.5&&Math.abs(hwTop(P.x,P.z,f+.2)-f)<.05){ HWY.py=HWY.ly=f; HWY.lx=P.x; HWY.lz=P.z; l0(0,imp); if(CHU.land) CHU.land.y=f; return; } return l0(f,imp); }; } // (the parachute file loads after this one) landing on a deck
-    if(P.mode==='car'&&P.car){ HWY.py=HWY.ly=P.car.pos.y||0; }
-    else if(P.yo!=null){ HWY.py=HWY.ly=P.yo; }
+    if(P.mode==='car'&&P.car){ HWY.py=HWY.ly=P.car.pos.y||0; HWY.yoF=0; }
+    else if(P.yo!=null){ HWY.py=HWY.ly=P.yo; HWY.yoF=1; }
     else if(P.mode==='foot'){ const f=rampH(P.x,P.z);
-      if(f<HWY.py-2.2&&HWY.py>3&&!(P.hp<=0)){ const n=hwNear(HWY.lx,HWY.lz,{}), a=hwAt(n.s,0,{}), sg=n.o>=0?1:-1, ox=-a.dz*sg, oz=a.dx*sg; chuStart(P.x+ox*.6,HWY.py,P.z+oz*.6,ox*4,0,oz*4,Math.atan2(ox,oz)); HWY.py=HWY.ly=P.yo; } // walked or got knocked off an edge
+      const fresh=HWY.yoF||Math.abs(P.x-HWY.lx)+Math.abs(P.z-HWY.lz)>20; HWY.yoF=0; // just put back on the ground from the Tower, a swim or a respawn: that isn't walking off an edge
+      if(f<HWY.py-2.2&&HWY.py>3&&!(P.hp<=0)&&!fresh){ const n=hwNear(HWY.lx,HWY.lz,{}), a=hwAt(n.s,0,{}), sg=n.o>=0?1:-1, ox=-a.dz*sg, oz=a.dx*sg; chuStart(P.x+ox*.6,HWY.py,P.z+oz*.6,ox*4,0,oz*4,Math.atan2(ox,oz)); HWY.py=HWY.ly=P.yo; } // walked or got knocked off an edge
       else HWY.py=HWY.ly=f; }
     else HWY.py=HWY.ly=0;
     if(P.mode==='foot'||(P.mode==='car'&&P.car)){ const q=hwNearHw(P.x,P.z)?hwNear(P.x,P.z,HWQ2):null; if(q&&q.d<1){ P._ho=q.o; P._hs=q.s; P._hy=HWY.py; } else P._ho=undefined; }

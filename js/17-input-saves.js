@@ -7,11 +7,11 @@ let state='start', farCam=false, muted=false, inputMode='kb';
 // "Use" and the game sees E. Menus, the phone and typing always use the normal keys. Mouse: left button shoots, right button aims
 // (move the mouse to aim, WASD steps while aiming), the wheel picks weapons or zooms a scope, hold the middle button to look around.
 const KBA=[['fwd','Forward · gas · swim','KeyW',-1],['back','Back · brake / reverse','KeyS',-1],['left','Left · steer left','KeyA',-1],['right','Right · steer right','KeyD',-1],
-  ['sprint','Sprint · helicopter down · plane dive','ShiftLeft',-1],['punch','Punch · handbrake · helicopter up · plane climb','Space',-1],['jump','Jump · vault · climb (on foot)','KeyX',-1],
+  ['sprint','Sprint · helicopter down · plane dive','ShiftLeft',-1],['punch','Punch · handbrake · helicopter up · plane climb','Space',-1],['jump','Jump · vault · climb (on foot) · helicopter up · plane climb','KeyX',-1],
   ['use','Use · get in and out · doors, counters · aircraft yaw right','KeyE',-1],['shoot','Shoot · fighter jet missiles','KeyF',0],['aim','Aim (hold) · lean back on the LedgeWalk','KeyK',2],
   ['next','Next weapon · aircraft yaw left','KeyQ',-1],['wheel','Weapon wheel (hold)','Tab',-1],['dbl','Aiming out of a car: swing left','KeyJ',-1],['dbr','Aiming out of a car: swing right','KeyL',-1],
   ['horn','Horn / siren','KeyH',-1],['radio','Next radio station · hold: radio off (in a car)','KeyR',-1],['cam','Far camera on / off','KeyC',-1],['phone','Phone','KeyT',-1],['map','Map','KeyM',-1],['online','Online menu','KeyO',-1],['mute','Sound on / off','KeyN',-1]];
-const PDA=[['sprint','Sprint · handbrake',0],['punch','Punch · fighter jet missiles',1],['jump','Jump · vault · climb (on foot) · fighter jet missiles',2],['use','Use · get in and out · doors, counters',3],
+const PDA=[['sprint','Sprint · handbrake',0],['punch','Punch · fighter jet missiles',1],['jump','Jump · vault · climb (on foot) · helicopter up · plane climb · fighter jet missiles',2],['use','Use · get in and out · doors, counters',3],
   ['wheel','Weapon wheel (hold) · aim out of a car · plane rudder',4],['next','Next weapon · shoot out of a car · plane rudder',5],['aim','Aim · brake / reverse · helicopter down · lean back',6],['shoot','Shoot · gas · helicopter up · throttle',7],
   ['cam','Far camera on / off',8],['cam2','Far camera (second button)',11,-1],['horn','Horn / siren',10],['phone','Phone · scope zoom in',12],['map','Map · scope zoom out',13],['prev','Previous weapon / radio station · hold: radio off',14],['nextd','Next weapon / radio station · hold: radio off',15]];
 const PADN=['A','B','X','Y','LB','RB','LT','RT','View','Menu','L3','R3','D-pad up','D-pad down','D-pad left','D-pad right','Guide'];
@@ -30,7 +30,7 @@ function bindBuild(){ // physical key / button -> the default one the game reads
   const kn=id=>keyName(BIND.kb[id]), pn=id=>PADN[BIND.pad[id]]||'—', mn=id=>{ const m=MSN[BIND.ms[id]]; return m?m[0].toLowerCase()+m.slice(1):''; }, mk=id=>[mn(id),kn(id)].filter(Boolean).join(' or ');
   const st=['fwd','left','back','right'].map(kn), steer=st.every(k=>k.length===1)?st.join(''):st.join('/');
   Object.assign(KEYL.kb,{aim:mk('aim'),aimMouse:mn('aim'),aimKey:kn('aim'),shoot:mk('shoot'),wheel:mk('wheel'),steer,swing:kn('dbl')+'/'+kn('dbr')}); Object.assign(KEYL.pad,{aim:pn('aim'),shoot:pn('shoot'),wheel:pn('wheel'),next:pn('next')});
-  Object.assign(KEYL.kb,{use:kn('use'),punch:kn('punch'),phone:kn('phone'),map:kn('map')}); Object.assign(KEYL.pad,{use:pn('use'),punch:pn('punch'),phone:pn('phone'),map:pn('map')}); }
+  Object.assign(KEYL.kb,{use:kn('use'),punch:kn('punch'),phone:kn('phone'),map:kn('map'),jump:kn('jump')}); Object.assign(KEYL.pad,{use:pn('use'),punch:pn('punch'),phone:pn('phone'),map:pn('map'),jump:pn('jump')}); }
 // tips that name the controls you've actually picked, for whatever you're holding
 function tipAim(){ const K=KEYL[inputMode], at='(up for windows, down for tires)', shoots=K.shoot[0].toUpperCase()+K.shoot.slice(1);
   const how=inputMode==='pad'?`Hold ${K.aim} to aim, right stick moves the crosshair ${at}.`
@@ -447,7 +447,12 @@ function svPad(edge,ly){ if(edge(12)) svNav(-1); if(edge(13)) svNav(1); if(edge(
 $('svL').addEventListener('click',e=>{ const b=e.target.closest('.dv'); if(!b) return; SV.sel=+b.dataset.i; svHL(); svPick(); });
 $('svL').addEventListener('mousemove',e=>{ const b=e.target.closest('.dv'); if(b&&+b.dataset.i!==SV.sel){ SV.sel=+b.dataset.i; svHL(); } });
 mod({ update(dt){ if(!(typeof cmAfk==='function'&&cmAfk())) SV.play+=dt; // play time, and the autosave after a mission pass (once the cutscene is over and nobody's chasing you)
-  if(SV.autoPending&&!ONL.on&&!CUT.on&&WA.stars===0&&!storyBusy()&&P.lock<=0){ SV.autoPending=false; SV.list[0]=svSnap(); if(svWrite()) toast('Autosaved','green'); } } });
+  if(SV.autoPending) SV.autoT=(SV.autoT||0)+dt; else SV.autoT=0;
+  // (it used to wait for no stars and no job, so going straight from one mission into the next while wanted could leave the autosave missions behind)
+  if(SV.autoPending&&!ONL.on&&!CUT.on&&P.lock<=0&&((WA.stars===0&&!storyBusy())||SV.autoT>6)){ SV.autoPending=false; SV.autoT=0; SV.list[0]=svSnap(); if(svWrite()) toast('Autosaved','green'); } } });
+// closing the tab or switching away with an autosave still to do: do it now
+function svAutoNow(){ if(!SV.autoPending||ONL.on) return; SV.autoPending=false; SV.autoT=0; try{ SV.list[0]=svSnap(); svWrite(); }catch(e){} }
+addEventListener('pagehide',svAutoNow); document.addEventListener('visibilitychange',()=>{ if(document.hidden) svAutoNow(); });
 
 // ================= display: fullscreen and screen edges =================
 // Screen edges pull the HUD, menus, map and phone in from the sides (like a console's "adjust screen area"), for TVs and

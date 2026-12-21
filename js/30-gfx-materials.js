@@ -488,7 +488,7 @@ vec3 hEnv(vec3 d,float ro){
     #endif
     float k=smoothstep(.56-.36*hCloud-ro*.2,.80-.2*hCloud+ro*.2,n)*smoothstep(.03,.2,d.y)*(1.-ro*.5); c=mix(c,hAU*.95+hSunC*.2,k*.6); }
     #endif
-    float az=atan(d.z,d.x)*5.4, f=floor(az), h=.07+.36*hH(vec2(f,3.))*hH(vec2(f,9.))+.05; float b=smoothstep(h+.015+ro*.4,h-.015-ro*.4,d.y)*smoothstep(-.22,-.02,d.y); vec2 wq=vec2(fract(az)*9.,d.y*70.); float wl=step(.55,hH(floor(wq)+f*7.))*step(.25,fract(wq.x))*step(.3,fract(wq.y));
+    float az=atan(d.z,d.x)*5.4, f=floor(az), h=.07+.36*hH(vec2(f,3.))*hH(vec2(f,9.))+.05; float b=smoothstep(h+.015+ro*.4,h-.015-ro*.4,d.y)*smoothstep(-.22,-.02,d.y); { vec2 pa=abs(hWP.xz-vec2(-1545.,-1418.))-vec2(500.,430.); b*=smoothstep(0.,150.,max(pa.x,pa.y)); } vec2 wq=vec2(fract(az)*9.,d.y*70.); float wl=step(.55,hH(floor(wq)+f*7.))*step(.25,fract(wq.x))*step(.3,fract(wq.y));
     #if SURF==5
     b*=.22;
     #endif
