@@ -193,7 +193,7 @@ mission_({id:'sixty',name:'Sixty in a Forty',who:'mari',need:['becky'],at:{x:361
     {o:X=>X.g<SXG.length?'Follow the route. Stay above 60.':'Straight off the end of the quay!',tg:X=>X.g<SXG.length?SXG[X.g]:{x:78,z:256},mk:false,calm:true,b:['Armed','Under 60, the trigger starts to close. Back over 60, it opens again.','red'],
       on(X){ X.g=0; X.q=1; stTalk([['Mari','It\'s armed. Sixty or better, all the way. Right at Spadina, right on Queen, right on Church.'],['Dev','That\'s a lot of rights!'],['Mari','I rigged your hazards and your horn. People will pull over. Probably.'],['Rico','I\'m on the quay, cuz! There\'s a guy here with a kayak and he will NOT move!'],['Mari','Move him, Rico!'],['Dev','How does anybody even GET to sixty in this city?!'],['Rico','Kayak guy is moving! He wants your name! For the complaint!'],['Mari','Church Street, straight south. Don\'t lift. When you hit water, get out.']],{wait:.5}); },
       tick(X,dt){ const v=devCar, s=hyp(v.vx,v.vz); if(v.sink||v.pos.z>257) return true; if(!stOK(v)){ stFail('The car died. So did everything near it.'); return false; }
-        if(P.car!==v) X.q-=dt*.6; else if(s<SXV) X.q-=dt/8*(1+(SXV-s)/SXV*.4); else X.q=Math.min(1,X.q+dt/3.5);
+        if(P.car!==v) X.q-=dt*.6; else if(s<SXV) X.q-=dt/4*(1+(SXV-s)/SXV*.4); else X.q=Math.min(1,X.q+dt/3.5);
         stYield(v,dt,80);
         ST.bar={l:s<SXV?'TOO SLOW':'Trigger',v:X.q,t:Math.round(s*3.6)+' km/h',c:'#42d66b',bad:.45}; if(s<SXV&&time-(X.bt||0)>.32){ X.bt=time; stSfx('blip'); }
         if(X.q<=0){ ST.koWhy='You dropped under 60.'; explode(v); if(P.lock<=0&&!ST.ko) stFail('You dropped under 60.'); return false; }

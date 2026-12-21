@@ -19,7 +19,7 @@ const chime=()=>{ if(HSA()){ HSAudio.ui('cash'); return; } blip(880,.12,'sine',.
 const thud=v=>{ if(HSA()){ HSAudio.impact((v||.5)>.55?'crash':'thud',P.car?{x:P.car.pos.x,z:P.car.pos.z}:null,Math.min(1,(v||.5)*1.2)); return; } blip(120,.25,'sawtooth',.25*(v||.5),40); };
 const door=()=>{ if(HSA()){ HSAudio.door('car_open',P.car?{x:P.car.pos.x,z:P.car.pos.z}:null); return; } blip(200,.08,'square',.12,120); };
 const ding=()=>{ if(HSA()){ HSAudio.ui('select'); return; } blip(1500,.25,'sine',.08); };
-function updateAudio(){ if(!AC) return; const t=AC.currentTime; master.gain.setTargetAtTime(muted?0:.22,t,.05);
+function updateAudio(){ if(!AC) return; const t=AC.currentTime; master.gain.setTargetAtTime(muted?0:.22*(SETT.vol==null?1:SETT.vol/100),t,.05);
   if(HSA()){ eng.g.gain.setTargetAtTime(0,t,.05); sir.g.gain.setTargetAtTime(0,t,.05); return; } // the new engine has it
   const c=P.car, sp=c?hyp(c.vx,c.vz):0; eng.g.gain.setTargetAtTime(c&&!c.wrecked&&state==='play'?.10+Math.min(.08,Math.abs(P.in.thr)*.08):0,t,.08); eng.o.frequency.setTargetAtTime(42+sp*4.2,t,.06);
   let d=1e9; const pp=playerPos(); if(WA.stars>0) for(const v of vehicles) if(isCop(v)&&v.ai==='chase') d=Math.min(d,hyp(v.pos.x-pp.x,v.pos.z-pp.z));

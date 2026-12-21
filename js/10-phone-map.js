@@ -243,8 +243,8 @@ const BMCAT=[
   {id:'fun',nm:'Things to do',col:'#5b8def',g:'ticket'},{id:'transit',nm:'Transit',col:'#e2493b',g:'train'},{id:'land',nm:'Landmarks',col:'#8fb4ff',g:'landmark'}];
 const BMQUIET={transit:1,land:1}; // shown on the map only when you pick them (or zoom right in), so the streets stay readable
 const SHOPBC={conv:'shops',coffee:'food',burger:'food',shawarma:'food',pizza:'food',peameal:'food',dumpling:'food',souvlaki:'food',trattoria:'food',bar:'night',club:'night',gun:'guns',garage:'cars',
-  laundry:'props',carwash:'props',print:'props',bank:'shops',jewel:'shops',boxoff:'fun',home:'props',hgar:'props',cloth:'style',shoes:'style',tattoo:'style',barber:'style',gym:'gym',pharm:'shops',liquor:'shops',bakery:'food',hotel:'fun'};
-const MCAT={'#e0a800|T':['fun','The Tower'],'#5b8def|✈':['fun','Island airport'],'#1d5bbf|⚾':['fun','SkyLid Centre'],'#1b3b8f|🏒':['fun','The arena'],
+  laundry:'props',carwash:'props',print:'props',bank:'shops',jewel:'shops',boxoff:'land',home:'props',hgar:'props',cloth:'style',shoes:'style',tattoo:'style',barber:'style',gym:'gym',pharm:'shops',liquor:'shops',bakery:'food',hotel:'fun'};
+const MCAT={'#e0a800|T':['fun','The Tower'],'#5b8def|✈':['fun','Island airport'],'#1d5bbf|⚾':['land','SkyLid Centre'],'#1b3b8f|🏒':['land','The arena'],
   '#2ec4b6|⌂':['props','Your home'],'#7c818c|$':['props','For sale'],'#18a999|L':['props','Your laundromat'],'#18a999|W':['props','Your car wash'],'#18a999|P':['props','Your print shop'],'#18a999|♪':['props','Your nightclub'],
   '#ffc23d|X':['jobs','Export dock'],'#ffc23d|$':['jobs','Car to export'],'#7c4dff|!':['jobs','Heist target'],'#ffc23d|▶':['jobs','Race start'],'#ffc23d|!':['story','Objective'],'#ffc23d|W':['story','Wren'],'#ffc23d|?':['story','Side job']};
 const BMROADS=[], BMBOX=[]; // extra roads for the map: {pts:[[x,z],...], w, hw:true (an expressway, in gold) or a street, nm} · extra buildings out past the city: [x,z,w,d,h]
@@ -303,7 +303,7 @@ function bmMerge(col){ // the icons the game drew this frame, sorted into catego
   for(const o of col){ const key=o.col+'|'+o.txt, M=MCAT[key]; let cat=M?M[0]:null, nm=M?M[1]:'', sub='';
     if(!cat){ const W=Object.entries(STWHO).find(([,w])=>w[1]===o.col&&w[0]===o.txt); if(W){ cat='story'; const m=story.find(m=>hyp(m.at.x-o.x,m.at.z-o.z)<6); nm=m?m.name:'Story mission'; sub=m?'Story mission':''; } }
     if(!cat){ cat='jobs'; nm=nm||'Something to do'; }
-    let near=null, nd=9; for(const s of S){ if(s.ghost&&cat!=='props') continue; const d=hyp(s.x-o.x,s.z-o.z)*(cat==='fun'&&s.cat==='fun'?.25:1); if(d<nd){ nd=d; near=s; } } // (a stadium's icon and its entrance can be 30 m apart)
+    let near=null, nd=9; for(const s of S){ if(s.ghost&&cat!=='props') continue; const d=hyp(s.x-o.x,s.z-o.z)*(cat===s.cat&&(cat==='fun'||cat==='land')?.25:1); if(d<nd){ nd=d; near=s; } } // (a stadium's icon and its entrance can be 30 m apart)
     if(near){ near.cov=true; if(!sub) sub=nm; nm=near.nm; }
     if(cat==='story'&&o.txt==='!'&&objText) sub=objText;
     out.push({x:o.x,z:o.z,cat,g:MIK[key]||o.txt,col:o.col,nm,sub:sub||bmCat(cat).nm}); }

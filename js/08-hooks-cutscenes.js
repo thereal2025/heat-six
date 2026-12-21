@@ -214,7 +214,8 @@ function renderMenu(){
   $('menuH').innerHTML=(o.help||'')+(inputMode==='pad'?`<kbd class="pad pad-A">A</kbd> ${vb}${o.must?'':' · <kbd class="pad pad-B">B</kbd> leave'}`:`<kbd>Enter</kbd> ${vb}${o.must?'':' · <kbd>Esc</kbd> leave'}`);
   $('cash').textContent=money(P.cash);
 }
-function hlMenu(){ [...$('menuL').children].forEach((d,i)=>d.classList.toggle('sel',i===MENU.sel)); const d=$('menuL').children[MENU.sel]; if(d&&d.scrollIntoView) d.scrollIntoView({block:'nearest'}); }
+function hlMenu(){ [...$('menuL').children].forEach((d,i)=>d.classList.toggle('sel',i===MENU.sel)); const d=$('menuL').children[MENU.sel]; if(d&&d.scrollIntoView) d.scrollIntoView({block:'nearest'});
+  if(MENU.o&&MENU.o.onSel) try{ MENU.o.onSel(MENU.items[MENU.sel]); }catch(e){} } // a menu can show what the highlighted row would do (the paint shop previews colours)
 function menuNav(d){ const n=MENU.items.length; if(!n) return; let i=MENU.sel, ok=false; for(let k=0;k<n;k++){ i=(i+d+n)%n; if(!MENU.items[i].head&&!MENU.items[i].info){ ok=true; break; } } if(!ok){ MENU.sel=-1; hlMenu(); return; } // (a page you only read: nothing to pick)
   MENU.sel=i; if(MENU.items[i].amt){ DAMT.fresh=true; renderMenu(); } hlMenu(); blip(700,.03,'sine',.05); }
 function menuPick(){ const it=MENU.items[MENU.sel]; if(!it||it.head) return;

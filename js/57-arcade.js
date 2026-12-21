@@ -358,7 +358,7 @@ function arcEnter(c){ const M=ARCM; if(state!=='play'){ arcHideNow(); return; }
   try{ if(typeof closePhone==='function') closePhone(); }catch(e){}
   arcMute(true); if(arcOnline()) arcLbFetch(M.G.board); arcSide(); }
 // the city goes quiet while you play (your machine's sounds use their own channel)
-function arcMute(on){ try{ if(AC&&master) master.gain.setTargetAtTime(on?0:(muted?0:.22),AC.currentTime,.05); }catch(e){} if(window.HSAudio) try{ on?HSAudio.suspend():HSAudio.resume(); }catch(e){} }
+function arcMute(on){ try{ if(AC&&master) master.gain.setTargetAtTime(on?0:(muted?0:.22*(SETT.vol==null?1:SETT.vol/100)),AC.currentTime,.05); }catch(e){} if(window.HSAudio) try{ on?HSAudio.suspend():HSAudio.resume(); }catch(e){} }
 const ARCINST={}, ARCDEMO={};
 const arcInst=(k,au)=>(au?ARCINST:ARCDEMO)[k]||((au?ARCINST:ARCDEMO)[k]=ARCG[k].make(au||ARCAU0));
 const ARCRK=['1ST','2ND','3RD','4TH','5TH','6TH','7TH','8TH','9TH','10TH'];

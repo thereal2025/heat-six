@@ -919,3 +919,70 @@ body:not(.hsown) .ownk{display:none}
 #hlm .hlr.on{background:var(--gold);color:#15161a}#hlm .hlr.on i{opacity:.85}
 #hlm #hlK{margin:10px 0 0;opacity:.8;font-size:13px}
 #hlm .hlb{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}#hlm .hlb button{padding:7px 11px;border:0;border-radius:8px;background:#3a3d44;color:var(--paper);font:700 13px/1 Archivo,sans-serif;cursor:pointer}
+/* ---- HUD designs (js/66-hud-styles.js): Rings is the standard look; Bars, Bold and Panel lay out #hsb their own way ---- */
+.hud.hpeek{display:block!important;z-index:61;opacity:1!important}
+#hsb{display:none}
+.hud.hs-bars #hsb,.hud.hs-bold #hsb,.hud.hs-panel #hsb{display:flex}
+#hsb .hsr[hidden]{display:none!important}
+#hsb .hsi svg{display:block;width:100%;height:100%;fill:currentColor}
+#hsb .hsbar{position:relative;overflow:hidden;background:rgba(0,0,0,.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+#hsb .hsbar i{position:absolute;inset:0 auto 0 0;transition:width .25s}
+#hsb .hsr b{font:620 19px/1 Archivo,sans-serif;font-stretch:var(--cnd);font-variant-numeric:tabular-nums;color:#fff;text-align:right}
+#hsb [data-k=hp]{--c1:#3fbf6f;--c2:#74e6a0}#hsb [data-k=ar]{--c1:#3f8ee6;--c2:#86c6ff}#hsb [data-k=st]{--c1:#e6b43f;--c2:#ffd96e}#hsb [data-k=car]{--c1:#8f9aab;--c2:#e2e7ef}
+#hsb .hsr.low{--c1:#e8483e;--c2:#ff7a6f}#hsb .hsr.low[data-k=st]{--c1:#ff8a4a;--c2:#ffad7a}
+#hsb .hsbar i{background:linear-gradient(90deg,var(--c1),var(--c2))}
+#hsb .hsi{color:var(--c2)}
+#hsb .hsr.low[data-k=hp] .hsbar i,#hsb .hsr.low[data-k=hp] .hsi,.hud.hs-bold #hsb .hsr.low[data-k=hp]{animation:lowhp 1s ease-in-out infinite}
+/* Bars: labelled bars under the money and stars, like the first HUD */
+.hud.hs-bars #hsb{flex-direction:column;align-items:flex-end;gap:5px;margin:1px 0 2px}
+.hud.hs-bars .hsr{display:flex;align-items:center;gap:9px;padding:6px 11px 6px 10px;border-radius:9px;background:linear-gradient(180deg,rgba(26,27,33,.74),rgba(12,13,17,.66));box-shadow:inset 0 0 0 1px var(--edge),0 6px 18px rgba(0,0,0,.16)}
+.hud.hs-bars .hsi{width:15px;height:15px;flex:none}
+.hud.hs-bars .hsl{width:60px;font:800 10.5px/1 Archivo,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.hud.hs-bars .hsbar{width:150px;height:10px;border-radius:5px}.hud.hs-bars .hsbar i{border-radius:5px}
+.hud.hs-bars .hsr b{min-width:40px}
+.hud.hs-bars .hsr.low b{color:#ff8a7f}
+/* Bold: thick rings round the map, health and armour in big numbers at the bottom of each ring */
+.hud.hs-bold #hsb{position:absolute;left:-4px;right:-4px;bottom:4px;justify-content:space-between;align-items:flex-end;z-index:2}
+.hud.hs-bold .hsr{display:flex;align-items:center;gap:5px;padding:5px 10px 5px 8px;border-radius:999px;background:rgba(12,13,17,.84);color:var(--c2);box-shadow:inset 0 0 0 2px var(--c2),0 3px 10px rgba(0,0,0,.35)}
+.hud.hs-bold .hsr[data-k=ar]{margin-left:auto}
+.hud.hs-bold .hsl,.hud.hs-bold .hsbar{display:none}
+.hud.hs-bold .hsi{width:16px;height:16px;color:inherit}
+.hud.hs-bold .hsr b{font-size:22px;font-weight:700}
+.hud.hs-bold .mmr .tk{stroke-width:11}
+.hud.hs-bold #hpa,.hud.hs-bold #ara,.hud.hs-bold #sta{stroke-width:7.5}
+.hud.hs-bold #carw .bar{width:76px;height:8px;border-radius:4px}.hud.hs-bold #carw .bar i{border-radius:4px}
+/* Panel: a box beside the map, a row each with an icon, a bar in ten blocks and the number */
+.hud.hs-panel #hsb{position:absolute;left:100%;bottom:30px;margin-left:4px;flex-direction:column;gap:8px;padding:11px 13px 11px 11px;border-radius:12px;background:linear-gradient(180deg,rgba(26,27,33,.8),rgba(12,13,17,.72));box-shadow:inset 0 0 0 1px var(--edge),0 6px 18px rgba(0,0,0,.2)}
+.hud.hs-panel .hsr{display:flex;align-items:center;gap:9px}
+.hud.hs-panel .hsi{width:17px;height:17px;flex:none}
+.hud.hs-panel .hsl{display:none}
+.hud.hs-panel .hsbar{width:120px;height:10px;border-radius:2px;-webkit-mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%);mask:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
+.hud.hs-panel .hsr b{min-width:38px;font-size:17px}
+.hud.hs-bars .mmr,.hud.hs-panel .mmr,.hud.hs-bars #carw,.hud.hs-panel #carw{display:none!important}
+/* the chooser */
+#hsm{position:fixed;inset:0;z-index:62;display:flex;align-items:flex-start;justify-content:center;padding-top:34vh;pointer-events:none}#hsm[hidden]{display:none}
+#hsm .hsp{pointer-events:auto;width:min(440px,86vw);background:rgba(21,22,26,.94);padding:16px 18px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);color:var(--paper);font:600 14px/1.45 Archivo,sans-serif;text-align:center}
+#hsm .hsh{display:block;font:24px/1.2 Anton,Impact,sans-serif;letter-spacing:.02em;margin-bottom:8px}
+#hsm .hsq{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 6px 5px 10px;border-radius:8px;cursor:pointer;text-align:left}
+#hsm .hsq.on{background:var(--gold);color:#15161a}
+#hsm .hsv{display:flex;align-items:center;gap:6px}#hsm .hsv b{min-width:96px;text-align:center}
+#hsm .hsv button{width:26px;height:26px;border:0;border-radius:6px;background:rgba(255,255,255,.1);color:inherit;font:700 12px/1 Archivo,sans-serif;cursor:pointer}
+#hsm .hsq.on .hsv button{background:rgba(0,0,0,.14)}
+#hsm #hsD{margin:10px 0 0;min-height:2.9em}#hsm #hsK{margin:6px 0 0;opacity:.75;font-size:13px}
+#hsm .hsb2{display:flex;justify-content:center;gap:6px;margin-top:10px}#hsm .hsb2 button{padding:7px 14px;border:0;border-radius:8px;background:#3a3d44;color:var(--paper);font:700 13px/1 Archivo,sans-serif;cursor:pointer}
+/* crosshairs: the shape (data-x), a colour (--xc, with data-c) and a size (--xs); the standard white ring looks just as before */
+#retp{position:fixed;left:50%;top:24vh;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(255,255,255,.92);border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.45);color:#fff;z-index:63;pointer-events:none}
+#retp::after{content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:currentColor}
+#retp[hidden]{display:none}
+:is(#ret,#retp){width:calc(34px*var(--xs,1));height:calc(34px*var(--xs,1));margin:calc(-17px*var(--xs,1)) 0 0 calc(-17px*var(--xs,1))}
+#ret.lock{width:calc(28px*var(--xs,1));height:calc(28px*var(--xs,1));margin:calc(-14px*var(--xs,1)) 0 0 calc(-14px*var(--xs,1))}
+#ret.part{width:calc(30px*var(--xs,1));height:calc(30px*var(--xs,1));margin:calc(-15px*var(--xs,1)) 0 0 calc(-15px*var(--xs,1))}
+:is(#ret,#retp)[data-c="1"]{color:var(--xc);border-color:var(--xc)}
+#ret.lock[data-c="1"]{color:#ff3b30;border-color:#ff3b30}#ret.part[data-c="1"]{color:#ffb52e;border-color:#ffb52e}
+:is(#ret,#retp):is([data-x=dot],[data-x=cross],[data-x=crossdot],[data-x=corners]){border-color:transparent!important;box-shadow:none;border-radius:0}
+:is(#ret,#retp)[data-x=dot]::after{width:calc(7px*var(--xs,1));height:calc(7px*var(--xs,1));margin:calc(-3.5px*var(--xs,1));box-shadow:0 0 0 1.5px rgba(0,0,0,.6)}
+:is(#ret,#retp):is([data-x=cross],[data-x=crossdot],[data-x=corners])::before{content:"";position:absolute;inset:-3px;filter:drop-shadow(0 0 1px rgba(0,0,0,.9)) drop-shadow(0 0 2px rgba(0,0,0,.4))}
+:is(#ret,#retp):is([data-x=cross],[data-x=crossdot])::before{background:linear-gradient(currentColor,currentColor) 50% 0/3px 34% no-repeat,linear-gradient(currentColor,currentColor) 50% 100%/3px 34% no-repeat,linear-gradient(currentColor,currentColor) 0 50%/34% 3px no-repeat,linear-gradient(currentColor,currentColor) 100% 50%/34% 3px no-repeat}
+:is(#ret,#retp)[data-x=corners]::before{background:linear-gradient(currentColor,currentColor) 0 0/30% 3px no-repeat,linear-gradient(currentColor,currentColor) 0 0/3px 30% no-repeat,linear-gradient(currentColor,currentColor) 100% 0/30% 3px no-repeat,linear-gradient(currentColor,currentColor) 100% 0/3px 30% no-repeat,linear-gradient(currentColor,currentColor) 0 100%/30% 3px no-repeat,linear-gradient(currentColor,currentColor) 0 100%/3px 30% no-repeat,linear-gradient(currentColor,currentColor) 100% 100%/30% 3px no-repeat,linear-gradient(currentColor,currentColor) 100% 100%/3px 30% no-repeat}
+:is(#ret,#retp)[data-x=cross]::after{display:none}
+:is(#ret,#retp):is([data-x=crossdot],[data-x=corners])::after{box-shadow:0 0 0 1.5px rgba(0,0,0,.55)}

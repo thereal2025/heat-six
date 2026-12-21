@@ -308,13 +308,15 @@ function newLook(){ if(WA.stars<=0) return;
   toast(`New look: the cops are hunting a different car${WA.stars<b?' (−1 ★)':''}`,'green'); }
 function customsMenu(S,v){
   v.vx=v.vz=0; let ca=v.h+2.4; const before=lookSig(v), m=v.mods||(v.mods={eng:0,arm:0}); const bk=v.s.bike;
-  openMenu({title:S.nm,sub:(v.s.nm?'Your '+v.s.nm:bk?'Your bike':'Your ride')+': paint, power, protection',onClose:()=>{ if(lookSig(v)!==before) newLook(); GAR.done=true; },
+  const b0=v.m.body.color.clone(), shown=()=>{ if(v.wrecked) v.m.body.color.copy(b0); else v.m.body.color.set(v.m.color); }; // what the car really looks like (a highlighted paint only shows while you browse)
+  openMenu({title:S.nm,sub:(v.s.nm?'Your '+v.s.nm:bk?'Your bike':'Your ride')+': paint, power, protection',onClose:()=>{ shown(); if(lookSig(v)!==before) newLook(); GAR.done=true; },
+    onSel:it=>{ if(it&&it.prev&&!v.wrecked) v.m.body.color.set(it.prev); else shown(); },
     cam:(dt)=>{ ca+=dt*.35; const r=bk?4.4:6.2; camera.position.set(v.pos.x+Math.sin(ca)*r,2.4,v.pos.z+Math.cos(ca)*r); camera.lookAt(v.pos.x,.9,v.pos.z); if(Math.abs(camera.fov-50)>.05){ camera.fov=50; camera.updateProjectionMatrix(); } },
     build:()=>{ const L=[], dmg=v.hp<v.s.hp||v.flats>0||v.win.some((w,i)=>!w&&WINF.includes(i)&&!(i===5&&v.s.cargo)&&!bk);
       L.push({head:true,label:'Repair'});
       L.push({label:v.wrecked?'Rebuild the engine':'Fix it up',sub:dmg||v.wrecked?'Bodywork, glass and tires':'Nothing to fix',right:dmg||v.wrecked?money(v.wrecked?900:300):'',dis:!(dmg||v.wrecked),why:'It runs fine.',fn:()=>{ if(pay(v.wrecked?900:300)){ const c=v.m.color; repair(v); v.m.body.color.set(c); setTint(v,!!v.tint); $('menuS').textContent='Good as new.'; } }});
-      L.push({head:true,label:'Respray · $400'});
-      for(const [nm,c] of PAINTS){ const cur=v.m.color.toLowerCase()===c; L.push({label:nm,sub:cur?'Current colour':'',right:cur?'✓':money(400),dis:cur,why:"It's already that colour.",fn:()=>{ if(pay(400)){ v.m.color=c; v.m.body.color.set(c); $('menuS').textContent='Fresh paint: '+nm; } }}); }
+      L.push({head:true,label:'Respray · $400 · highlight a colour to see it'});
+      for(const [nm,c] of PAINTS){ const cur=v.m.color.toLowerCase()===c; L.push({label:nm,sub:cur?'Current colour':'',right:cur?'✓':money(400),dis:cur,prev:c,why:"It's already that colour.",fn:()=>{ if(pay(400)){ v.m.color=c; v.m.body.color.set(c); $('menuS').textContent='Fresh paint: '+nm; } }}); }
       L.push({head:true,label:'Engine'});
       [[1,2000],[2,4500],[3,8000]].forEach(([k,pr])=>L.push({label:'Stage '+k+' tune',sub:'+'+k*10+'% top speed and acceleration',right:m.eng>=k?'✓':money(pr),dis:m.eng>=k||m.eng<k-1,why:m.eng>=k?'Already installed.':'Install stage '+(k-1)+' first.',fn:()=>{ if(pay(pr)){ m.eng=k; v.tune=1+.1*k; $('menuS').textContent='Stage '+k+' installed. Feel that?'; } }}));
       L.push({head:true,label:'Armour'});

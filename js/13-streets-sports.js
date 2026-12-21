@@ -432,11 +432,24 @@ mod({
   update(dt){ spTick(dt); },
   bigmap(c,k){ const px=k>1.6?9:7; if(SKY) mapIcon(c,SKY.cx,SKY.cz,'#1d5bbf','⚾',px,0,k); mapIcon(c,-40,200,'#1b3b8f','🏒',px,0,k); }
 });
-PLACES.push({nm:'SkyLid Centre',x:STADIUM.cx!=null?STADIUM.cx:-280,z:(STADIUM.cz!=null?STADIUM.cz:200)-30,cat:'Fun',sub:'Jaybirds baseball · the roof opens on nice game days'},
-  {nm:'Harbour Arena',x:-40,z:178,cat:'Fun',sub:'Maple Loafs, Clawz, Sceptics, Tempest'});
+PLACES.push({nm:'SkyLid Centre',x:STADIUM.cx!=null?STADIUM.cx:-280,z:(STADIUM.cz!=null?STADIUM.cz:200)-30,cat:'Landmarks',sub:'Jaybirds baseball · the roof opens on nice game days'},
+  {nm:'Harbour Arena',x:-40,z:178,cat:'Landmarks',sub:'Maple Loafs, Clawz, Sceptics, Tempest'});
 DEVI.push(
   {t:'SkyLid roof',v:()=>SPT.force===null?'Auto':SPT.force?'Open':'Closed',f(){ SPT.force=SPT.force===null?1:SPT.force===1?0:null; return 'SkyLid Centre roof: '+(SPT.force===null?'automatic (open for Jaybirds home games in good weather)':SPT.force?'opening':'closing'); }},
   {t:'Sound the home-run horn',f(){ spHorn(SP_HORNS[0],''); return 'BWAAAMP. The SkyLid Centre horn.'; }},
   {t:'Skip to the next Jaybirds home game',f(){ const now=spNow(); let g=null; for(let d=CLOCK.day;d<CLOCK.day+14&&!g;d++) g=spDay(d).find(x=>x.k==='jays'&&x.home&&x.st>now)||null;
     if(!g) return 'No home game in the next two weeks.'; const t=g.st-.6; CLOCK.day=Math.floor(t/24); CLOCK.h=t-CLOCK.day*24; return `Jaybirds vs ${g.opp.full}, first pitch ${clockStr(g.st%24)}.`; }});
 
+// ================= busier streets: more traffic, scaled to the render distance (a wider ring needs more cars to look as busy) =================
+// Cars are added at the edge of the ring and taken away only far behind the camera, so nothing pops in or out in front of you.
+const TRAFN={near:30,normal:36,far:46,max:56}, TRAFX={t:3};
+function trafWant(){ const n=TRAFN[SETT.render]||36; return GFX.preset==='classic'||GFX.preset==='low'?Math.round(n*.9):n; }
+function trafBehind(v){ const dx=v.pos.x-camera.position.x, dz=v.pos.z-camera.position.z, d=Math.hypot(dx,dz)||1; camera.getWorldDirection(TRAFV); return (dx*TRAFV.x+dz*TRAFV.z)/d<-.2; }
+const TRAFV=new THREE.Vector3();
+mod({ update(dt){ TRAFX.t-=dt; if(TRAFX.t>0||state!=='play') return; TRAFX.t=1;
+  const pp=playerPos(), R=rdist().r, want=trafWant(), T=vehicles.filter(v=>v.role==='traffic'&&!v.isPlayer&&v!==P.car&&!v.dev&&!v.busy&&!v.mods&&!v.s.custom);
+  if(T.length<want){ const v=newVehicle(trafficType(),pick(CARC),'traffic'); if(!placeOnRoad(v,pp.x,pp.z,R*.62,R*.96)) removeVehicle(v); return; }
+  if(T.length>want+2){ let far=null, fd=R*.6; for(const v of T){ if(v.ai==='hw') continue; const d=hyp(v.pos.x-pp.x,v.pos.z-pp.z); if(d>fd&&trafBehind(v)){ fd=d; far=v; } } if(far) removeVehicle(far); return; }
+  // keep about half the cars within half the ring: a far car behind the camera is moved closer, to a spot behind you if one is free
+  let mid=0, far=null; for(const v of T){ const d=hyp(v.pos.x-pp.x,v.pos.z-pp.z); if(d<R*.5) mid++; else if(!far&&d>R*.7&&v.ai!=='hw'&&v.driver&&!v.wrecked&&trafBehind(v)) far=v; }
+  if(far&&mid<T.length*.5) for(let k=0;k<3;k++){ if(!placeOnRoad(far,pp.x,pp.z,70,R*.5)) break; if(trafBehind(far)) break; } } });
