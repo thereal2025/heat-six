@@ -140,8 +140,10 @@ async function budText(m){ if(BUD.dec.has(m.$id)) return BUD.dec.get(m.$id); con
 const budUnlock=rows=>Promise.all(rows.map(m=>budText(m).catch(()=>null)));
 // what's been read, per chat (this computer)
 function budRead(){ if(!BUD.read){ try{ BUD.read=JSON.parse(localStorage.getItem(BUDRK)||'{}')||{}; }catch(e){ BUD.read={}; } } return BUD.read; }
-function budUnread(id){ const t0=+budRead()[id]||0; return (BUD.msgs.get(id)||[]).filter(m=>m.by!==BUD.me&&(+m.t||0)>t0&&budRel(m.by)!=='blocked').length; }
-function budMarkRead(){ const A=BUD.msgs.get(BUD.conv)||[], m=A[A.length-1]; if(!m) return; const R=budRead(); if((+R[BUD.conv]||0)>=(+m.t||0)) return; R[BUD.conv]=+m.t||0;
+// (each account has its own: two people can share a computer. Notes from before that go by the chat alone)
+const budRdT=id=>{ const R=budRead(), a=R[BUD.me+'>'+id]; return +(a===undefined?R[id]:a)||0; };
+function budUnread(id){ const t0=budRdT(id); return (BUD.msgs.get(id)||[]).filter(m=>m.by!==BUD.me&&(+m.t||0)>t0&&budRel(m.by)!=='blocked').length; }
+function budMarkRead(){ const A=BUD.msgs.get(BUD.conv)||[], m=A[A.length-1]; if(!m) return; const R=budRead(); if(budRdT(BUD.conv)>=(+m.t||0)) return; R[BUD.me+'>'+BUD.conv]=+m.t||0;
   try{ localStorage.setItem(BUDRK,JSON.stringify(R)); }catch(e){} budBadge(); }
 function budUnreadAll(){ let n=0; for(const c of budChats()) n+=c.un; return n; }
 
@@ -225,17 +227,15 @@ async function budBg(){ BUD.bgT=Date.now(); BUD.bgN++; const was=new Set(budAske
       if(li.some(x=>!BUD.people.has(x.a))) await budLoad(); else { BUD.inn=I; } }
     await budRecent(BUD.since); const fresh=[]; for(const A of BUD.msgs.values()) for(const m of A) if(!had.has(m.$id)&&m.by!==BUD.me&&budRel(m.by)!=='blocked'&&m.room!==BUD.conv) fresh.push(m);
     const nw=budAsked().filter(u=>!was.has(u));
-    if(!budOpenNow()){ if(fresh.length===1){ const c=budChat(fresh[0].room); toast('New message from '+budName(fresh[0].by)+(c&&!c.dm?' in '+c.name:'')+'. Open Friends to read it.','gold'); }
-      else if(fresh.length>1) toast(fresh.length+' new messages. Open Friends to read them.','gold');
-      if(nw.length) toast(budName(nw[0])+(nw.length>1?' and '+(nw.length-1)+' more':'')+' want'+(nw.length>1?'':'s')+' to be friends. Open Friends to answer.','gold'); }
+    if(fresh.length) msaNews(fresh); // (67-message-alerts.js)
+    if(!budOpenNow()){ if(nw.length) toast(budName(nw[0])+(nw.length>1?' and '+(nw.length-1)+' more':'')+' want'+(nw.length>1?'':'s')+' to be friends. Open Friends to answer.','gold'); }
     budBadge(); }catch(e){} }
 function budSeen(){ BUD.seenT=Date.now(); budRun(D=>D.updateRow({databaseId:CMDB,tableId:'people',rowId:BUD.me,data:{seen:Date.now()}})).catch(()=>{}); }
 // signed in with a username: Friends sets itself up in the background (so others can find and message this player), then keeps an
 // eye out for messages and requests for the rest of the visit
 function budStart(){ const me=budUid(); if(!me||!CM.reach||!budSub()||BUD.ok||BUD.ensuring||cmNeedName()||Date.now()-BUD.startT<60000) return; BUD.startT=Date.now();
   if(me!==BUD.me) budReset(); BUD.me=me;
-  budEnsure().then(()=>{ if(!BUD.ok||budOpenNow()||budUid()!==me) return; const u=budUnreadAll(), a=budAsked();
-    if(u) toast((u===1?'A new message':u+' new messages')+' for you. Open Friends to read '+(u===1?'it':'them')+'.','gold');
+  budEnsure().then(()=>{ if(!BUD.ok||budOpenNow()||budUid()!==me) return; const a=budAsked(); // (new messages: a full screen, 67-message-alerts.js)
     if(a.length) toast(budName(a[0])+(a.length>1?' and '+(a.length-1)+' more':'')+' want'+(a.length>1?'':'s')+' to be friends. Open Friends to answer.','gold'); }); }
 function budReset(){ Object.assign(BUD,{me:budUid(),ok:false,st:'',err:'',people:new Map(),names:new Map(),out:new Map(),inn:new Map(),left:new Map(),rooms:new Map(),msgs:new Map(),dec:new Map(),
   conv:null,comp:false,gopt:null,pick:null,nm:null,search:false,since:'',startT:0}); BUDK.priv=null; BUDK.pub=''; BUDK.pair.clear(); BUDK.room.clear(); budBadge(); }

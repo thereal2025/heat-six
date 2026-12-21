@@ -7,9 +7,15 @@
 // Settings → Game → Holiday theme turns it on or off for good. It only lives on the menus: while you play, none of it runs.
 
 // the date of the update being built right now: change it on the day it goes out
-const UPD_NEXT_DATE='2026-12-20';
+const UPD_NEXT_DATE='2026-12-21';
 const UPDATES=[
-  {id:20,d:UPD_NEXT_DATE,t:'Your ideas, built',s:'Ideas from the Ideas & bugs board: gun mods, a GPS that uses the highways, more to climb, and HUD designs to choose from.',
+  {id:21,d:UPD_NEXT_DATE,t:'Messages you can\'t miss',s:'When a friend writes to you, you see it right away, big on the screen.',
+    n:['A message from a friend or a group pops up big at the top of the screen while you play. Press U, or View on a controller, to answer, and you\'re back in the game when you close the chat.',
+      'Messages that came in while you were away fill the screen when you open the game or come back to its tab. Read them, or continue to the game.'],
+    b:['Messages arrive in about a second instead of up to a minute and a half.',
+      'What you\'ve read follows your account, so a message you read on one computer isn\'t new again on the next.'],
+    f:['Two accounts sharing one computer no longer mark each other\'s messages as read.']},
+  {id:20,d:'2026-12-20',t:'Your ideas, built',s:'Ideas from the Ideas & bugs board: gun mods, a GPS that uses the highways, more to climb, and HUD designs to choose from.',
     n:['HUD design and crosshair, in Settings under Game: show your health, armour, stamina and car damage as Rings, Bars, Bold or Panel, and pick the crosshair\'s shape, colour and size. You see each one live before you keep it.',
       'Gun mods at every gun store: scopes, suppressors, extended mags, grips and colours, in story mode and online. Suppressed shots are quiet, so far fewer people and cops notice.',
       'The GPS uses the highways: in a car, when the Gardiner, the DVP, the 401 or the 427 is quicker, the gold line takes the on-ramp and tells you which exit to take.',
@@ -24,7 +30,7 @@ const UPDATES=[
     f:['The Volume setting now turns down every sound, including the beeps and blips.',
       'Vaulting no longer drops you inside a wall right behind what you vaulted, and a car or bus that moves while you climb takes you with it.',
       'Online gun stores keep guns and armour locked until your rank unlocks them, as they were meant to.']},
-  {id:19,d:UPD_NEXT_DATE,t:'Your bug reports, fixed',s:'Fixes for the bugs on the Ideas & bugs board, and you can move the map, money and speedometer around the screen.',
+  {id:19,d:'2026-12-20',t:'Your bug reports, fixed',s:'Fixes for the bugs on the Ideas & bugs board, and you can move the map, money and speedometer around the screen.',
     n:['Move the on-screen info, in Settings under Game: move the map, the money and stars, the goal or the speedometer anywhere on the screen, make them bigger or smaller, or hide them. Works with a controller, the keyboard or the mouse.'],
     b:['The autosave after a mission no longer waits until you have no stars and no job going, so heading straight into the next mission can\'t leave it behind. Closing the game saves it too.',
       'Police jets fly their own passes now: they close in, shoot past and swing round, instead of sitting on your tail. A Lynx at full throttle can outrun them below five stars, and the police helicopter can\'t keep up with a plane.',
@@ -38,15 +44,15 @@ const UPDATES=[
       'Failing a job on top of the CN Tower no longer drops you back in from the sky.',
       'Dev no longer floats in a swimming pose through a cutscene that starts while he\'s in the water.',
       'Dev\'s head no longer jerks back and forth during cutscenes.']},
-  {id:18,d:UPD_NEXT_DATE,t:'Your name on every board',s:'Picking or changing your username updates every leaderboard straight away.',
+  {id:18,d:'2026-12-20',t:'Your name on every board',s:'Picking or changing your username updates every leaderboard straight away.',
     f:['When you pick or change your username, every leaderboard shows the new name straight away. Before, a board kept your old name until you beat your score on it.',
       'If you were on the leaderboards as Player 1 to Player 13, picking your own name moves all of that onto your name, so you show up once.']},
-  {id:17,d:UPD_NEXT_DATE,t:'Message anyone',s:'Find players lists everyone with a username, and you can message anyone, not just your friends.',
+  {id:17,d:'2026-12-20',t:'Message anyone',s:'Find players lists everyone with a username, and you can message anyone, not just your friends.',
     n:['Find players shows everyone with a username, even players who haven\'t opened Friends yet. Add them as a friend, or send them a message.',
       'A message or friend request to someone who hasn\'t played since chat came out waits, and goes to them once they\'re back.',
       'Messages from players who aren\'t your friends show up in Chats, where you can add them as a friend or block them.'],
     b:['Friends sets itself up when you play signed in, so other players can find you and message you straight away. If someone wants to be friends or has sent you a message, the game tells you.']},
-  {id:16,d:UPD_NEXT_DATE,t:'Friends and private chat',s:'Add friends, and chat with them one to one or in group chats. Chats are private.',
+  {id:16,d:'2026-12-20',t:'Friends and private chat',s:'Add friends, and chat with them one to one or in group chats. Chats are private.',
     n:['Friends, on the title screen and the pause menu. Find players by their username, send a friend request, and chat once they say yes.',
       'Group chats: pick friends, name the group and chat all together. Whoever makes a group chooses who is in it.',
       'Chats are locked so only the people in them can read them. Friends needs you to be signed in, and a number on the Friends button shows new messages and requests.',

@@ -63,6 +63,11 @@ const CMMOCK=(()=>{ if(!CM.local) return null; let q=null; try{ q=new URLSearchP
       if(after){ const i=L.findIndex(r=>r.$id===after); if(i<0) throw err(400,'general_cursor_not_found'); L=L.slice(i+1); }
       return {total:L.length,rows:L.slice(0,lim).map(r=>Object.assign({},r))}; })
   };
+  // (another tab with the same pretend backend: its rows show up here too, and listen(f) hears about them like the real one's live updates)
+  const LS=[], tell=(tb,id,op,r)=>{ if(RS[tb]&&!M.who||OWN[tb]&&OWN[tb].read&&M.who!=='owner') return; for(const f of LS) try{ f({events:['tablesdb.'+CMDB+'.tables.'+tb+'.rows.'+id+'.'+op],payload:Object.assign({},r)}); }catch(e){ console.error(e); } };
+  M.listen=f=>{ LS.push(f); };
+  addEventListener('storage',e=>{ if(e.key!==K||!e.newValue) return; let N=null; try{ N=JSON.parse(e.newValue); }catch(x){} if(!N||!N.t) return; const O=S; S=N; S.p=S.p||{}; for(const n of T){ S.t[n]=S.t[n]||{}; const a=O.t[n]||{}, b=S.t[n];
+    for(const id in b) if(!a[id]) tell(n,id,'create',b[id]); else if(a[id].$updatedAt!==b[id].$updatedAt) tell(n,id,'update',b[id]); for(const id in a) if(!b[id]) tell(n,id,'delete',a[id]); } });
   M.put=(tb,id,d)=>{ try{ gate(tb,'add'); put(tb,id,d); save(); }catch(e){} };
   M.dump=()=>S; M.reset=()=>{ S={t:{},seq:0,p:{}}; for(const n of T) S.t[n]={}; save(); };
   // signed-in players: switch who's signed in (null: nobody), and each one's account settings
@@ -353,7 +358,7 @@ document.body.insertAdjacentHTML('beforeend',`<div class="screen" id="cmNm" hidd
   <input class="acin" id="cmNmIn" maxlength="16" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Your username">
   <p class="cmmsg" id="cmNmMsg"></p><div class="cmosk" id="cmNmK" hidden></div><p class="cmkeys" id="cmNmKh"></p>
   <div class="cmbtns" id="cmNmB"><button class="play" id="cmNmGo">Let's go</button><button class="play alt" id="cmNmSur">Surprise me</button><button class="play alt" id="cmNmBack">Back</button></div>
-  <p class="fine cmpriv">Your username, play time and rank are shared with the game's maker to make the game better. No emails and nothing else personal.</p></div></div>
+  <p class="fine cmpriv">Your username, play time and rank are shared with the game's maker to make the game better. No emails and nothing else personal. If they ever look at your game to help with a bug, a notice on your screen says so.</p></div></div>
 <div class="screen" id="cmm" hidden><div class="setw cmw"><div class="cmhd"><h1 class="title" id="cmT"></h1><span class="cmst" id="cmSt"></span></div>
   <div class="stabs" id="cmB"></div><p class="cmsub" id="cmSub"></p><div class="setl cml" id="cmL"></div>
   <div class="setd"><p id="cmD"></p><p class="cmkeys" id="cmK"></p></div></div></div><div class="cmtip" id="cmTip" hidden></div>`);
@@ -697,7 +702,7 @@ const CMDT=['Overview','Players','Sign-ins','Ideas','Scores','Losses','Advanced'
 async function cmDashLoad(force){ if(CM.dashBusy||(!force&&CM.dash)) return; CM.dashErr=''; CM.dashBusy=true; CM.dashN=0; cmRender();
   try{ if(!cmUser()&&ONL.signP&&!CMMOCK) await ONL.signP.catch(()=>null); if(!cmUser()){ CM.dashErr='signin'; return; }
     const ev=await cmList('events',[],60000,n=>{ CM.dashN=n; if(state==='cm'&&CM.view==='dash') cmStatus('Loading… '+cmN(n)+' records'); }); CM.dash=cmAgg(ev); CM.dash.at=Date.now(); CM.dash.n=ev.length;
-    try{ CM.gifts=await cmList('gifts',[CMQ.desc('t')],2000); }catch(e){ CM.gifts=[]; } }
+    try{ CM.gifts=(await cmList('gifts',[CMQ.desc('t')],2000)).filter(g=>CMGKIND.includes(g.kind)); }catch(e){ CM.gifts=[]; } }
   catch(e){ CM.dashErr=e.cm||'net'; }
   finally{ CM.dashBusy=false; if(state==='cm'&&CM.view==='dash') cmRender(); } cmDashTabLoad(); }
 function cmDashTabLoad(){ if(!cmUser()) return; if(CM.dtab===3) cmIdeasLoad(); if(CM.dtab===4&&!CM.os) cmScoresLoad(); }
@@ -893,6 +898,7 @@ function cmDashPlayer(){ const p=CM.dash.P.get(CM.dp); if(!p){ CM.dp=null; cmDas
   h+='<div class="cmtiles">'+st('Active',cmDur(p.act))+st('AFK',cmDur(p.afk))+st('Visits',p.sess)+st('Online rank',p.rank?p.rank+' · '+cmN(p.rp)+' RP':'—')+st('Story money',p.cash>=0?money(p.cash):'—')+st('Online money',p.ocash>=0?money(p.ocash):'—')
     +st('Story',cmEsc(p.prog||'—'))+st('Money in',money(p.earn))+st('Money out',money(p.spend))+st('Possible losses',p.prob?`<span class="cmdn">${p.prob}</span>`:'None')
     +st('First seen',cmWhen(p.first,1))+st('Last seen',cmWhen(p.last,1))+st('Usually plays',p.usual)+st('Device',cmEsc(p.dev||'—'))+st('Plays with',cmInput(p.input)+(p.signed?' · has an account':''))+'</div>';
+  h+=msaDash(p,A,btn); // chat, stop their game, see their game (67-message-alerts.js)
   // losses first: what happened, why, and a way to give it back
   const F=p.flags||[];
   if(F.length){ h+='<h3>Rank and money losses</h3><p class="cmgsub">Red: lost for real, as far as the records can tell. Orange: probably lost. Yellow and grey: something they did on purpose, like loading an older save. Money spent in the game isn\'t here: it\'s in the money log below.</p><table class="cmtab cmloss">';
@@ -1114,7 +1120,7 @@ $('start').addEventListener('click',e=>{ const b=e.target.closest('button'); if(
 { const nb0=netBtns; netBtns=function(){ const L=nb0(); if(NET.busy||NET.view!=='main') return L; const it=['Leaderboards',()=>{ CM.lbTab=0; cmOpen('lb','net'); }];
     let w=-1; L.forEach((x,i)=>{ if(x[2]==='With friends') w=i; }); if(w>=0){ it.push('With friends'); L.splice(w+1,0,it); } else if(L.length>1) L.splice(L.length-1,0,it); else L.push(it); return L; }; }
 // Settings → Game: the username
-{ const G=SETTABS.find(t=>t.n==='Game'); if(G){ const r0=G.rows; G.rows=()=>{ const R=r0(), i=R.findIndex(r=>r.g==='Start over'), row=[{g:'You'},{t:'Username',a(){ cmNameOpen('set'); return ''; },v:()=>cmName()||'Not picked yet',d:'The name other players, the leaderboards and the ideas board see. Your username, play time and rank are shared with the game\'s maker.'}];
+{ const G=SETTABS.find(t=>t.n==='Game'); if(G){ const r0=G.rows; G.rows=()=>{ const R=r0(), i=R.findIndex(r=>r.g==='Start over'), row=[{g:'You'},{t:'Username',a(){ cmNameOpen('set'); return ''; },v:()=>cmName()||'Not picked yet',d:'The name other players, the leaderboards and the ideas board see. Your username, play time and rank are shared with the game\'s maker. If they ever look at your game to help with a bug, a notice on your screen says so.'}];
     if(i<0) R.push(...row); else R.splice(i,0,...row); return R; }; } }
 // ---- the owner: signed in with one of the owners' accounts, checked with the tables themselves (only those accounts can read who wrote each idea) ----
 async function cmOwnerCheck(){ if(!cmUser()){ cmOwnerSet(false); return; } const D=await cmD().catch(()=>null); if(!D) return;
@@ -1128,7 +1134,7 @@ if(window.HSCloud&&HSCloud.signOut){ const so0=HSCloud.signOut; HSCloud.signOut=
 { const lo0=onlExit; onlExit=function(){ cmAllScores(true); cmFlush(); return lo0.apply(this,arguments); }; }
 // signing in: a sign-in record (never the email), and the username follows the account
 if(window.HSCloud&&HSCloud.verify){ const v0=HSCloud.verify; HSCloud.verify=async function(code){ const u=await v0.call(this,code); let old=''; try{ old=await cmAcctLink(); }catch(e){} cmEv('signin',{note:old?'from:'+old:''}); cmFlush(); cmOwnerCheck(); return u; }; }
-if(ONL.signP) ONL.signP.then(async u=>{ if(!u) return; try{ const old=await cmAcctLink(); if(old) cmEv('link',{note:'from:'+old}); }catch(e){} cmOwnerCheck(); }).catch(()=>{});
+if(ONL.signP) ONL.signP.then(async u=>{ if(!u) return; try{ const old=await cmAcctLink(); if(old) cmEv('link',{note:'from:'+old}); }catch(e){} cmOwnerCheck(); setTimeout(budStart,100); }).catch(()=>{});
 // for the arcade games (and anything else that wants a leaderboard)
 window.HSCOM={ready:CM.readyP,name:()=>cmName(),online:()=>CM.net==='ok',lbSubmit:cmSubmit,lbTop:cmTopSafe,openBoard:cmOpenBoard};
 cmTitleWho();

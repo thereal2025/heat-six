@@ -116,5 +116,7 @@
   // peer: our PeerJS Peer while connected (voice chat calls the other players with it; its id is how they're reached)
   window.HSNet={ get on(){ return N.on; }, get host(){ return N.host; }, get me(){ return N.me; }, get code(){ return N.code; }, get peer(){ return N.on?N.peer:null; },
     roster:N.roster, hostGame:host, join, leave:()=>leave(false), send, to, toHost, why, HOST, MAX,
+    // a connection of its own, apart from online games (id: ours to pick, or none for a random one)
+    async peerNew(id){ const p=await open(await load(),id||null); p.on('disconnected',()=>{ if(!p.destroyed) setTimeout(()=>{ try{ if(!p.destroyed&&p.disconnected) p.reconnect(); }catch(e){} },1500); }); return p; },
     preload(){ load().catch(()=>{}); }, listen(f){ N.handlers.push(f); } };
 })();
